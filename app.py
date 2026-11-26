@@ -2086,6 +2086,29 @@ def users_admin():
     teachers_list = conn.execute("SELECT id, full_name FROM teachers WHERE school_id=? ORDER BY full_name", (sid,)).fetchall()
     conn.close()
     return render_template('users_admin.html', school=school, users_list=users_list, teachers_list=teachers_list, msg=msg)
+@app.route('/admin/backup_db')
+def backup_db():
+    if session.get('role') not in ('ADMIN', 'HEAD', 'ACADEMIC'):
+        return redirect(url_for('dashboard'))
+    from flask import send_file
+    if os.path.exists(DB_PATH):
+        stamp = datetime.now().strftime('%Y%m%d_%H%M')
+        return send_file(DB_PATH, as_attachment=True, download_name=f"kibungo_sis_backup_{stamp}.db")
+    return redirect(url_for('users_admin', msg="Faili la database halikupatikana!"))
+
+@app.route('/admin/restore_db', methods=['POST'])
+def restore_db():
+    if session.get('role') != 'ADMIN':
+        return redirect(url_for('dashboard'))
+    f = request.files.get('backup_file')
+    if f and f.filename.endswith('.db'):
+        import shutil
+        # Hifadhi nakala ya usalama kabla ya kubadilisha
+        if os.path.exists(DB_PATH):
+            shutil.copy2(DB_PATH, DB_PATH + ".bak")
+        f.save(DB_PATH)
+        return redirect(url_for('users_admin', msg="✅ Database imerejeshwa kikamilifu kutoka kwenye Backup!"))
+    return redirect(url_for('users_admin', msg="❌ Tafadhali chagua faili sahihi la .db!"))
 
 if __name__ == '__main__':
     port = int(os.environ.get('PORT', 5000))
