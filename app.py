@@ -2091,9 +2091,18 @@ def backup_db():
     if session.get('role') not in ('ADMIN', 'HEAD', 'ACADEMIC'):
         return redirect(url_for('dashboard'))
     from flask import send_file
-    if os.path.exists(DB_PATH):
+    import tempfile
+    db_file = os.path.join(os.path.dirname(os.path.abspath(__file__)), 'kibungo_school.db')
+    if os.path.exists(db_file):
+        tmp = tempfile.NamedTemporaryFile(delete=False, suffix='.db')
+        tmp.close()
+        src_conn = sqlite3.connect(db_file)
+        dst_conn = sqlite3.connect(tmp.name)
+        src_conn.backup(dst_conn)
+        dst_conn.close()
+        src_conn.close()
         stamp = datetime.now().strftime('%Y%m%d_%H%M')
-        return send_file(DB_PATH, as_attachment=True, download_name=f"kibungo_sis_backup_{stamp}.db")
+        return send_file(tmp.name, as_attachment=True, download_name=f"kibungo_sis_backup_{stamp}.db")
     return redirect(url_for('users_admin', msg="Faili la database halikupatikana!"))
 
 @app.route('/admin/restore_db', methods=['POST'])
@@ -2103,12 +2112,12 @@ def restore_db():
     f = request.files.get('backup_file')
     if f and f.filename.endswith('.db'):
         import shutil
-        # Hifadhi nakala ya usalama kabla ya kubadilisha
-        if os.path.exists(DB_PATH):
-            shutil.copy2(DB_PATH, DB_PATH + ".bak")
-        f.save(DB_PATH)
-        return redirect(url_for('users_admin', msg="✅ Database imerejeshwa kikamilifu kutoka kwenye Backup!"))
-    return redirect(url_for('users_admin', msg="❌ Tafadhali chagua faili sahihi la .db!"))
+        db_file = os.path.join(os.path.dirname(os.path.abspath(__file__)), 'kibungo_school.db')
+        if os.path.exists(db_file):
+            shutil.copy2(db_file, db_file + ".bak")
+        f.save(db_file)
+        return redirect(url_for('users_admin', msg="Database imerejeshwa kikamilifu kutoka kwenye Backup!"))
+    return redirect(url_for('users_admin', msg="Tafadhali chagua faili sahihi la .db!"))
 
 if __name__ == '__main__':
     port = int(os.environ.get('PORT', 5000))
