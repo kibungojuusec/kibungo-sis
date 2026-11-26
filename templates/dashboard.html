@@ -1,0 +1,76 @@
+{% extends "base_layout.html" %}
+{% block title %}Dashboard{% endblock %}
+
+{% block extra_css %}
+<style>
+    .dash-banner { background: linear-gradient(135deg, #0f172a 0%, #0369a1 100%); color: white; padding: 20px 24px; border-radius: 10px; margin-bottom: 18px; display: flex; justify-content: space-between; align-items: center; }
+    .dash-banner h2 { margin: 0 0 4px 0; font-size: 20px; }
+    .dash-banner p { margin: 0; font-size: 13px; color: #bae6fd; }
+    .kpi-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(210px, 1fr)); gap: 14px; margin-bottom: 18px; }
+    .kpi-card { background: white; border-radius: 8px; padding: 16px; border: 1px solid #e2e8f0; box-shadow: 0 1px 3px rgba(0,0,0,0.04); }
+    .kpi-card .lbl { font-size: 12px; font-weight: 600; color: #64748b; text-transform: uppercase; }
+    .kpi-card .val { font-size: 28px; font-weight: bold; color: #0f172a; margin: 6px 0; }
+    .kpi-card .sub { font-size: 12px; color: #0284c7; font-weight: 600; }
+    .card { background: white; border-radius: 8px; border: 1px solid #e2e8f0; padding: 16px; }
+    .card h3 { margin: 0 0 12px 0; font-size: 15px; color: #0f172a; border-bottom: 1px solid #f1f5f9; padding-bottom: 8px; }
+    table { width: 100%; border-collapse: collapse; font-size: 13px; }
+    th { background: #f8fafc; padding: 10px; text-align: left; border-bottom: 2px solid #e2e8f0; color: #475569; }
+    td { padding: 10px; border-bottom: 1px solid #f1f5f9; }
+</style>
+{% endblock %}
+
+{% block content %}
+<div class="dash-banner">
+    <div>
+        <h2>🏫 {{ school['name'] }} ({{ school['reg_number'] }})</h2>
+        <p>{{ school['region'] }} | {{ school['district'] }} | Kata ya {{ school['ward'] }}</p>
+    </div>
+    <div style="text-align:right; font-size:12px;">
+        <div>Mtumiaji: <strong>{{ session['full_name'] }}</strong></div>
+        <div>Cheo: <strong>{{ session['role'] }}</strong></div>
+    </div>
+</div>
+
+<div class="kpi-grid">
+    <div class="kpi-card">
+        <div class="lbl">🎓 Wanafunzi Wote (Active)</div>
+        <div class="val" style="color:#0284c7;">{{ total_students }}</div>
+        <div class="sub">Form I – Form IV</div>
+    </div>
+    <div class="kpi-card">
+        <div class="lbl">👨‍🏫 Walimu Wote (Staff)</div>
+        <div class="val" style="color:#16a34a;">{{ total_teachers }}</div>
+        <div class="sub">Me: {{ male_teachers }} | Ke: {{ female_teachers }}</div>
+    </div>
+    <div class="kpi-card">
+        <div class="lbl">📘 Kidato cha Kwanza (Form I)</div>
+        <div class="val">{{ stats['Form One']['total'] }}</div>
+        <div class="sub">Me: {{ stats['Form One']['boys'] }} | Ke: {{ stats['Form One']['girls'] }}</div>
+    </div>
+    <div class="kpi-card">
+        <div class="lbl">📗 Kidato cha Pili (Form II)</div>
+        <div class="val">{{ stats['Form Two']['total'] }}</div>
+        <div class="sub">Me: {{ stats['Form Two']['boys'] }} | Ke: {{ stats['Form Two']['girls'] }}</div>
+    </div>
+</div>
+
+<div class="card">
+    <h3>📊 Takwimu za Wanafunzi Kwa Kila Kidato</h3>
+    <table>
+        <thead>
+            <tr><th>Kidato (Form Level)</th><th>Wavulana (Me)</th><th>Wasichana (Ke)</th><th>Jumla (Total)</th><th>Hatua</th></tr>
+        </thead>
+        <tbody>
+            {% for fl in ['Form One', 'Form Two', 'Form Three', 'Form Four'] %}
+            <tr>
+                <td><strong>{{ fl }}</strong></td>
+                <td style="color:#0284c7; font-weight:bold;">{{ stats[fl]['boys'] }}</td>
+                <td style="color:#db2777; font-weight:bold;">{{ stats[fl]['girls'] }}</td>
+                <td><strong>{{ stats[fl]['total'] }}</strong></td>
+                <td><a href="/students?form_filter={{ fl }}" style="color:#0284c7; font-weight:600; text-decoration:none;">Angalia Orodha →</a></td>
+            </tr>
+            {% endfor %}
+        </tbody>
+    </table>
+</div>
+{% endblock %}
