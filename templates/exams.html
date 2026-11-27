@@ -1,281 +1,329 @@
-{% extends "base_layout.html" %}
-{% block title %}Mitihani & Alama{% endblock %}
-
-{% block extra_css %}
-<style>
-    .alert-msg { background: #dcfce7; color: #166534; padding: 10px 14px; border-radius: 6px; margin-bottom: 12px; font-size: 13px; font-weight: 600; border: 1px solid #bbf7d0; }
-    .tabs { display: flex; flex-wrap: wrap; gap: 8px; margin-bottom: 14px; background: white; padding: 10px; border-radius: 8px; border: 1px solid #e2e8f0; }
-    .tab-btn { padding: 9px 15px; border: 1.5px solid #cbd5e1; background: #f8fafc; border-radius: 6px; cursor: pointer; font-size: 12.5px; font-weight: 700; color: #334155; text-decoration: none; }
-    .tab-btn.active { background: #0284c7; color: white; border-color: #0284c7; }
-    .card { background: white; border-radius: 8px; border: 1px solid #e2e8f0; padding: 16px; margin-bottom: 14px; overflow-x: auto; }
-    .card h3 { margin: 0 0 12px 0; font-size: 15px; border-bottom: 1px solid #f1f5f9; padding-bottom: 8px; color: #0f172a; }
-    .grid-2 { display: grid; grid-template-columns: 1fr 1.3fr; gap: 14px; }
-    label { display: block; font-size: 11.5px; font-weight: 600; margin-bottom: 3px; color: #475569; }
-    input, select { width: 100%; padding: 7px 9px; border: 1px solid #cbd5e1; border-radius: 5px; font-size: 12.5px; margin-bottom: 8px; }
-    .btn { padding: 7px 13px; border: none; border-radius: 5px; font-size: 12px; font-weight: 600; cursor: pointer; color: white; display: inline-flex; align-items: center; gap: 5px; }
-    .btn-primary { background: #0284c7; } .btn-success { background: #16a34a; } .btn-danger { background: #dc2626; }
-    table { width: 100%; border-collapse: collapse; font-size: 12px; }
-    th { background: #f8fafc; padding: 8px; border-bottom: 2px solid #e2e8f0; text-align: left; }
-    td { padding: 7px 8px; border-bottom: 1px solid #f1f5f9; }
-    .grade-pill { display: inline-block; padding: 2px 8px; border-radius: 10px; font-weight: bold; font-size: 11.5px; background: #e0f2fe; color: #0369a1; }
-</style>
-{% endblock %}
-
-{% block content %}
-{% if msg %}<div class="alert-msg">🔔 {{ msg }}</div>{% endif %}
-
-<!-- VITUFE VYA TAB 3 ZINAZOJITEGEMEA -->
-<div class="tabs">
-    {% if is_admin_head %}
-    <a href="/exams?tab=tab1" class="tab-btn {{ 'active' if active_tab=='tab1' else '' }}">1. Sajili Mtihani Mpya</a>
-    <a href="/exams?tab=tab2" class="tab-btn {{ 'active' if active_tab=='tab2' else '' }}">2. Pakia Picha ya Mwanafunzi, Saini & Muhuri wa Mkuu</a>
-    {% endif %}
-    <a href="/exams?tab=tab3&form_level={{ sel_form }}" class="tab-btn {{ 'active' if active_tab=='tab3' else '' }}">{{ '3. ' if is_admin_head else '' }}Ingiza Alama za Wanafunzi (Enter Marks)</a>
+<!DOCTYPE html>
+<html lang="sw">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Mitihani na Alama - {{ school['name'] }}</title>
+    <style>
+        body { font-family: 'Segoe UI', Tahoma, sans-serif; background: #f1f5f9; margin: 0; color: #0f172a; }
+        .topbar { background: #0f172a; color: white; padding: 12px 18px; display: flex; justify-content: space-between; align-items: center; }
+        .topbar a { color: #38bdf8; text-decoration: none; font-weight: bold; font-size: 13px; }
+        .wrap { max-width: 1200px; margin: 16px auto; padding: 0 12px; }
+        .alert { background: #dcfce7; color: #166534; padding: 10px 14px; border-radius: 6px; margin-bottom: 12px; font-weight: 600; font-size: 13px; border: 1px solid #86efac; }
+        .tabs { display: flex; gap: 8px; flex-wrap: wrap; margin-bottom: 14px; }
+        .tab-btn { padding: 9px 15px; border-radius: 6px; text-decoration: none; font-weight: bold; font-size: 13px; background: #e2e8f0; color: #1e293b; }
+        .tab-btn.active { background: #0284c7; color: white; }
+        .card { background: white; border-radius: 8px; padding: 14px; border: 1px solid #cbd5e1; margin-bottom: 14px; }
+        .btn { padding: 7px 12px; border: none; border-radius: 5px; font-size: 12px; font-weight: bold; cursor: pointer; color: white; text-decoration: none; display: inline-flex; align-items: center; gap: 5px; }
+        .btn-primary { background: #0284c7; } .btn-success { background: #16a34a; } .btn-danger { background: #dc2626; } .btn-dark { background: #334155; }
+        .tbl { width: 100%; border-collapse: collapse; font-size: 12px; }
+        .tbl th, .tbl td { border: 1px solid #cbd5e1; padding: 7px 8px; text-align: left; }
+        .tbl th { background: #e2e8f0; color: #0f172a; }
+        .sub-pill { display: inline-block; padding: 3px 7px; border-radius: 4px; font-size: 11px; font-weight: bold; margin: 2px; text-decoration: none; border: 1px solid rgba(0,0,0,0.15); }
+        .act-menu { display: none; position: absolute; right: 0; top: 100%; background: white; border: 1px solid #94a3b8; border-radius: 5px; padding: 5px; z-index: 50; box-shadow: 0 4px 10px rgba(0,0,0,0.15); min-width: 115px; }
+    </style>
+</head>
+<body>
+<div class="topbar">
+    <div><strong>📝 MITIHANI NA UINGIZAJI WA ALAMA</strong> — {{ school['name'] }}</div>
+    <div><a href="/dashboard">⬅ Rudi Dashboard</a></div>
 </div>
 
-{% if active_tab == 'tab1' and is_admin_head %}
-<div class="grid-2">
-    <div class="card">
-        <h3>📝 Sajili Mtihani Mpya (Monthly 1-5, Midterm, Terminal / Annual)</h3>
+<div class="wrap">
+    {% if msg %}<div class="alert">{{ msg }}</div>{% endif %}
+
+    <div class="tabs">
+        <a href="/exams?tab=tab1" class="tab-btn {{ 'active' if tab=='tab1' else '' }}">1. Sajili Mitihani ya Shule</a>
+        {% if can_manage_exams %}
+        <a href="/exams?tab=tab2" class="tab-btn {{ 'active' if tab=='tab2' else '' }}">2. Nembo, Picha, Saini & Muhuri</a>
+        {% endif %}
+        <a href="/exams?tab=tab3&exam_id={{ sel_exam_id }}" class="tab-btn {{ 'active' if tab=='tab3' else '' }}">3. Ingiza na Angalia Alama za Wanafunzi</a>
+    </div>
+
+    {% if tab == 'tab1' %}
+    {% if can_manage_exams %}
+    <div class="card" style="background:#f8fafc; border:1.5px solid #0284c7;">
+        <h3 style="margin:0 0 10px 0; color:#0369a1; font-size:15px;">A: Sajili Mtihani Mpya</h3>
         <form method="POST">
-            <input type="hidden" name="action" value="create_exam"><input type="hidden" name="current_tab" value="tab1">
-            <label>Mpangilio wa Usajili *</label>
-            <select name="exam_mode" onchange="document.getElementById('singleExBox').style.display = this.value==='SINGLE' ? 'grid' : 'none';">
-                <option value="FULL_TERM">📦 Pakiti Kamili ya Muhula (Monthly 1-5 + Midterm + Terminal/Annual)</option>
-                <option value="SINGLE">📝 Mtihani Mmoja Maalum (Single Exam)</option>
-            </select>
-            <div style="display:grid; grid-template-columns:1fr 1fr; gap:8px;">
-                <div><label>Muhula (Term) *</label><select name="term"><option value="Term I">Term I</option><option value="Term II">Term II</option></select></div>
-                <div><label>Mwaka *</label><input type="text" name="exam_year" value="2026" required></div>
+            <input type="hidden" name="action" value="create_exam">
+            <div style="display:grid; grid-template-columns:2fr 1fr; gap:10px; margin-bottom:10px;">
+                <div><label style="font-size:11.5px; font-weight:bold;">Jina la Mtihani:</label><input type="text" name="exam_name" required style="width:100%; padding:6px; box-sizing:border-box;"></div>
+                <div><label style="font-size:11.5px; font-weight:bold;">Mwaka:</label><select name="exam_year" style="width:100%; padding:6px;">{% for y in avail_years %}<option value="{{ y }}">{{ y }}</option>{% endfor %}</select></div>
             </div>
-            <div id="singleExBox" style="display:none; grid-template-columns:1.3fr 1fr; gap:8px;">
-                <div><label>Jina la Mtihani</label><input type="text" name="exam_name" placeholder="Mfano: MONTHLY TEST 1"></div>
-                <div><label>Aina</label><select name="exam_category"><option value="MONTHLY">MONTHLY</option><option value="MIDTERM">MIDTERM</option><option value="TERMINAL">TERMINAL</option><option value="ANNUAL">ANNUAL</option></select></div>
+            <div style="display:grid; grid-template-columns:1fr 1fr; gap:10px; margin-bottom:10px;">
+                <div><label style="font-size:11.5px; font-weight:bold;">Vidato:</label><div style="display:flex; flex-wrap:wrap; gap:8px; background:white; padding:6px; border:1px solid #cbd5e1; border-radius:5px;">{% for f in avail_forms %}<label style="font-size:12px;"><input type="checkbox" name="form_levels" value="{{ f }}"> {{ f }}</label>{% endfor %}</div></div>
+                <div><label style="font-size:11.5px; font-weight:bold;">Muhula:</label><div style="display:flex; flex-wrap:wrap; gap:10px; background:white; padding:6px; border:1px solid #cbd5e1; border-radius:5px;">{% for t in avail_terms %}<label style="font-size:12px;"><input type="checkbox" name="terms" value="{{ t }}"> {{ t }}</label>{% endfor %}</div></div>
             </div>
-            <div style="margin-bottom:8px; background:#f8fafc; padding:8px; border:1px solid #cbd5e1; border-radius:5px;">
-                <label style="color:#0369a1;">Chagua Vidato (Checked List):</label>
-                <div style="display:flex; flex-wrap:wrap; gap:10px; font-size:12px;">
-                    <label style="display:inline-flex; gap:4px; font-weight:bold;"><input type="checkbox" style="width:auto;" onclick="document.querySelectorAll('.ex-fl-cb').forEach(c=>c.checked=this.checked)"> All Classes</label>
-                    {% for fl in ['Form One', 'Form Two', 'Form Three', 'Form Four'] %}
-                    <label style="display:inline-flex; gap:4px;"><input type="checkbox" name="form_levels" value="{{ fl }}" class="ex-fl-cb" style="width:auto;"> {{ fl }}</label>
-                    {% endfor %}
+            <div style="margin-bottom:10px;"><label style="font-size:11.5px; font-weight:bold;">Masomo:</label><div style="display:flex; flex-wrap:wrap; gap:8px; background:white; padding:6px; border:1px solid #cbd5e1; border-radius:5px;">{% for s in all_subjects %}<label style="font-size:12px;"><input type="checkbox" name="subject_ids" value="{{ s['id'] }}" checked> {{ s['name'] }}</label>{% endfor %}</div></div>
+            <button type="submit" class="btn btn-primary">💾 Sajili Mtihani (LOCKED)</button>
+        </form>
+    </div>
+    {% endif %}
+    <div class="card">
+        <h3 style="margin:0 0 10px 0; color:#0f172a; font-size:15px;">B: Mitihani Iliyosajiliwa</h3>
+
+        <div style="display:flex; flex-wrap:wrap; justify-content:space-between; align-items:center; gap:10px; margin-bottom:12px; background:#f1f5f9; padding:10px; border-radius:6px; border:1px solid #cbd5e1;">
+            <div style="display:flex; flex-wrap:wrap; gap:12px; align-items:center;">
+                <div>
+                    <span style="font-size:11px; font-weight:bold; display:block;">📅 Miaka (Ruhusu Walimu):</span>
+                    <div style="display:flex; gap:4px; margin-top:3px;">
+                        {% for y in avail_years %}
+                        {% set is_on = (global_locks['YEAR'].get(y, 0) == 1) %}
+                        <form method="POST" style="margin:0;">
+                            <input type="hidden" name="action" value="toggle_global_lock">
+                            <input type="hidden" name="item_type" value="YEAR">
+                            <input type="hidden" name="item_val" value="{{ y }}">
+                            <input type="hidden" name="new_active" value="{{ 0 if is_on else 1 }}">
+                            <button type="submit" class="btn {{ 'btn-success' if is_on else 'btn-danger' }}" {{ '' if can_manage_exams else 'disabled' }}>{{ '✅' if is_on else '🔒' }} {{ y }}</button>
+                        </form>
+                        {% endfor %}
+                    </div>
+                </div>
+
+                <div>
+                    <span style="font-size:11px; font-weight:bold; display:block;">🏫 Vidato (Ruhusu Walimu):</span>
+                    <div style="display:flex; gap:4px; flex-wrap:wrap; margin-top:3px;">
+                        {% for f in avail_forms %}
+                        {% set is_on = (global_locks['FORM'].get(f, 0) == 1) %}
+                        <form method="POST" style="margin:0;">
+                            <input type="hidden" name="action" value="toggle_global_lock">
+                            <input type="hidden" name="item_type" value="FORM">
+                            <input type="hidden" name="item_val" value="{{ f }}">
+                            <input type="hidden" name="new_active" value="{{ 0 if is_on else 1 }}">
+                            <button type="submit" class="btn {{ 'btn-success' if is_on else 'btn-danger' }}" {{ '' if can_manage_exams else 'disabled' }}>{{ '✅' if is_on else '🔒' }} {{ f }}</button>
+                        </form>
+                        {% endfor %}
+                    </div>
+                </div>
+
+                <div>
+                    <span style="font-size:11px; font-weight:bold; display:block;">🗓️ Mihula (Ruhusu Walimu):</span>
+                    <div style="display:flex; gap:4px; margin-top:3px;">
+                        {% for t in avail_terms %}
+                        {% set is_on = (global_locks['TERM'].get(t, 0) == 1) %}
+                        <form method="POST" style="margin:0;">
+                            <input type="hidden" name="action" value="toggle_global_lock">
+                            <input type="hidden" name="item_type" value="TERM">
+                            <input type="hidden" name="item_val" value="{{ t }}">
+                            <input type="hidden" name="new_active" value="{{ 0 if is_on else 1 }}">
+                            <button type="submit" class="btn {{ 'btn-success' if is_on else 'btn-danger' }}" {{ '' if can_manage_exams else 'disabled' }}>{{ '✅' if is_on else '🔒' }} {{ t }}</button>
+                        </form>
+                        {% endfor %}
+                    </div>
                 </div>
             </div>
-            <button type="submit" class="btn btn-primary" style="width:100%; justify-content:center;">+ Sajili Mitihani Sasa</button>
+
+            {% if can_manage_exams %}
+            <button type="submit" form="delExamsForm" class="btn btn-danger" onclick="return confirm('Futa mitihani iliyowekewa tiki?')">🗑️ Futa Mitihani</button>
+            {% endif %}
+        </div>
+
+        <form id="delExamsForm" method="POST"><input type="hidden" name="action" value="delete_selected_exams"></form>
+        <div style="overflow-x:auto;">
+            <table class="tbl">
+                <thead>
+                    <tr>
+                        {% if can_manage_exams %}<th style="width:28px;">✔</th>{% endif %}
+                        <th>Mtihani & Muhula</th>
+                        <th>Kidato</th>
+                        <th>Masomo & Hali ya Alama</th>
+                        <th style="width:120px;">Action</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    {% for ex in filtered_exams %}
+                    <tr>
+                        {% if can_manage_exams %}<td><input type="checkbox" name="del_exam_ids" value="{{ ex['id'] }}" form="delExamsForm"></td>{% endif %}
+                        <td><strong>{{ ex['exam_name'] }}</strong><br><small>{{ ex['term'] }} - {{ ex['exam_year'] }}</small></td>
+                        <td><strong>{{ ex['form_level'] }}</strong></td>
+                        <td>
+                            {% for sb in ex['sub_badges'] %}
+                            <a href="/exams?tab=tab3&exam_id={{ ex['id'] }}&subject_id={{ sb['id'] }}" class="sub-pill" style="background:{{ sb['bg'] }}; color:{{ sb['fg'] }};">{{ sb['name'] }} ({{ sb['entered'] }}/{{ sb['total'] }})</a>
+                            {% endfor %}
+                        </td>
+                        <td style="position:relative;">
+                            {% if can_manage_exams %}
+                            <button type="button" class="btn {{ 'btn-danger' if ex['is_locked']==1 else 'btn-success' }}" onclick="toggleAct('act_{{ ex['id'] }}')" style="width:100%; justify-content:center;">{{ '🔒 LOCKED ▼' if ex['is_locked']==1 else '✅ ACTIVE ▼' }}</button>
+                            <div id="act_{{ ex['id'] }}" class="act-menu">
+                                <form method="POST" style="margin:0 0 4px 0;"><input type="hidden" name="action" value="toggle_exam_lock"><input type="hidden" name="exam_id" value="{{ ex['id'] }}"><input type="hidden" name="new_lock_state" value="0"><button type="submit" class="btn btn-success" style="width:100%; justify-content:center;">✅ Active</button></form>
+                                <form method="POST" style="margin:0;"><input type="hidden" name="action" value="toggle_exam_lock"><input type="hidden" name="exam_id" value="{{ ex['id'] }}"><input type="hidden" name="new_lock_state" value="1"><button type="submit" class="btn btn-danger" style="width:100%; justify-content:center;">🔒 Lock</button></form>
+                            </div>
+                            {% else %}
+                            <span class="btn btn-success" style="cursor:default; width:100%; justify-content:center;">✅ ACTIVE</span>
+                            {% endif %}
+                        </td>
+                    </tr>
+                    {% else %}
+                    <tr><td colspan="5" style="text-align:center; padding:14px;">Hakuna mtihani uliofunguliwa.</td></tr>
+                    {% endfor %}
+                </tbody>
+            </table>
+        </div>
+    </div>
+    {% elif tab == 'tab2' and can_manage_exams %}
+    <div class="card">
+        <h3 style="margin-top:0; color:#0369a1;">🖼️ Pakia Nembo ya Shule, Saini, Muhuri & Picha za Wanafunzi</h3>
+        <form method="POST" enctype="multipart/form-data">
+            <input type="hidden" name="action" value="upload_assets">
+            <div style="display:grid; grid-template-columns:repeat(auto-fit, minmax(220px, 1fr)); gap:12px; margin-bottom:14px;">
+                <div style="background:#f8fafc; padding:10px; border-radius:6px; border:1px solid #cbd5e1;">
+                    <label style="font-size:12px; font-weight:bold;">🏛️ Nembo ya Shule:</label>
+                    <input type="file" name="school_logo" accept="image/*" style="margin-top:5px; display:block;">
+                    {% if school['logo_path'] %}<small style="color:#16a34a;">✔ Imepakiwa</small>{% endif %}
+                </div>
+                <div style="background:#f8fafc; padding:10px; border-radius:6px; border:1px solid #cbd5e1;">
+                    <label style="font-size:12px; font-weight:bold;">✍️ Saini ya Mkuu:</label>
+                    <input type="file" name="head_sign" accept="image/*" style="margin-top:5px; display:block;">
+                    {% if school['head_sign'] %}<small style="color:#16a34a;">✔ Imepakiwa</small>{% endif %}
+                </div>
+                <div style="background:#f8fafc; padding:10px; border-radius:6px; border:1px solid #cbd5e1;">
+                    <label style="font-size:12px; font-weight:bold;">💮 Muhuri wa Shule:</label>
+                    <input type="file" name="school_stamp" accept="image/*" style="margin-top:5px; display:block;">
+                    {% if school['school_stamp'] %}<small style="color:#16a34a;">✔ Umepakiwa</small>{% endif %}
+                </div>
+            </div>
+            <div style="background:#f0f9ff; padding:10px; border-radius:6px; border:1px solid #bae6fd; margin-bottom:12px;">
+                <label style="font-size:12px; font-weight:bold;">📸 Picha ya Mwanafunzi:</label>
+                <div style="display:flex; flex-wrap:wrap; gap:10px; margin-top:6px;">
+                    <select name="photo_student_id" style="padding:6px; min-width:240px;">
+                        <option value="">-- Chagua Mwanafunzi --</option>
+                        {% for st in all_students_tab2 %}
+                        <option value="{{ st['id'] }}">{{ st['form_level'] }} ({{ st['stream'] }}) - {{ st['full_name'] }}</option>
+                        {% endfor %}
+                    </select>
+                    <input type="file" name="student_photo" accept="image/*">
+                </div>
+            </div>
+            <button type="submit" class="btn btn-primary">📤 Hifadhi Faili Zote</button>
         </form>
     </div>
 
+    {% elif tab == 'tab3' %}
     <div class="card">
-        <h3>📋 Orodha ya Mitihani Iliyosajiliwa ({{ all_exams|length }})</h3>
-        <form method="POST">
-            <input type="hidden" name="action" value="bulk_delete_exams"><input type="hidden" name="current_tab" value="tab1">
-            <div style="margin-bottom:8px; text-align:right;">
-                <button type="submit" class="btn btn-danger" onclick="return confirm('Futa au omba kufuta mitihani iliyowekwa tiki?');">🗑️ Futa / Omba Kufuta (Checked)</button>
+        <form method="GET" action="/exams" style="display:flex; flex-wrap:wrap; gap:8px; align-items:flex-end; margin-bottom:12px; background:#f1f5f9; padding:10px; border-radius:6px; border:1px solid #cbd5e1;">
+            <input type="hidden" name="tab" value="tab3">
+            <div>
+                <label style="font-size:11px; font-weight:bold; display:block;">Mwaka:</label>
+                <select name="t3_year" onchange="document.getElementById('t3Ex').value=''; this.form.submit()" style="padding:6px; font-weight:bold;">
+                    <option value="ALL" {{ 'selected' if t3_year=='ALL' else '' }}>Miaka Yote</option>
+                    {% for y in avail_years %}
+                    <option value="{{ y }}" {{ 'selected' if t3_year==y else '' }}>{{ y }}</option>
+                    {% endfor %}
+                </select>
             </div>
-            <div style="max-height:360px; overflow-y:auto;">
-                <table>
-                    <thead><tr><th style="width:26px;"><input type="checkbox" style="width:auto;" onclick="document.querySelectorAll('.ex-chk').forEach(c=>c.checked=this.checked)"></th><th>Mtihani</th><th>Kidato & Muhula</th><th>Alama</th><th>Hatua</th></tr></thead>
-                    <tbody>
-                        {% for ex in all_exams %}
+            <div>
+                <label style="font-size:11px; font-weight:bold; display:block;">Kidato:</label>
+                <select name="t3_form" onchange="document.getElementById('t3Ex').value=''; this.form.submit()" style="padding:6px; font-weight:bold;">
+                    <option value="ALL" {{ 'selected' if t3_form=='ALL' else '' }}>Vidato Vyote</option>
+                    {% for f in avail_forms %}
+                    <option value="{{ f }}" {{ 'selected' if t3_form==f else '' }}>{{ f }}</option>
+                    {% endfor %}
+                </select>
+            </div>
+            <div>
+                <label style="font-size:11px; font-weight:bold; display:block;">Muhula:</label>
+                <select name="t3_term" onchange="document.getElementById('t3Ex').value=''; this.form.submit()" style="padding:6px; font-weight:bold;">
+                    <option value="ALL" {{ 'selected' if t3_term=='ALL' else '' }}>Mihula Yote</option>
+                    {% for t in avail_terms %}
+                    <option value="{{ t }}" {{ 'selected' if t3_term==t else '' }}>{{ t }}</option>
+                    {% endfor %}
+                </select>
+            </div>
+            <div>
+                <label style="font-size:11px; font-weight:bold; display:block; color:#166534;">Mtihani (ACTIVE Tu):</label>
+                <select id="t3Ex" name="exam_id" onchange="document.getElementById('t3Sub').value=''; this.form.submit()" style="padding:6px; font-weight:bold; border:1.5px solid #16a34a;">
+                    {% for fe in tab3_exams %}
+                    <option value="{{ fe['id'] }}" {{ 'selected' if active_exam and active_exam['id']==fe['id'] else '' }}>{{ fe['exam_name'] }} ({{ fe['form_level'] }} - {{ fe['term'] }})</option>
+                    {% endfor %}
+                </select>
+            </div>
+            <div>
+                <label style="font-size:11px; font-weight:bold; display:block;">Somo:</label>
+                <select id="t3Sub" name="subject_id" onchange="this.form.submit()" style="padding:6px; font-weight:bold;">
+                    {% for sb in exam_subjects_tab3 %}
+                    <option value="{{ sb['id'] }}" {{ 'selected' if (sb['id']|string)==(sel_sub_id|string) else '' }}>{{ sb['name'] }} ({{ sb['entered'] }}/{{ sb['total'] }})</option>
+                    {% endfor %}
+                </select>
+            </div>
+            <div>
+                <label style="font-size:11px; font-weight:bold; display:block;">Mkondo:</label>
+                <select name="stream" onchange="this.form.submit()" style="padding:6px;">
+                    <option value="ALL" {{ 'selected' if sel_stream=='ALL' else '' }}>Mikondo Yote</option>
+                    {% for strm in streams_list %}
+                    <option value="{{ strm }}" {{ 'selected' if sel_stream==strm else '' }}>{{ strm }}</option>
+                    {% endfor %}
+                </select>
+            </div>
+        </form>
+
+        {% if active_exam and can_edit_tab3 %}
+        <div style="display:flex; flex-wrap:wrap; justify-content:space-between; align-items:center; gap:10px; background:#e0f2fe; padding:10px; border-radius:6px; border:1px solid #7dd3fc; margin-bottom:12px;">
+            <div style="display:flex; flex-wrap:wrap; gap:8px;">
+                <a href="/exams/download_template?exam_id={{ active_exam['id'] }}&subject_id={{ sel_sub_id }}&stream={{ sel_stream }}&dl_type=single" class="btn btn-primary">📥 Bulk Download (Somo Hili)</a>
+                <a href="/exams/download_template?exam_id={{ active_exam['id'] }}&stream={{ sel_stream }}&dl_type=multi" class="btn btn-dark">📥 Bulk Download (Masomo Yote)</a>
+            </div>
+            <form method="POST" enctype="multipart/form-data" style="display:flex; flex-wrap:wrap; gap:6px; align-items:center; background:white; padding:5px 8px; border-radius:5px;">
+                <input type="hidden" name="action" value="bulk_upload_marks">
+                <input type="hidden" name="exam_id" value="{{ active_exam['id'] }}">
+                <input type="hidden" name="subject_id" value="{{ sel_sub_id }}">
+                <label style="font-size:11px; font-weight:bold;">Bulk Upload Excel:</label>
+                <input type="file" name="marks_excel" accept=".xlsx,.xls" required style="font-size:11px;">
+                <button type="submit" class="btn btn-success">📤 Pakia Alama</button>
+            </form>
+        </div>
+        {% endif %}
+
+        {% if active_exam and students_marks %}
+        <form method="POST">
+            <input type="hidden" name="action" value="save_marks">
+            <input type="hidden" name="exam_id" value="{{ active_exam['id'] }}">
+            <input type="hidden" name="subject_id" value="{{ sel_sub_id }}">
+            <div style="overflow-x:auto;">
+                <table class="tbl">
+                    <thead>
                         <tr>
-                            <td><input type="checkbox" name="selected_exams" value="{{ ex['id'] }}" class="ex-chk" style="width:auto;"></td>
-                            <td><strong>{{ ex['exam_name'] }}</strong><br><small style="color:#64748b;">{{ ex['exam_category'] }}</small></td>
-                            <td>{{ ex['form_level'] }}<br><small>{{ ex['term'] }} ({{ ex['exam_year'] }})</small></td>
-                            <td><strong>{{ ex['marks_count'] }}</strong></td>
+                            <th style="width:40px;">Na.</th>
+                            <th>Jina la Mwanafunzi</th>
+                            <th style="width:85px;">Mkondo</th>
+                            <th style="width:120px;">Alama (0-100 au X)</th>
+                            <th>Aliyeingiza Alama</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        {% for st in students_marks %}
+                        <tr>
+                            <td>{{ loop.index }}</td>
+                            <td><strong>{{ st['full_name'] }}</strong><br><small style="color:#64748b;">{{ st['reg_no'] }}</small></td>
+                            <td>{{ st['stream'] }}</td>
                             <td>
-                                {% if ex['delete_status'] == 'PENDING_HEAD' %}
-                                    <button type="submit" name="action" value="approve_delete_head" onclick="this.form.innerHTML='<input type=hidden name=action value=approve_delete_head><input type=hidden name=exam_id value={{ ex['id'] }}>';" class="btn" style="background:#0284c7; padding:3px 6px; font-size:10.5px;">✅ Mkuu Idhinisha</button>
-                                {% elif ex['delete_status'] == 'APPROVED_BY_HEAD' %}
-                                    <button type="submit" name="action" value="final_delete_admin" onclick="this.form.innerHTML='<input type=hidden name=action value=final_delete_admin><input type=hidden name=exam_id value={{ ex['id'] }}>';" class="btn btn-danger" style="padding:3px 6px; font-size:10.5px;">🗑️ Admin Futa</button>
-                                {% else %}-{% endif %}
+                                <input type="hidden" name="student_ids" value="{{ st['id'] }}">
+                                <input type="text" name="mark_{{ st['id'] }}" value="{{ 'X' if st['is_absent']==1 else (st['score']|int if st['score'] is not none and st['score']==st['score']|int else (st['score'] if st['score'] is not none else '')) }}" {{ '' if can_edit_tab3 else 'readonly' }} style="width:85px; padding:5px; font-weight:bold; text-align:center;">
                             </td>
+                            <td style="font-size:11.5px; color:#0369a1; font-weight:600;">{{ st['entered_by'] if st['entered_by'] else '-' }}</td>
                         </tr>
                         {% endfor %}
                     </tbody>
                 </table>
             </div>
-        </form>
-    </div>
-</div>
-{% elif active_tab == 'tab2' and is_admin_head %}
-<div class="card" style="max-width:680px;">
-    <h3>🖼️ Pakia Picha ya Mwanafunzi, Saini & Muhuri wa Mkuu wa Shule</h3>
-    <form method="POST" enctype="multipart/form-data">
-        <input type="hidden" name="action" value="upload_assets">
-        <input type="hidden" name="current_tab" value="tab2">
-        <div style="display:grid; grid-template-columns:1fr 1fr 1fr; gap:12px;">
-            <div>
-                <label>Nembo ya Shule (School Logo - PNG/JPG):</label>
-                <input type="file" name="school_logo" accept="image/*">
-                {% if school['logo_path'] %}<small style="color:#16a34a;">✔ Nembo imepakiwa tayari</small>{% endif %}
+            {% if can_edit_tab3 %}
+            <div style="margin-top:12px; text-align:right;">
+                <button type="submit" class="btn btn-success" style="padding:9px 18px; font-size:13px;">💾 Hifadhi Alama Zote</button>
             </div>
-            <div>
-                <label>Saini ya Mkuu wa Shule (PNG/JPG):</label>
-                <input type="file" name="head_sign" accept="image/*">
-                {% if school['head_sign'] %}<small style="color:#16a34a;">✔ Saini imepakiwa tayari</small>{% endif %}
-            </div>
-            <div>
-                <label>Muhuri wa Shule (School Stamp - PNG/JPG):</label>
-                <input type="file" name="school_stamp" accept="image/*">
-                {% if school['school_stamp'] %}<small style="color:#16a34a;">✔ Muhuri umepakiwa tayari</small>{% endif %}
-            </div>
-        </div>
-        <hr style="border:none; border-top:1px solid #e2e8f0; margin:12px 0;">
-        <div style="display:grid; grid-template-columns:1.3fr 1fr; gap:12px;">
-            <div>
-                <label>Chagua Mwanafunzi wa Kupakia Picha Yake:</label>
-                <select name="photo_student_id">
-                    <option value="">-- Chagua Mwanafunzi --</option>
-                    {% for st in all_students %}
-                    <option value="{{ st['id'] }}">{{ st['form_level'] }} ({{ st['stream'] }}) - {{ st['reg_no'] }} {{ st['full_name'] }}</option>
-                    {% endfor %}
-                </select>
-            </div>
-            <div>
-                <label>Faili la Picha ya Mwanafunzi:</label>
-                <input type="file" name="student_photo" accept="image/*">
-            </div>
-        </div>
-        <button type="submit" class="btn btn-primary" style="width:100%; justify-content:center;">💾 Hifadhi Picha / Saini / Muhuri</button>
-    </form>
-</div>
-
-{% else %}
-<div class="card">
-    <h3>📊 Ingiza Alama za Wanafunzi ({{ sel_form }})</h3>
-
-    <!-- MSTARÍ WA VICHUJIO: KIDATO -> MTIHANI -> SOMO -> MKONDO + TEMPLATE & BULK UPLOAD -->
-    <div style="display:flex; flex-wrap:wrap; gap:10px; align-items:flex-end; background:#f8fafc; padding:12px; border-radius:8px; border:1px solid #cbd5e1; margin-bottom:14px;">
-        <!-- 1. KIDATO (DEFAULT FORM ONE) -->
-        <div style="min-width:130px;">
-            <label>1. Kidato (Form) *</label>
-            <select onchange="window.location.href='/exams?tab=tab3&form_level=' + encodeURIComponent(this.value);" style="margin:0; border:1.5px solid #0284c7; font-weight:bold; color:#0369a1;">
-                {% for fl in ['Form One', 'Form Two', 'Form Three', 'Form Four'] %}
-                <option value="{{ fl }}" {{ 'selected' if sel_form==fl else '' }}>{{ fl }}</option>
-                {% endfor %}
-            </select>
-        </div>
-
-        <!-- 2. MTIHANI WA KIDATO HICHO TU -->
-        <div style="min-width:190px;">
-            <label>2. Mtihani ({{ sel_form }}) *</label>
-            <select onchange="window.location.href='/exams?tab=tab3&form_level={{ sel_form }}&exam_id=' + this.value + '&subject_id={{ sel_sub }}&stream={{ sel_str }}';" style="margin:0;">
-                <option value="">-- Chagua Mtihani --</option>
-                {% for ex in form_exams %}
-                <option value="{{ ex['id'] }}" {{ 'selected' if sel_exam|string == ex['id']|string else '' }}>{{ ex['exam_name'] }} ({{ ex['term'] }} {{ ex['exam_year'] }})</option>
-                {% endfor %}
-            </select>
-        </div>
-
-        <!-- 3. SOMO LA KIDATO HICHO TU -->
-        <div style="min-width:190px;">
-            <label>3. Somo ({{ sel_form }}) *</label>
-            <select onchange="window.location.href='/exams?tab=tab3&form_level={{ sel_form }}&exam_id={{ sel_exam }}&subject_id=' + this.value + '&stream={{ sel_str }}';" style="margin:0;">
-                <option value="">-- Chagua Somo --</option>
-                {% for sb in form_subjects %}
-                <option value="{{ sb['id'] }}" {{ 'selected' if sel_sub|string == sb['id']|string else '' }}>{{ sb['code'] }} - {{ sb['name'] }}</option>
-                {% endfor %}
-            </select>
-        </div>
-
-        <!-- 4. MKONDO (SI LAZIMA) -->
-        <div style="min-width:130px;">
-            <label>4. Mkondo (Hiari)</label>
-            <select onchange="window.location.href='/exams?tab=tab3&form_level={{ sel_form }}&exam_id={{ sel_exam }}&subject_id={{ sel_sub }}&stream=' + this.value;" style="margin:0;">
-                <option value="ALL" {{ 'selected' if sel_str=='ALL' else '' }}>Mikondo Yote</option>
-                {% for st in streams %}
-                <option value="{{ st['value'] }}" {{ 'selected' if sel_str==st['value'] else '' }}>Stream {{ st['value'] }}</option>
-                {% endfor %}
-            </select>
-        </div>
-
-        <!-- 5. DOWNLOAD TEMPLATE & BULK UPLOAD MBELE YA MKONDO -->
-        <div style="display:flex; flex-wrap:wrap; gap:8px; align-items:flex-end;">
-            <form method="POST" style="margin:0;">
-                <input type="hidden" name="action" value="download_marks_template">
-                <input type="hidden" name="tpl_form" value="{{ sel_form }}">
-                <button type="submit" class="btn" style="background:#1e293b; height:34px;">📥 Download Template ({{ sel_form }})</button>
-            </form>
-
-            {% if can_enter_marks %}
-            <form method="POST" enctype="multipart/form-data" style="display:flex; gap:5px; align-items:center; margin:0; background:white; padding:3px 6px; border:1px solid #cbd5e1; border-radius:5px; height:34px;">
-                <input type="hidden" name="action" value="upload_marks_excel">
-                <input type="hidden" name="current_tab" value="tab3">
-                <input type="hidden" name="form_level" value="{{ sel_form }}">
-                <input type="file" name="marks_excel" accept=".xlsx,.xls" required style="margin:0; padding:2px; border:none; font-size:11px; width:165px;">
-                <button type="submit" class="btn btn-success" style="padding:5px 10px;">📤 Bulk Upload</button>
-            </form>
             {% endif %}
-        </div>
-    </div>
-
-    {% if not exam_obj or not sel_sub %}
-    <div style="background:#eff6ff; color:#1e40af; padding:8px 12px; border-radius:6px; font-size:12px; margin-bottom:10px; border:1px solid #bfdbfe;">
-        ℹ️ Chagua <strong>Mtihani</strong> na <strong>Somo</strong> hapo juu ili kufungua visanduku vya kujaza alama (0 - 100) kwa wanafunzi hawa <strong>{{ target_students|length }}</strong> wa <strong>{{ sel_form }}</strong>.
+        </form>
+        {% else %}
+        <p style="text-align:center; color:#64748b; padding:14px;">Hakuna mtihani ulio <strong>ACTIVE</strong> (hakikisha Mwaka, Kidato, Muhula, na Mtihani vimefunguliwa kwenye Tab 1).</p>
+        {% endif %}
     </div>
     {% endif %}
-
-    <form method="POST">
-        <input type="hidden" name="action" value="save_marks">
-        <input type="hidden" name="current_tab" value="tab3">
-        <input type="hidden" name="form_level" value="{{ sel_form }}">
-        <input type="hidden" name="exam_id" value="{{ sel_exam }}">
-        <input type="hidden" name="subject_id" value="{{ sel_sub }}">
-        <input type="hidden" name="stream" value="{{ sel_str }}">
-
-        {% if exam_obj and sel_sub and can_enter_marks %}
-        <div style="margin-bottom:10px; display:flex; justify-content:space-between; align-items:center;">
-            <span style="font-size:12.5px; color:#0f172a;">Mtihani: <strong>{{ exam_obj['exam_name'] }}</strong> | Jumla ya Wanafunzi: <strong>{{ target_students|length }}</strong></span>
-            <button type="submit" class="btn btn-primary" style="padding:8px 18px; font-size:13px;">💾 Save Alama Kwenye Database</button>
-        </div>
-        {% endif %}
-
-        <table>
-            <thead>
-                <tr>
-                    <th style="width:45px;">S/N</th>
-                    <th>Adm No</th>
-                    <th>Jina Kamili la Mwanafunzi</th>
-                    <th>Kidato (Mkondo)</th>
-                    <th style="width:130px;">Alama (0 - 100)</th>
-                    <th style="width:90px;">Daraja (Grade)</th>
-                </tr>
-            </thead>
-            <tbody>
-                {% for st in target_students %}
-                {% set mk = marks_map.get(st['id']) %}
-                <tr>
-                    <td>{{ loop.index }}</td>
-                    <td><strong>{{ st['reg_no'] }}</strong></td>
-                    <td><strong>{{ st['full_name'] }}</strong></td>
-                    <td>{{ st['form_level'] }} ({{ st['stream'] }})</td>
-                    <td>
-                        {% if exam_obj and sel_sub and can_enter_marks %}
-                        <input type="number" step="0.01" min="0" max="100" name="score_{{ st['id'] }}"
-                               value="{{ mk['score'] if mk else '' }}"
-                               style="margin:0; padding:5px 8px; font-weight:bold; text-align:center; border:1.5px solid #0284c7;">
-                        {% elif mk %}
-                        <strong>{{ mk['score'] }}</strong>
-                        {% else %}-{% endif %}
-                    </td>
-                    <td>
-                        {% if mk %}
-                        <span class="grade-pill">{{ mk['grade'] }}</span>
-                        {% else %}-{% endif %}
-                    </td>
-                </tr>
-                {% else %}
-                <tr><td colspan="6" style="text-align:center; padding:20px; color:#64748b;">Hakuna wanafunzi waliopatikana kwa kichujio hiki.</td></tr>
-                {% endfor %}
-            </tbody>
-        </table>
-
-        {% if exam_obj and sel_sub and can_enter_marks and target_students %}
-        <div style="margin-top:12px; text-align:right;">
-            <button type="submit" class="btn btn-primary" style="padding:8px 18px; font-size:13px;">💾 Save Alama Kwenye Database</button>
-        </div>
-        {% endif %}
-    </form>
 </div>
-{% endif %}
-{% endblock %}
+
+<script>
+function toggleAct(id) {
+    document.querySelectorAll('.act-menu').forEach(el => { if (el.id !== id) el.style.display = 'none'; });
+    const m = document.getElementById(id);
+    m.style.display = (m.style.display === 'block') ? 'none' : 'block';
+}
+</script>
+</body>
+</html>
