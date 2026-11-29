@@ -20,6 +20,33 @@
 {% endblock %}
 
 {% block content %}
+<div class="card" style="background:linear-gradient(135deg,#0f172a,#1e3a8a); color:white; display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:10px; margin-bottom:14px;">
+    <div>
+        <div style="font-size:12px; color:#93c5fd; font-weight:bold;">📩 SALIO LA SMS (NEXTSMS / BEEM BALANCE)</div>
+        <div id="smsBalDisplay" style="font-size:20px; font-weight:bold; margin-top:2px;">Bofya kukagua salio...</div>
+    </div>
+    <button type="button" onclick="checkSmsBalance()" class="btn btn-success" style="padding:8px 14px; font-weight:bold;">🔄 Angalia Salio la SMS</button>
+</div>
+
+<script>
+function checkSmsBalance() {
+    const el = document.getElementById('smsBalDisplay');
+    el.textContent = '⏳ Inakagua salio la SMS...';
+    fetch('/api/sms_balance')
+        .then(r => r.json())
+        .then(d => {
+            if (d.ok) {
+                el.innerHTML = '✅ SMS Zilizobaki: <span style="color:#4ade80;">' + d.balance + '</span>';
+            } else {
+                el.innerHTML = '<span style="color:#fca5a5; font-size:13px;">⚠️ ' + d.error + '</span>';
+            }
+        })
+        .catch(() => {
+            el.innerHTML = '<span style="color:#fca5a5; font-size:13px;">⚠️ Tatizo la mtandao wakati wa kukagua salio.</span>';
+        });
+}
+</script>
+
 <div class="dash-banner">
     <div>
         <h2>🏫 {{ school['name'] }} ({{ school['reg_number'] }})</h2>
