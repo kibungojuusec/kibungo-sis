@@ -150,10 +150,81 @@ MASTER_SUBJECTS = [
 BASE_DIR = os.path.dirname(os.path.abspath(__file__))
 DB_PATH = os.path.join(BASE_DIR, 'kibungo_school.db')
 
+class PgCursorWrapper:
+    def __init__(self, cur):
+        self._cur = cur
+
+    def fetchone(self):
+        row = self._cur.fetchone()
+        return dict(row) if row is not None else None
+
+    def fetchall(self):
+        return [dict(r) for r in self._cur.fetchall()]
+
+    @property
+    def lastrowid(self):
+        try:
+            row = self._cur.fetchone()
+            return list(row.values())[0] if row else None
+        except Exception:
+            return None
+
+
+class PgConnWrapper:
+    def __init__(self, pg_conn):
+        self._conn = pg_conn
+
+    def _translate_sql(self, sql):
+        import re
+        s = sql.strip()
+        if s.upper().startswith("PRAGMA"):
+            return None
+        s = re.sub(r'INTEGER\s+PRIMARY\s+KEY\s+AUTOINCREMENT', 'SERIAL PRIMARY KEY', s, flags=re.IGNORECASE)
+        s = re.sub(r'INSERT\s+OR\s+IGNORE\s+INTO', 'INSERT INTO', s, flags=re.IGNORECASE)
+        if 'INSERT INTO' in s.upper() and 'OR IGNORE' in sql.upper() and 'ON CONFLICT' not in s.upper():
+            s = s.rstrip(';') + ' ON CONFLICT DO NOTHING'
+        s = s.replace('?', '%s')
+        if s.upper().startswith('INSERT INTO') and 'RETURNING' not in s.upper() and 'ON CONFLICT' not in s.upper():
+            s = s.rstrip(';') + ' RETURNING id'
+        return s
+
+    def execute(self, sql, params=()):
+        import psycopg2.extras
+        cur = self._conn.cursor(cursor_factory=psycopg2.extras.RealDictCursor)
+        q = self._translate_sql(sql)
+        if q is None:
+            return PgCursorWrapper(cur)
+        try:
+            cur.execute(q, tuple(params) if params else ())
+        except Exception as e:
+            if 'RETURNING id' in q:
+                self._conn.rollback()
+                q_no_ret = q.replace(' RETURNING id', '')
+                cur.execute(q_no_ret, tuple(params) if params else ())
+            else:
+                self._conn.rollback()
+                raise e
+        return PgCursorWrapper(cur)
+
+    def commit(self):
+        self._conn.commit()
+
+    def close(self):
+        self._conn.close()
+
+
 def get_db():
-    conn = sqlite3.connect(DB_PATH, timeout=30)
+    db_url = os.environ.get('DATABASE_URL', '').strip()
+    if db_url:
+        import psycopg2
+        if db_url.startswith('postgres://'):
+            db_url = db_url.replace('postgres://', 'postgresql://', 1)
+        pg_c = psycopg2.connect(db_url)
+        return PgConnWrapper(pg_c)
+    conn = sqlite3.connect(DB_NAME)
     conn.row_factory = sqlite3.Row
     return conn
+
 
 def get_user_scope(conn, sid):
     raw_role = str(session.get('role', 'ADMIN')).upper()
