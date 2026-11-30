@@ -388,6 +388,8 @@ def dashboard():
                            school=school, stats=stats,
                            total_students=tot_s, total_teachers=tot_t,
                            male_teachers=male_t, female_teachers=female_t)
+
+
 def ensure_student_columns(conn):
     new_cols = [
         ("prems_number", "TEXT DEFAULT ''"), ("first_name", "TEXT DEFAULT ''"),
