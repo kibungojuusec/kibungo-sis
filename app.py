@@ -230,6 +230,11 @@ class PgConnWrapper:
         for stmt in script_sql.split(';'):
             if stmt.strip():
                 self.execute(stmt)
+                
+    def executemany(self, sql, seq_of_params):
+        for params in seq_of_params:
+            self.execute(sql, params)
+            
 
     def commit(self):
         self._conn.commit()
