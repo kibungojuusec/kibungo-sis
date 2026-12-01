@@ -174,13 +174,17 @@ class PgCursorWrapper:
             return list(row.values())[0] if row else None
         except Exception:
             return None
-
 class PgConnWrapper:
     def __init__(self, pg_conn):
         self._conn = pg_conn
+        self._lastrowid = None
 
     def cursor(self):
         return self
+
+    @property
+    def lastrowid(self):
+        return self._lastrowid
 
     def _translate_sql(self, sql):
         import re
@@ -212,7 +216,15 @@ class PgConnWrapper:
             else:
                 self._conn.rollback()
                 raise e
-        return PgCursorWrapper(cur)
+        if q.upper().startswith('INSERT INTO') and 'RETURNING id' in q:
+            try:
+                row = cur.fetchone()
+                self._lastrowid = list(row.values())[0] if row else None
+            except Exception:
+                self._lastrowid = None
+        w = PgCursorWrapper(cur)
+        w._cached_lastrowid = self._lastrowid
+        return w
 
     def executescript(self, script_sql):
         for stmt in script_sql.split(';'):
@@ -224,6 +236,7 @@ class PgConnWrapper:
 
     def close(self):
         self._conn.close()
+
 
 
 
