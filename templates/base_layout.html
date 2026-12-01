@@ -188,9 +188,22 @@ window.addEventListener('pageshow', function(event) {
     }
 });
 </script>
-</body>
+<script>
+(function() {
+    let idleTimer;
+    function resetIdleTimer() {
+        clearTimeout(idleTimer);
+        idleTimer = setTimeout(function() {
+            window.location.href = '/logout';
+        }, 5 * 60 * 1000); // Dakika 5 (300,000 ms)
+    }
+    ['mousemove', 'mousedown', 'keypress', 'touchstart', 'scroll', 'click'].forEach(function(evt) {
+        document.addEventListener(evt, resetIdleTimer, true);
+    });
+    resetIdleTimer();
+})();
+</script>
 
 </body>   
-</script>
 
 </html>
