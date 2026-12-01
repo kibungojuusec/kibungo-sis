@@ -29,15 +29,88 @@
         .profile-menu a { display: flex; align-items: center; gap: 10px; padding: 10px 14px; color: #1e293b; text-decoration: none; font-size: 13px; border-bottom: 1px solid #f1f5f9; }
         .profile-menu a:hover { background: #0284c7; color: white; }
 
-        /* 2. MOVABLE LEFT SIDEBAR */
-        .sidebar { width: 235px; background: #ffffff; position: fixed; top: 56px; bottom: 36px; left: 0; border-right: 1px solid #e2e8f0; display: flex; flex-direction: column; transition: transform 0.25s ease; z-index: 1500; overflow-y: auto; }
-        .sidebar.collapsed { transform: translateX(-235px); }
-        .user-box { padding: 12px 15px; border-bottom: 1px solid #f1f5f9; background: #f8fafc; }
-        .user-box h4 { margin: 0; font-size: 13px; color: #0f172a; }
-        .user-box span { font-size: 10px; background: #dcfce7; color: #166534; padding: 2px 6px; border-radius: 4px; font-weight: bold; text-transform: uppercase; }
-        .menu { flex: 1; padding: 10px; }
-        .menu a { display: block; padding: 9px 12px; color: #475569; text-decoration: none; font-size: 13px; border-radius: 6px; margin-bottom: 3px; font-weight: 500; }
-        .menu a:hover, .menu a.active { background: #e0f2fe; color: #0369a1; font-weight: 600; }
+        /* 2. MOVABLE LEFT SIDEBAR - DECORATED & MODERN */
+        .sidebar {
+            width: 245px;
+            background: linear-gradient(180deg, #0f172a 0%, #1e3a8a 55%, #0f766e 100%);
+            color: #f8fafc;
+            position: fixed;
+            top: 56px;
+            bottom: 36px;
+            left: 0;
+            border-right: 1px solid rgba(255, 255, 255, 0.15);
+            box-shadow: 4px 0 18px rgba(15, 23, 42, 0.25);
+            display: flex;
+            flex-direction: column;
+            transition: transform 0.25s ease;
+            z-index: 1500;
+            overflow-y: auto;
+        }
+        .sidebar.collapsed { transform: translateX(-245px); }
+        .user-box {
+            padding: 13px 15px;
+            border-bottom: 1px solid rgba(255, 255, 255, 0.14);
+            background: rgba(15, 23, 42, 0.45);
+        }
+        .user-box h4 { margin: 0 0 4px 0; font-size: 13.5px; color: #ffffff; }
+        .user-box span {
+            font-size: 10px;
+            background: #10b981;
+            color: #ffffff;
+            padding: 2px 8px;
+            border-radius: 999px;
+            font-weight: bold;
+            text-transform: uppercase;
+            letter-spacing: 0.4px;
+        }
+        .menu {
+            flex: 1;
+            padding: 10px;
+            display: flex;
+            flex-direction: column;
+            gap: 5px;
+        }
+        .menu a {
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            padding: 9px 11px;
+            color: #e2e8f0;
+            text-decoration: none;
+            font-size: 13px;
+            border-radius: 9px;
+            font-weight: 600;
+            background: rgba(255, 255, 255, 0.07);
+            border: 1px solid rgba(255, 255, 255, 0.1);
+            transition: all 0.22s ease;
+        }
+        .menu a:hover {
+            background: rgba(255, 255, 255, 0.2);
+            color: #ffffff;
+            transform: translateX(4px);
+            border-color: rgba(255, 255, 255, 0.35);
+            box-shadow: 0 4px 10px rgba(0, 0, 0, 0.2);
+        }
+        .menu a.active {
+            background: linear-gradient(90deg, #10b981 0%, #059669 100%);
+            color: #ffffff;
+            border-color: #6ee7b7;
+            box-shadow: 0 4px 12px rgba(16, 185, 129, 0.45);
+        }
+        .nav-badge {
+            font-size: 9.5px;
+            font-weight: 800;
+            padding: 2px 7px;
+            border-radius: 999px;
+            background: rgba(255, 255, 255, 0.18);
+            color: #fde047;
+            letter-spacing: 0.4px;
+            text-transform: uppercase;
+        }
+        .menu a.active .nav-badge {
+            background: #ffffff;
+            color: #065f46;
+        }
 
         /* 3. ENEO KUU LA MAUDHUI (MAIN CONTENT) */
         .main-content { margin-left: 235px; padding: 18px 22px; transition: margin-left 0.25s ease; }
@@ -87,29 +160,172 @@
             </div>
         </div>
     </header>
+<style>
+    /* 2. MOVABLE LEFT SIDEBAR - DECORATED & MODERN */
+    .sidebar {
+        width: 245px;
+        background: linear-gradient(180deg, #0f172a 0%, #1e3a8a 55%, #0f766e 100%);
+        color: #f8fafc;
+        position: fixed;
+        top: 56px;
+        bottom: 36px;
+        left: 0;
+        border-right: 1px solid rgba(255, 255, 255, 0.15);
+        box-shadow: 4px 0 18px rgba(15, 23, 42, 0.25);
+        display: flex;
+        flex-direction: column;
+        transition: transform 0.25s ease;
+        z-index: 1500;
+        overflow-y: auto;
+    }
+    .sidebar.collapsed { transform: translateX(-245px); }
+    .user-box {
+        padding: 13px 15px;
+        border-bottom: 1px solid rgba(255, 255, 255, 0.14);
+        background: rgba(15, 23, 42, 0.45);
+    }
+    .user-box h4 { margin: 0 0 4px 0; font-size: 13.5px; color: #ffffff; }
+    .user-box span {
+        font-size: 10px;
+        background: #10b981;
+        color: #ffffff;
+        padding: 2px 8px;
+        border-radius: 999px;
+        font-weight: bold;
+        text-transform: uppercase;
+        letter-spacing: 0.4px;
+    }
+    .menu {
+        flex: 1;
+        padding: 10px;
+        display: flex;
+        flex-direction: column;
+        gap: 5px;
+    }
+    .menu a {
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        padding: 9px 11px;
+        color: #e2e8f0;
+        text-decoration: none;
+        font-size: 13px;
+        border-radius: 9px;
+        font-weight: 600;
+        background: rgba(255, 255, 255, 0.07);
+        border: 1px solid rgba(255, 255, 255, 0.1);
+        transition: all 0.22s ease;
+    }
+    .menu a:hover {
+        background: rgba(255, 255, 255, 0.2);
+        color: #ffffff;
+        transform: translateX(4px);
+        border-color: rgba(255, 255, 255, 0.35);
+        box-shadow: 0 4px 10px rgba(0, 0, 0, 0.2);
+    }
+    .menu a.active {
+        background: linear-gradient(90deg, #10b981 0%, #059669 100%);
+        color: #ffffff;
+        border-color: #6ee7b7;
+        box-shadow: 0 4px 12px rgba(16, 185, 129, 0.45);
+    }
+    .nav-badge {
+        font-size: 9.5px;
+        font-weight: 800;
+        padding: 2px 7px;
+        border-radius: 999px;
+        background: rgba(255, 255, 255, 0.18);
+        color: #fde047;
+        letter-spacing: 0.4px;
+        text-transform: uppercase;
+    }
+    .menu a.active .nav-badge {
+        background: #ffffff;
+        color: #065f46;
+    }
+</style>
 
-    <!-- 2. MOVABLE LEFT SIDEBAR -->
-    <aside id="mainSidebar" class="sidebar">
-        <div class="user-box">
-            <h4>{{ session['full_name'] }}</h4>
-            <span>{{ session['role'] }}</span>
+<!-- 2. MOVABLE LEFT SIDEBAR -->
+{% set is_en = (session.get('lang') == 'en') %}
+{% set is_sajili = request.path in ['/school_setup', '/admission_book', '/school_info'] %}
+<aside id="mainSidebar" class="sidebar">
+    <div class="user-box">
+        <h4>{{ session['full_name'] }}</h4>
+        <span>{{ session['role'] }}</span>
+    </div>
+    <nav class="menu">
+        <a href="/dashboard" class="{{ 'active' if request.path == '/dashboard' else '' }}">
+            <span>📊 Dashboard</span>
+            <span class="nav-badge">HOME</span>
+        </a>
+
+        <!-- MENU KUU YA SAJILI SHULE YENYE SUB-MENU 3 -->
+        <div style="display:flex; flex-direction:column; gap:4px;">
+            <a href="javascript:void(0)" onclick="toggleSajiliSub()" class="{{ 'active' if is_sajili else '' }}">
+                <span>🏫 {{ 'School Setup' if is_en else 'Sajili Shule' }}</span>
+                <span class="nav-badge">3 ▾</span>
+            </a>
+            <div id="sajiliSubMenu" style="display:{{ 'flex' if is_sajili else 'none' }}; flex-direction:column; gap:4px; padding-left:10px; border-left:2px solid rgba(255,255,255,0.28); margin-left:8px;">
+                <a href="/school_setup" class="{{ 'active' if request.path == '/school_setup' else '' }}" style="font-size:12px; padding:7px 9px;">
+                    <span>1. {{ 'School Setup' if is_en else 'Panga Shule' }}</span>
+                    <span class="nav-badge">6 TABS</span>
+                </a>
+                <a href="/admission_book" class="{{ 'active' if request.path == '/admission_book' else '' }}" style="font-size:12px; padding:7px 9px;">
+                    <span>2. {{ 'Student Admission Book' if is_en else 'Kitabu cha Usajili' }}</span>
+                    <span class="nav-badge">BOOK</span>
+                </a>
+                <a href="/school_info" class="{{ 'active' if request.path == '/school_info' else '' }}" style="font-size:12px; padding:7px 9px;">
+                    <span>3. {{ 'School Information' if is_en else 'Taarifa za Shule' }}</span>
+                    <span class="nav-badge">TANGE</span>
+                </a>
+            </div>
         </div>
-        <nav class="menu">
-            <a href="/dashboard" class="{{ 'active' if request.path=='/dashboard' else '' }}">📊 Dashboard</a>
-            {% if 'ADMIN' in session.get('role', '').upper() or 'HEAD' in session.get('role', '').upper() %}
-                <a href="/school_setup" class="{{ 'active' if request.path=='/school_setup' else '' }}">🏫 Sajili Shule</a>
-                <a href="/users_admin" class="{{ 'active' if request.path=='/users_admin' else '' }}">🛡️ Users & Multi-Roles</a>
-                <a href="/timetable" class="{{ 'active' if request.path=='/timetable' else '' }}">📅 Ratiba (Timetable)</a>
-                <a href="/users" class="{{ 'active' if request.path=='/users' else '' }}">👥 Manage Users</a>
-            {% endif %}
-            <a href="/students" class="{{ 'active' if request.path=='/students' else '' }}">🎓 Wanafunzi (Students)</a>
-            <a href="/teachers" class="{{ 'active' if request.path=='/teachers' else '' }}">👨‍🏫 Walimu (Staff)</a>
-            <a href="/inventory" class="{{ 'active' if request.path=='/inventory' else '' }}">📦 School Inventory</a>
-            <a href="/exams" class="{{ 'active' if request.path=='/exams' else '' }}">📝 Mitihani & Alama</a>
-            <a href="/reports" class="{{ 'active' if request.path=='/reports' else '' }}">📄 Result Reports</a>
-        </nav>
 
-    </aside>
+        {% if 'ADMIN' in session.get('role', '').upper() or 'HEAD' in session.get('role', '').upper() %}
+        <a href="/users_roles" class="{{ 'active' if request.path == '/users_roles' else '' }}">
+            <span>🛡️ Users &amp; Multi-Roles</span>
+            <span class="nav-badge">ADMIN</span>
+        </a>
+        <a href="/timetable" class="{{ 'active' if request.path == '/timetable' else '' }}">
+            <span>📅 {{ 'Timetable' if is_en else 'Ratiba (Timetable)' }}</span>
+            <span class="nav-badge">AUTO</span>
+        </a>
+        <a href="/manage_users" class="{{ 'active' if request.path == '/manage_users' else '' }}">
+            <span>👥 Manage Users</span>
+            <span class="nav-badge">STAFF</span>
+        </a>
+        {% endif %}
+
+        <a href="/students" class="{{ 'active' if request.path == '/students' else '' }}">
+            <span>🎓 {{ 'Students' if is_en else 'Wanafunzi (Students)' }}</span>
+            <span class="nav-badge">SIS</span>
+        </a>
+        <a href="/teachers" class="{{ 'active' if request.path == '/teachers' else '' }}">
+            <span>👨‍🏫 {{ 'Staff / Teachers' if is_en else 'Walimu (Staff)' }}</span>
+            <span class="nav-badge">HR</span>
+        </a>
+        <a href="/inventory" class="{{ 'active' if request.path == '/inventory' else '' }}">
+            <span>📦 School Inventory</span>
+            <span class="nav-badge">STORE</span>
+        </a>
+        <a href="/exams" class="{{ 'active' if request.path == '/exams' else '' }}">
+            <span>📝 {{ 'Exams & Marks' if is_en else 'Mitihani & Alama' }}</span>
+            <span class="nav-badge">NECTA</span>
+        </a>
+        <a href="/reports" class="{{ 'active' if request.path == '/reports' else '' }}">
+            <span>📄 Result Reports</span>
+            <span class="nav-badge">A4</span>
+        </a>
+    </nav>
+</aside>
+
+<script>
+function toggleSajiliSub() {
+    const el = document.getElementById('sajiliSubMenu');
+    el.style.display = (el.style.display === 'none' || el.style.display === '') ? 'flex' : 'none';
+}
+</script>
+
 
     <!-- 3. ENEO KUU LA MAUDHUI -->
     <main id="mainContent" class="main-content">
