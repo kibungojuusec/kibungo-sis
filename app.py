@@ -2240,14 +2240,18 @@ def api_sms_balance():
 
             bal = None
             if isinstance(data, dict):
-                if 'sms_balance' in data and data['sms_balance'] is not None:
-                    bal = data['sms_balance']
-                elif 'balance' in data and data['balance'] is not None:
-                    bal = data['balance']
+                if data.get('display'):
+                    bal = data['display']
+                    if data.get('default_balance') is not None and 'SMS' not in str(bal).upper():
+                        bal = f"{bal} (~{data['default_balance']} SMS)"
+                elif data.get('default_balance') is not None:
+                    bal = f"{data['default_balance']} SMS"
+                elif data.get('sms_balance') is not None:
+                    bal = f"{data['sms_balance']}"
                 elif 'data' in data and isinstance(data['data'], dict):
-                    bal = data['data'].get('credit_balance') or data['data'].get('sms_balance') or data['data'].get('balance')
+                    bal = data['data'].get('credit_balance') or data['data'].get('sms_balance')
                 
-                if bal is None or str(bal).strip() == '':
+                if not bal:
                     bal = json.dumps(data)
             else:
                 bal = str(data)
@@ -2258,7 +2262,7 @@ def api_sms_balance():
         return jsonify({'ok': False, 'error': f'HTTP {he.code}: {err_b[:65]}'})
     except Exception as e:
         return jsonify({'ok': False, 'error': f'Tatizo: {str(e)[:65]}'})
-
+    
 
 def get_necta_division(best7_pts, sub_count):
     if sub_count < 7: return 'INCOMPLETE'
