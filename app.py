@@ -208,6 +208,7 @@ class PgConnWrapper:
         s = re.sub(r'INSERT\s+OR\s+IGNORE\s+INTO', 'INSERT INTO', s, flags=re.IGNORECASE)
         if 'INSERT INTO' in s.upper() and 'OR IGNORE' in sql.upper() and 'ON CONFLICT' not in s.upper():
             s = s.rstrip(';') + ' ON CONFLICT DO NOTHING'
+        s = re.sub(r'ALTER\s+TABLE\s+(\w+)\s+ADD\s+COLUMN\s+(?!IF\s+NOT\s+EXISTS)', r'ALTER TABLE \1 ADD COLUMN IF NOT EXISTS ', s, flags=re.IGNORECASE)
         s = s.replace('?', '%s')
         if s.upper().startswith('INSERT INTO') and 'RETURNING' not in s.upper() and 'ON CONFLICT' not in s.upper():
             s = s.rstrip(';') + ' RETURNING id'
@@ -473,6 +474,200 @@ def enforce_security():
         return redirect(url_for('login'))
     if session.get('force_pwd_change'):
         return redirect(url_for('force_change_password'))
+def ensure_admission_columns(conn):
+    new_cols = [
+        ("date_admitted", "TEXT DEFAULT ''"),
+        ("parent_education", "TEXT DEFAULT ''"),
+        ("parent_occupation", "TEXT DEFAULT ''"),
+        ("disability_status", "TEXT DEFAULT 'HAPANA'"),
+        ("sponsor_org", "TEXT DEFAULT ''"),
+        ("f1_status", "TEXT DEFAULT ''"),
+        ("f2_status", "TEXT DEFAULT ''"),
+        ("f3_status", "TEXT DEFAULT ''"),
+        ("f4_status", "TEXT DEFAULT ''"),
+        ("admission_remarks", "TEXT DEFAULT ''")
+    ]
+    for col_n, col_def in new_cols:
+        try:
+            conn.execute(f"ALTER TABLE students ADD COLUMN {col_n} {col_def}")
+            conn.commit()
+        except Exception:
+            try:
+                conn._conn.rollback()
+            except Exception:
+                pass
+
+def run_student_promotion(conn, sid, target_year, specific_student_id=None):
+    if specific_student_id:
+        rows = conn.execute("SELECT * FROM students WHERE id=? AND school_id=?", (specific_student_id, sid)).fetchall()
+    else:
+        rows = conn.execute("SELECT * FROM students WHERE school_id=? AND status='ACTIVE'", (sid,)).fetchall()
+    count = 0
+    for s in rows:
+        if (s['status'] or '').upper() != 'ACTIVE':
+            continue
+        lvl = (s['form_level'] or '').strip()
+        f1, f2, f3, f4 = (s['f1_status'] or ''), (s['f2_status'] or ''), (s['f3_status'] or ''), (s['f4_status'] or '')
+        rem = s['admission_remarks'] or ''
+        new_lvl, new_status = lvl, 'ACTIVE'
+        if lvl == 'Form One':
+            f1, f2, new_lvl = 'ATTENDED', 'ACTIVE', 'Form Two'
+        elif lvl == 'Form Two':
+            f2, f3, new_lvl = 'ATTENDED', 'ACTIVE', 'Form Three'
+        elif lvl == 'Form Three':
+            f3, f4, new_lvl = 'ATTENDED', 'ACTIVE', 'Form Four'
+        elif lvl == 'Form Four':
+            f4, new_lvl, new_status = 'COMPLETED', 'COMPLETED', 'COMPLETED'
+            rem = f"Amemaliza Kidato cha Nne (Completed) mwaka {target_year}"
+        else:
+            continue
+        conn.execute("UPDATE students SET form_level=?, status=?, f1_status=?, f2_status=?, f3_status=?, f4_status=?, admission_remarks=? WHERE id=? AND school_id=?", (new_lvl, new_status, f1, f2, f3, f4, rem, s['id'], sid))
+        count += 1
+    conn.commit()
+    return count
+def demote_student_repeater(conn, sid, student_id, reason=''):
+    s = conn.execute("SELECT * FROM students WHERE id=? AND school_id=?", (student_id, sid)).fetchone()
+    if not s:
+        return False
+    lvl = (s['form_level'] or '').strip()
+    f1, f2, f3, f4 = (s['f1_status'] or ''), (s['f2_status'] or ''), (s['f3_status'] or ''), (s['f4_status'] or '')
+    if lvl == 'Form Two':
+        new_lvl, f1, f2 = 'Form One', 'ACTIVE', ''
+    elif lvl == 'Form Three':
+        new_lvl, f2, f3 = 'Form Two', 'ACTIVE', ''
+    elif lvl == 'Form Four':
+        new_lvl, f3, f4 = 'Form Three', 'ACTIVE', ''
+    elif lvl == 'COMPLETED':
+        new_lvl, f4 = 'Form Four', 'ACTIVE'
+    else:
+        new_lvl, f1 = 'Form One', 'ACTIVE'
+    rem = f"Amerudia kidato ({new_lvl}) - Repeater. {reason}".strip()
+    conn.execute("UPDATE students SET form_level=?, status='ACTIVE', is_repeater='NDIYO', f1_status=?, f2_status=?, f3_status=?, f4_status=?, admission_remarks=? WHERE id=? AND school_id=?", (new_lvl, f1, f2, f3, f4, rem, student_id, sid))
+    conn.commit()
+    return True
+
+
+def check_january_auto_promotion(conn, sid):
+    now = datetime.now()
+    cur_yr = str(now.year)
+    row = conn.execute("SELECT value FROM school_settings WHERE school_id=? AND setting_type='LAST_AUTO_PROMOTE_YEAR'", (sid,)).fetchone()
+    last_yr = row['value'] if row else ''
+    if last_yr != cur_yr:
+        if not last_yr:
+            conn.execute("INSERT INTO school_settings (school_id, setting_type, value) VALUES (?, 'LAST_AUTO_PROMOTE_YEAR', ?)", (sid, cur_yr))
+            conn.commit()
+        elif now.month >= 1 and now.day >= 1:
+            run_student_promotion(conn, sid, now.year)
+            conn.execute("UPDATE school_settings SET value=? WHERE school_id=? AND setting_type='LAST_AUTO_PROMOTE_YEAR'", (cur_yr, sid))
+            conn.commit()
+@app.route('/admission_book', methods=['GET', 'POST'])
+def admission_book():
+    if 'user_id' not in session:
+        return redirect(url_for('login'))
+    conn = get_db()
+    sid = session['school_id']
+    ensure_admission_columns(conn)
+    check_january_auto_promotion(conn, sid)
+    school = conn.execute("SELECT * FROM schools WHERE id=?", (sid,)).fetchone()
+    msg = request.args.get('msg', '')
+
+    if request.method == 'POST':
+        act = request.form.get('action', '')
+        if act == 'add_admission':
+            reg_no = request.form.get('reg_no', '').strip().upper()
+            date_adm = request.form.get('date_admitted', '').strip()
+            full_name = request.form.get('full_name', '').strip().upper()
+            gender = request.form.get('gender', 'ME').strip().upper()
+            dob = request.form.get('dob', '').strip()
+            pob = request.form.get('place_of_birth', '').strip().upper()
+            form_lvl = request.form.get('form_level', 'Form One').strip()
+            stream = request.form.get('stream', 'A').strip().upper()
+            transfer_from = request.form.get('transfer_from', '').strip().upper()
+            parent_name = request.form.get('parent_name', '').strip().upper()
+            parent_phone = request.form.get('parent_phone', '').strip()
+            parent_edu = request.form.get('parent_education', '').strip()
+            parent_occ = request.form.get('parent_occupation', '').strip().upper()
+            village = request.form.get('village', '').strip().upper()
+            sub_village = request.form.get('sub_village', '').strip().upper()
+            orphan_st = request.form.get('orphan_status', 'HAPANA').strip()
+            disab_st = request.form.get('disability_status', 'HAPANA').strip()
+            sponsor = request.form.get('sponsor_org', '').strip().upper()
+            adm_year = int(request.form.get('admission_year') or datetime.now().year)
+            f1 = 'ACTIVE' if form_lvl == 'Form One' else ''
+            f2 = 'ACTIVE' if form_lvl == 'Form Two' else ''
+            f3 = 'ACTIVE' if form_lvl == 'Form Three' else ''
+            f4 = 'ACTIVE' if form_lvl == 'Form Four' else ''
+            custom_rem = request.form.get('admission_remarks', '').strip()
+            rem = custom_rem if custom_rem else (f"Amehamia kutoka {transfer_from} mwaka {adm_year} ({form_lvl})" if transfer_from else f"Amesajiliwa {form_lvl} ({adm_year})")
+            try:
+                conn.execute("INSERT INTO students (school_id, reg_no, full_name, gender, form_level, stream, dob, place_of_birth, parent_name, parent_phone, parent_education, parent_occupation, village, sub_village, orphan_status, disability_status, sponsor_org, transfer_from, date_admitted, admission_year, f1_status, f2_status, f3_status, f4_status, admission_remarks, status) VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,'ACTIVE')", (sid, reg_no, full_name, gender, form_lvl, stream, dob, pob, parent_name, parent_phone, parent_edu, parent_occ, village, sub_village, orphan_st, disab_st, sponsor, transfer_from, date_adm, adm_year, f1, f2, f3, f4, rem))
+                conn.commit()
+                msg = f"✅ Mwanafunzi {full_name} ({reg_no}) amesajiliwa!"
+            except Exception as e:
+                msg = f"⚠️ Hitilafu: {str(e)}"
+        elif act == 'promote_all' and session.get('role') in ['ADMIN', 'HEAD']:
+            cnt = run_student_promotion(conn, sid, datetime.now().year)
+            msg = f"🎓 Hongera! Wanafunzi {cnt} wenye hali ya ACTIVE wamepandishwa kwenda kidato kinachofuata!"
+
+        elif act == 'promote_one' and session.get('role') in ['ADMIN', 'HEAD']:
+            stu_id = request.form.get('student_id')
+            cnt = run_student_promotion(conn, sid, datetime.now().year, specific_student_id=stu_id)
+            msg = "✅ Mwanafunzi amepandishwa kidato!" if cnt else "⚠️ Mwanafunzi huyu hana status ya ACTIVE."
+
+        elif act == 'demote_one' and session.get('role') in ['ADMIN', 'HEAD']:
+            stu_id = request.form.get('student_id')
+            reason = request.form.get('reason', '')
+            demote_student_repeater(conn, sid, stu_id, reason)
+            msg = "🔄 Mwanafunzi amerudishwa kidato cha nyuma (Repeater)."
+
+        elif act == 'update_status_clean' and session.get('role') in ['ADMIN', 'HEAD']:
+            stu_id = request.form.get('student_id')
+            new_st = request.form.get('new_status', 'ACTIVE').strip().upper()
+            new_rem = request.form.get('admission_remarks', '').strip()
+            s = conn.execute("SELECT * FROM students WHERE id=? AND school_id=?", (stu_id, sid)).fetchone()
+            if s:
+                lvl = s['form_level']
+                f1, f2, f3, f4 = (s['f1_status'] or ''), (s['f2_status'] or ''), (s['f3_status'] or ''), (s['f4_status'] or '')
+                cell_val = 'DROPPED' if new_st == 'DROPPED' else ('ACTIVE' if new_st == 'ACTIVE' else ('COMPLETED' if new_st == 'COMPLETED' else new_st))
+                if lvl == 'Form One': f1 = cell_val
+                elif lvl == 'Form Two': f2 = cell_val
+                elif lvl == 'Form Three': f3 = cell_val
+                elif lvl == 'Form Four': f4 = cell_val
+                if new_st == 'COMPLETED':
+                    lvl = 'COMPLETED'
+                    f4 = 'COMPLETED'
+                conn.execute("UPDATE students SET form_level=?, status=?, f1_status=?, f2_status=?, f3_status=?, f4_status=?, admission_remarks=? WHERE id=? AND school_id=?", (lvl, new_st, f1, f2, f3, f4, new_rem, stu_id, sid))
+                conn.commit()
+                msg = "✅ Hali ya mwanafunzi na maelezo vimesasishwa!"
+
+    sel_year = request.args.get('year', 'ALL')
+    sel_form = request.args.get('form', 'ALL')
+    query = "SELECT * FROM students WHERE school_id=?"
+    params = [sid]
+    if sel_year and sel_year != 'ALL':
+        query += " AND CAST(COALESCE(admission_year, 2026) AS TEXT)=?"
+        params.append(sel_year)
+    if sel_form and sel_form != 'ALL':
+        query += " AND form_level=?"
+        params.append(sel_form)
+    query += " ORDER BY reg_no ASC"
+
+    students_list = conn.execute(query, tuple(params)).fetchall()
+    years_rows = conn.execute("SELECT DISTINCT COALESCE(admission_year, 2026) AS y FROM students WHERE school_id=? ORDER BY y DESC", (sid,)).fetchall()
+    conn.close()
+
+    return render_template('admission_book.html', school=school, students=students_list, sel_year=sel_year, sel_form=sel_form, years=[str(r['y']) for r in years_rows] or [str(datetime.now().year)], msg=msg)
+
+@app.route('/school_info')
+def school_info():
+    if 'user_id' not in session:
+        return redirect(url_for('login'))
+    conn = get_db()
+    sid = session['school_id']
+    school = conn.execute("SELECT * FROM schools WHERE id=?", (sid,)).fetchone()
+    teachers = conn.execute("SELECT * FROM teachers WHERE school_id=? ORDER BY id ASC", (sid,)).fetchall()
+    conn.close()
+    return render_template('school_info.html', school=school, teachers=teachers, cur_year=datetime.now().year)
 
 @app.route('/dashboard')
 def dashboard():
