@@ -34,23 +34,70 @@
 </div>
 
 {% if active_tab == 'tab1' %}
-<div class="card">
-    <h3>🏫 Taarifa za Msingi za Shule & Majira ya Nukta (GPS)</h3>
+<div class="card" style="border-top:4px solid #1e3a8a; border-radius:10px; box-shadow:0 4px 14px rgba(15,23,42,0.08);">
+    <h3 style="margin-top:0; color:#1e3a8a; border-bottom:1px solid #e2e8f0; padding-bottom:8px;">
+        🏫 {{ '1. School Profile & Official Registration Details' if session.get('lang')=='en' else '1. Taarifa za Shule, Usajili Rasmi & Majira ya Nukta (GPS)' }}
+    </h3>
     <form method="POST">
-        <input type="hidden" name="action" value="update_school_gps"><input type="hidden" name="current_tab" value="tab1">
+        <input type="hidden" name="action" value="update_school_gps">
+        <input type="hidden" name="current_tab" value="tab1">
         <div class="grid-3">
-            <div><label>Jina la Shule *</label><input type="text" name="name" value="{{ school['name'] }}" required></div>
-            <div><label>Namba ya Usajili (NECTA) *</label><input type="text" name="reg_number" value="{{ school['reg_number'] }}" required></div>
-            <div><label>Mkoa *</label><input type="text" name="region" value="{{ school['region'] }}" required></div>
-            <div><label>Wilaya / Halmashauri *</label><input type="text" name="district" value="{{ school['district'] }}" required></div>
-            <div><label>Tarafa</label><input type="text" name="division" value="{{ school['division'] or '' }}"></div>
-            <div><label>Kata *</label><input type="text" name="ward" value="{{ school['ward'] }}" required></div>
-            <div><label>Latitude (GPS)</label><input type="text" name="latitude" value="{{ school['latitude'] }}"></div>
-            <div><label>Longitude (GPS)</label><input type="text" name="longitude" value="{{ school['longitude'] }}"></div>
+            <div><label><strong>Jina la Shule *</strong></label><input type="text" name="name" value="{{ school['name'] or 'KIBUNGO JUU SECONDARY SCHOOL' }}" required></div>
+            <div><label><strong>Reg No (Namba ya Usajili) *</strong></label><input type="text" name="reg_number" value="{{ school['reg_number'] or 'S2878' }}" required></div>
+            <div><label><strong>Reg Date (Tarehe ya Usajili)</strong></label><input type="text" name="reg_date" value="{{ school['reg_date'] or '15/03/2007' }}"></div>
+            <div><label><strong>NECTA Reg No</strong></label><input type="text" name="necta_reg_no" value="{{ school['necta_reg_no'] or 'S3218' }}"></div>
+
+            <div><label><strong>Mkoa *</strong></label><input type="text" name="region" value="{{ school['region'] or 'MOROGORO' }}" required></div>
+            <div><label><strong>Wilaya *</strong></label><input type="text" name="district" value="{{ school['district'] or 'MOROGORO' }}" required></div>
+            <div><label><strong>Halmashauri (Council)</strong></label><input type="text" name="council" value="{{ school['council'] or 'MOROGORO DC' }}"></div>
+            <div><label><strong>Tarafa (Division)</strong></label><input type="text" name="division" value="{{ school['division'] or 'MATOMBO' }}"></div>
+            <div><label><strong>Kata (Ward) *</strong></label><input type="text" name="ward" value="{{ school['ward'] or 'KIBUNGO' }}" required></div>
+            <div><label><strong>Kijiji (Village)</strong></label><input type="text" name="village" value="{{ school['village'] or 'KIBUNGO' }}"></div>
+            <div><label><strong>Kitongoji (Sub-Village)</strong></label><input type="text" name="sub_village" value="{{ school['sub_village'] or 'KIZABI' }}"></div>
+
+            <div><label><strong>Mahali (Location Type)</strong></label>
+                <select name="location_type">
+                    <option value="KIJIJINI" {{ 'selected' if (school['location_type'] or 'KIJIJINI')=='KIJIJINI' else '' }}>KIJIJINI</option>
+                    <option value="MJINI" {{ 'selected' if school['location_type']=='MJINI' else '' }}>MJINI</option>
+                </select>
+            </div>
+            <div><label><strong>Aina ya Shule (Gender)</strong></label>
+                <select name="school_gender_type">
+                    <option value="MCHANGANYIKO (ME & KE)" {{ 'selected' if 'MCHANGANYIKO' in (school['school_gender_type'] or 'MCHANGANYIKO') else '' }}>MCHANGANYIKO (ME &amp; KE)</option>
+                    <option value="WAVULANA PEKEE (ME)" {{ 'selected' if school['school_gender_type']=='WAVULANA PEKEE (ME)' else '' }}>WAVULANA PEKEE (ME)</option>
+                    <option value="WASICHANA PEKEE (KE)" {{ 'selected' if school['school_gender_type']=='WASICHANA PEKEE (KE)' else '' }}>WASICHANA PEKEE (KE)</option>
+                </select>
+            </div>
+            <div><label><strong>Malazi (Accommodation)</strong></label>
+                <select name="boarding_type">
+                    <option value="DAY SCHOOL" {{ 'selected' if (school['boarding_type'] or 'DAY SCHOOL')=='DAY SCHOOL' else '' }}>DAY SCHOOL</option>
+                    <option value="BOARDING SCHOOL" {{ 'selected' if school['boarding_type']=='BOARDING SCHOOL' else '' }}>BOARDING SCHOOL</option>
+                    <option value="DAY & BOARDING" {{ 'selected' if school['boarding_type']=='DAY & BOARDING' else '' }}>DAY &amp; BOARDING</option>
+                </select>
+            </div>
+            <div><label><strong>Mmiliki (Owner)</strong></label>
+                <select name="owner_name">
+                    <option value="SERIKALI" {{ 'selected' if (school['owner_name'] or 'SERIKALI')=='SERIKALI' else '' }}>SERIKALI</option>
+                    <option value="BINAFSI" {{ 'selected' if school['owner_name']=='BINAFSI' else '' }}>BINAFSI</option>
+                    <option value="SHIRIKA LA DINI" {{ 'selected' if school['owner_name']=='SHIRIKA LA DINI' else '' }}>SHIRIKA LA DINI</option>
+                </select>
+            </div>
+            <div><label><strong>Latitude (GPS)</strong></label><input type="text" name="latitude" value="{{ school['latitude'] }}"></div>
+            <div><label><strong>Longitude (GPS)</strong></label><input type="text" name="longitude" value="{{ school['longitude'] }}"></div>
         </div>
-        <button type="submit" class="btn btn-primary">💾 Hifadhi Taarifa za Shule</button>
+
+        <div style="margin-top:10px;">
+            <label><strong>Wizara (Ministry)</strong></label>
+          <input type="text" name="ministry_name" value="{{ school['ministry_name'] or 'PRIME MINISTERS OFFICE, REGIONAL ADMINISTRATION AND LOCAL GOVERNMENT' }}">
+        </div>
+        <div style="margin-top:10px; margin-bottom:12px;">
+            <label><strong>Academic Report Title (Kichwa cha Ripoti ya Matokeo)</strong></label>
+            <input type="text" name="report_title" value="{{ school['report_title'] or 'STUDENT ACADEMIC REPORT' }}" style="font-weight:bold; border:1.5px solid #2563eb;">
+        </div>
+        <button type="submit" class="btn btn-primary" style="font-weight:bold;">💾 Hifadhi Taarifa za Shule</button>
     </form>
 </div>
+
 
 {% elif active_tab == 'tab2' %}
 <div class="grid-2">
@@ -93,21 +140,76 @@
 {% elif active_tab == 'tab3' %}
 <div class="grid-2">
     <div class="card">
-        <h3>📍 Sajili Kijiji & Kitongoji (Pima Umbali GPS Kiotomatiki)</h3>
+             <h3 style="color:#0f766e; border-bottom:1px solid #e2e8f0; padding-bottom:6px;">
+            📍 Sajili Kijiji &amp; Kitongoji (Orodha ya Kata ya Kibungo &amp; GPS)
+        </h3>
         <form method="POST">
-            <input type="hidden" name="action" value="add_location"><input type="hidden" name="current_tab" value="tab3">
+            <input type="hidden" name="action" value="add_location">
+            <input type="hidden" name="current_tab" value="tab3">
             <div class="grid-2">
-                <div><label>Mkoa</label><input type="text" name="region" value="{{ school['region'] }}" required></div>
-                <div><label>Wilaya</label><input type="text" name="district" value="{{ school['district'] }}" required></div>
-                <div><label>Tarafa</label><input type="text" name="division" value="{{ school['division'] or '' }}"></div>
-                <div><label>Kata</label><input type="text" name="ward" value="{{ school['ward'] }}" required></div>
-                <div><label>Kijiji *</label><input type="text" name="village" required></div>
-                <div><label>Kitongoji *</label><input type="text" name="sub_village" required></div>
-                <div><label>Latitude *</label><input type="text" name="v_lat" value="{{ school['latitude'] }}" required></div>
-                <div><label>Longitude *</label><input type="text" name="v_lon" value="{{ school['longitude'] }}" required></div>
+                <div><label><strong>Mkoa</strong></label><input type="text" name="region" value="{{ school['region'] or 'MOROGORO' }}" required></div>
+                <div><label><strong>Wilaya</strong></label><input type="text" name="district" value="{{ school['district'] or 'MOROGORO' }}" required></div>
+                <div><label><strong>Tarafa</strong></label><input type="text" name="division" value="{{ school['division'] or 'MATOMBO' }}"></div>
+                <div>
+                    <label><strong>Chagua Kata (Ward) *</strong></label>
+                    <select id="selWard" name="ward" onchange="loadVillagesByWard()" style="font-weight:bold;">
+                        <option value="KIBUNGO">KIBUNGO (Vijiji 5)</option>
+                        <option value="MATOMBO">MATOMBO</option>
+                        <option value="TAWA">TAWA</option>
+                        <option value="KISAKI">KISAKI</option>
+                    </select>
+                </div>
+                <div>
+                    <label><strong>Chagua Kijiji (Village) *</strong></label>
+                    <select id="selVillage" name="village" onchange="loadSubVillagesByVillage()" style="font-weight:bold;" required></select>
+                </div>
+                <div>
+                    <label><strong>Chagua Kitongoji (Sub-Village) *</strong></label>
+                    <select id="selSubVillage" name="sub_village" style="font-weight:bold;" required></select>
+                </div>
+                <div><label><strong>Latitude (v_lat) *</strong></label><input type="text" name="v_lat" value="{{ school['latitude'] or '-6.8235' }}" required></div>
+                <div><label><strong>Longitude (v_lon) *</strong></label><input type="text" name="v_lon" value="{{ school['longitude'] or '37.6612' }}" required></div>
             </div>
-            <button type="submit" class="btn btn-primary">+ Hifadhi Eneo & Kokotoa Umbali</button>
+            <button type="submit" class="btn btn-success" style="margin-top:8px; font-weight:bold;">➕ Hifadhi Eneo &amp; Kokotoa Umbali</button>
         </form>
+
+        <script>
+        const KIBUNGO_VILLAGES = {
+            "KIBUNGO": {
+                "KIBUNGO": ["KIZABI", "DABWALA", "KINDIBWA", "KIBUNGO KATI", "MSALABANI"],
+                "DIMILO": ["DIMILO", "MWANZO MGUMU", "KILIMANI", "MTONI"],
+                "LANZI": ["LANZI", "MBUYUNI", "KILIMAHEWA", "MLIMANI"],
+                "LUKENGE": ["LUKENGE", "KIBAONI", "SHULENI", "MAJENGO"],
+                "NYINGWA": ["KENGE", "NYINGWA KATI", "MSITU", "KISIMANI"]
+            }
+        };
+        function loadVillagesByWard() {
+            const w = document.getElementById('selWard').value;
+            const vSel = document.getElementById('selVillage');
+            vSel.innerHTML = '';
+            const vList = KIBUNGO_VILLAGES[w] ? Object.keys(KIBUNGO_VILLAGES[w]) : [w];
+            vList.forEach(v => {
+                const o = document.createElement('option');
+                o.value = v; o.textContent = v;
+                vSel.appendChild(o);
+            });
+            loadSubVillagesByVillage();
+        }
+        function loadSubVillagesByVillage() {
+            const w = document.getElementById('selWard').value;
+            const v = document.getElementById('selVillage').value;
+            const sSel = document.getElementById('selSubVillage');
+            sSel.innerHTML = '';
+            const sList = (KIBUNGO_VILLAGES[w] && KIBUNGO_VILLAGES[w][v]) ? KIBUNGO_VILLAGES[w][v] : [v];
+            sList.forEach(s => {
+                const o = document.createElement('option');
+                o.value = s; o.textContent = s;
+                sSel.appendChild(o);
+            });
+        }
+        document.addEventListener('DOMContentLoaded', loadVillagesByWard);
+        </script>
+  
     </div>
     <div class="card">
         <h3>🗺️ Orodha ya Vijiji & Vitongoji ({{ locations|length }})</h3>

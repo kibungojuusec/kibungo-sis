@@ -282,7 +282,7 @@
         </div>
 
         {% if 'ADMIN' in session.get('role', '').upper() or 'HEAD' in session.get('role', '').upper() %}
-        <a href="/users_roles" class="{{ 'active' if request.path == '/users_roles' else '' }}">
+        <a href="/roles" class="{{ 'active' if request.path == '/roles' else '' }}">
             <span>🛡️ Users &amp; Multi-Roles</span>
             <span class="nav-badge">ADMIN</span>
         </a>

@@ -730,6 +730,30 @@ def resolve_distance(conn, sid, village, sub_village, manual_dist=0.0):
 # ==============================================================================
 # SEHEMU YA 4: SAJILI SHULE (TAARIFA, MAENEO, MASOMO, MIKONDO, WALIMU & MWF)
 # ==============================================================================
+def ensure_school_extra_cols(conn):
+    extra = [
+        ("council", "TEXT DEFAULT 'MOROGORO DC'"),
+        ("village", "TEXT DEFAULT 'KIBUNGO'"),
+        ("sub_village", "TEXT DEFAULT 'KIZABI'"),
+        ("reg_date", "TEXT DEFAULT '15/03/2007'"),
+        ("location_type", "TEXT DEFAULT 'KIJIJINI'"),
+        ("school_gender_type", "TEXT DEFAULT 'MCHANGANYIKO (ME & KE)'"),
+        ("boarding_type", "TEXT DEFAULT 'DAY SCHOOL'"),
+        ("necta_reg_no", "TEXT DEFAULT 'S3218'"),
+        ("ministry_name", "TEXT DEFAULT \"PRIME MINISTER'S OFFICE, REGIONAL ADMINISTRATION AND LOCAL GOVERNMENT\""),
+        ("owner_name", "TEXT DEFAULT 'SERIKALI'"),
+        ("report_title", "TEXT DEFAULT 'STUDENT ACADEMIC REPORT'")
+    ]
+    for col_n, col_def in extra:
+        try:
+            conn.execute(f"ALTER TABLE schools ADD COLUMN {col_n} {col_def}")
+            conn.commit()
+        except Exception:
+            try:
+                conn._conn.rollback()
+            except Exception:
+                pass
+
 @app.route('/school_setup', methods=['GET', 'POST'])
 def school_setup():
     if 'user_id' not in session: return redirect(url_for('login'))
@@ -738,6 +762,7 @@ def school_setup():
     if not any(r in ('ADMIN', 'HEAD') for r in u_roles):
         return redirect(url_for('dashboard'))
     conn = get_db()
+    ensure_school_extra_cols(conn)
     ensure_student_columns(conn)
 
     conn.execute('''CREATE TABLE IF NOT EXISTS class_teachers (
@@ -757,18 +782,44 @@ def school_setup():
     st_filter = request.args.get('status_filter', 'ALL')
     sub_view = request.args.get('sub_view', 'class_teacher_view')
     msg = request.args.get('msg', '')
+    
     if request.method == 'POST':
         act = request.form.get('action')
         active_tab = request.form.get('current_tab', 'tab1')
         st_filter = request.form.get('current_status_filter', 'ALL')
-
         if act == 'update_school_gps':
-            conn.execute('''UPDATE schools SET name=?, reg_number=?, region=?, district=?, division=?, ward=?, latitude=?, longitude=? WHERE id=?''',
-                         (request.form['name'].upper(), request.form['reg_number'].upper(), request.form['region'].upper(),
-                          request.form['district'].upper(), request.form.get('division', '').upper(), request.form['ward'].upper(),
-                          float(request.form['latitude']), float(request.form['longitude']), sid))
+            conn.execute("""
+                UPDATE schools SET
+                    name=?, reg_number=?, reg_date=?, necta_reg_no=?, level=?,
+                    region=?, district=?, council=?, division=?, ward=?, village=?, sub_village=?,
+                    location_type=?, school_gender_type=?, boarding_type=?,
+                    ministry_name=?, owner_name=?, report_title=?, latitude=?, longitude=?
+                WHERE id=?
+            """, (
+                request.form.get('name', '').strip().upper(),
+                request.form.get('reg_number', 'S2878').strip().upper(),
+                request.form.get('reg_date', '15/03/2007').strip(),
+                request.form.get('necta_reg_no', 'S3218').strip().upper(),
+                request.form.get('level', 'O-Level').strip(),
+                request.form.get('region', 'MOROGORO').strip().upper(),
+                request.form.get('district', 'MOROGORO').strip().upper(),
+                request.form.get('council', 'MOROGORO DC').strip().upper(),
+                request.form.get('division', 'MATOMBO').strip().upper(),
+                request.form.get('ward', 'KIBUNGO').strip().upper(),
+                request.form.get('village', 'KIBUNGO').strip().upper(),
+                request.form.get('sub_village', 'KIZABI').strip().upper(),
+                request.form.get('location_type', 'KIJIJINI').strip().upper(),
+                request.form.get('school_gender_type', 'MCHANGANYIKO (ME & KE)').strip().upper(),
+                request.form.get('boarding_type', 'DAY SCHOOL').strip().upper(),
+                request.form.get('ministry_name', '').strip().upper(),
+                request.form.get('owner_name', 'SERIKALI').strip().upper(),
+                request.form.get('report_title', 'STUDENT ACADEMIC REPORT').strip().upper(),
+                float(request.form.get('latitude') or -6.8235),
+                float(request.form.get('longitude') or 37.6612),
+                sid
+            ))
             conn.commit()
-
+     
         elif act == 'save_selected_subjects':
             for item in request.form.getlist('chosen_subjects'):
                 code, name, cat = item.split('|')

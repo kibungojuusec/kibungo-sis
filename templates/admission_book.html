@@ -1,0 +1,275 @@
+{% extends "base_layout.html" %}
+{% set is_en = (session.get('lang') == 'en') %}
+{% block title %}{{ 'Student Admission Book' if is_en else 'Kitabu cha Usajili (Admission Book)' }}{% endblock %}
+
+{% block content %}
+<style>
+    .adm-banner {
+        background: linear-gradient(135deg, #0f172a 0%, #1e3a8a 60%, #0f766e 100%);
+        color: white;
+        padding: 16px 18px;
+        border-radius: 12px;
+        box-shadow: 0 6px 18px rgba(15, 23, 42, 0.2);
+        margin-bottom: 14px;
+    }
+    .adm-table { width: 100%; border-collapse: collapse; font-size: 11px; background: white; border-radius: 8px; overflow: hidden; }
+    .adm-table th, .adm-table td { border: 1px solid #cbd5e1; padding: 6px 7px; text-align: left; }
+    .adm-table thead tr:first-child th { background: #0f172a; color: #f8fafc; font-weight: bold; text-align: center; }
+    .adm-table thead tr:nth-child(2) th { background: #1e3a8a; color: #ffffff; font-weight: bold; text-align: center; }
+    .adm-table tbody tr:hover { background: #f8fafc; }
+
+    /* RANGI MAALUM ZA HALI YA MWANAFUNZI */
+    .st-attended { background: #14532d !important; color: #ffffff !important; font-weight: bold; text-align: center; }
+    .st-active { background: #bbf7d0 !important; color: #14532d !important; font-weight: 800; text-align: center; }
+    .st-transferred { background: #fef08a !important; color: #854d0e !important; font-weight: bold; text-align: center; }
+    .st-dropped { background: #dc2626 !important; color: #ffffff !important; font-weight: bold; text-align: center; }
+    .st-deceased { background: #090d16 !important; color: #ffffff !important; font-weight: bold; text-align: center; }
+    .st-completed { background: #fbcfe8 !important; color: #831843 !important; font-weight: bold; text-align: center; }
+    .rem-transfer-in { background: #bae6fd !important; color: #0c4a6e !important; font-weight: 600; }
+
+    @media print {
+        @page { size: A4 landscape; margin: 5mm; }
+        .no-print, .sidebar, .topbar { display: none !important; }
+        .main-content { margin: 0 !important; padding: 0 !important; }
+        .adm-table { font-size: 8.5px; }
+        .st-attended, .st-active, .st-transferred, .st-dropped, .st-deceased, .st-completed, .rem-transfer-in, .adm-table th {
+            -webkit-print-color-adjust: exact !important;
+            print-color-adjust: exact !important;
+        }
+    }
+</style>
+
+{% if msg %}
+<div class="no-print" style="background:#dcfce7; border:1.5px solid #16a34a; color:#14532d; padding:11px 14px; border-radius:8px; margin-bottom:12px; font-weight:bold;">{{ msg }}</div>
+{% endif %}
+
+<div class="adm-banner">
+    <div style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:12px;">
+        <div>
+            <h2 style="margin:0; font-size:19px; letter-spacing:0.3px;">
+                📘 {{ school['name'] }} — {{ 'STUDENT ADMISSION BOOK' if is_en else 'KITABU CHA USAJILI WA WANAFUNZI (ADMISSION BOOK)' }}
+            </h2>
+            <p style="margin:4px 0 0 0; font-size:12px; color:#cbd5e1;">
+                {{ 'Admission Year:' if is_en else 'Mwaka wa Usajili:' }} <strong style="color:#fde047;">{{ sel_year }}</strong> |
+                {{ 'Class Filter:' if is_en else 'Kidato:' }} <strong style="color:#fde047;">{{ sel_form }}</strong> |
+                <span style="color:#86efac;">🔄 Auto-Promote: Jan 1</span>
+            </p>
+        </div>
+        <div class="no-print" style="display:flex; gap:8px; flex-wrap:wrap;">
+            <button type="button" onclick="document.getElementById('newAdmForm').style.display = (document.getElementById('newAdmForm').style.display==='none'?'block':'none')" class="btn" style="background:#f59e0b; color:#0f172a; font-weight:bold; border:none; padding:8px 14px; border-radius:7px; cursor:pointer;">
+                ➕ {{ 'Register New / Transfer' if is_en else 'Sajili Mpya / Aliyehamia' }}
+            </button>
+            {% if session.get('role') in ['ADMIN', 'HEAD'] %}
+            <form method="POST" action="/admission_book" style="margin:0;" onsubmit="return confirm('Je, una uhakika unataka kuwapandisha wanafunzi WOTE wenye hali ya ACTIVE kwenda kidato kinachofuata (na Form 4 kuwa COMPLETED)?');">
+                <input type="hidden" name="action" value="promote_all">
+                <button type="submit" class="btn" style="background:#10b981; color:#ffffff; font-weight:bold; border:none; padding:8px 14px; border-radius:7px; cursor:pointer;">
+                    🎓 {{ 'Promote All Active' if is_en else 'Pandisha Wote (Active)' }}
+                </button>
+            </form>
+            {% endif %}
+            <button type="button" onclick="window.print()" class="btn" style="background:#ffffff; color:#0f172a; font-weight:bold; border:none; padding:8px 14px; border-radius:7px; cursor:pointer;">
+                🖨️ {{ 'Print Book' if is_en else 'Chapa (Print)' }}
+            </button>
+        </div>
+    </div>
+</div>
+<div class="card no-print" style="margin-bottom:12px; border:1px solid #cbd5e1; border-radius:10px;">
+    <form method="GET" action="/admission_book" style="display:flex; gap:12px; flex-wrap:wrap; align-items:end;">
+        <div>
+            <label style="font-size:11px; font-weight:bold; display:block; color:#1e3a8a;">{{ 'Admission Year' if is_en else 'Mwaka wa Usajili' }}</label>
+            <select name="year" style="padding:7px 10px; border:1.5px solid #cbd5e1; border-radius:6px; font-weight:bold;">
+                <option value="ALL" {{ 'selected' if sel_year=='ALL' else '' }}>{{ 'All Years' if is_en else 'Miaka Yote' }}</option>
+                {% for y in years %}
+                <option value="{{ y }}" {{ 'selected' if sel_year==y else '' }}>{{ y }}</option>
+                {% endfor %}
+            </select>
+        </div>
+        <div>
+            <label style="font-size:11px; font-weight:bold; display:block; color:#1e3a8a;">{{ 'Class / Form' if is_en else 'Chagua Kidato' }}</label>
+            <select name="form" style="padding:7px 10px; border:1.5px solid #cbd5e1; border-radius:6px; font-weight:bold;">
+                <option value="ALL" {{ 'selected' if sel_form=='ALL' else '' }}>{{ 'All Forms' if is_en else 'Vidato Vyote' }}</option>
+                <option value="Form One" {{ 'selected' if sel_form=='Form One' else '' }}>Form One</option>
+                <option value="Form Two" {{ 'selected' if sel_form=='Form Two' else '' }}>Form Two</option>
+                <option value="Form Three" {{ 'selected' if sel_form=='Form Three' else '' }}>Form Three</option>
+                <option value="Form Four" {{ 'selected' if sel_form=='Form Four' else '' }}>Form Four</option>
+                <option value="COMPLETED" {{ 'selected' if sel_form=='COMPLETED' else '' }}>Completed (Waliomaliza)</option>
+            </select>
+        </div>
+        <button type="submit" class="btn btn-primary" style="padding:7px 16px; font-weight:bold;">🔍 {{ 'Show Records' if is_en else 'Onyesha Orodha' }}</button>
+    </form>
+    <div id="newAdmForm" style="display:none; margin-top:14px; background:#f8fafc; border:2px solid #2563eb; padding:16px; border-radius:10px;">
+        <h3 style="margin:0 0 12px 0; color:#1e3a8a; border-bottom:1px solid #cbd5e1; padding-bottom:6px;">
+            📝 {{ 'Register New or Transferred-In Student' if is_en else 'Fomu Rahisi ya Kusajili Mwanafunzi Mpya au Aliyehamia' }}
+        </h3>
+        <form method="POST" action="/admission_book" style="display:grid; grid-template-columns:repeat(auto-fit, minmax(210px, 1fr)); gap:10px; font-size:12px;">
+            <input type="hidden" name="action" value="add_admission">
+            <div><label><strong>ADM NO *</strong></label><input type="text" name="reg_no" required placeholder="KBJ/S0061/2026" style="width:100%; padding:6px; border:1px solid #94a3b8; border-radius:5px;"></div>
+            <div><label><strong>{{ 'Date Admitted *' if is_en else 'Tarehe ya Kupokelewa *' }}</strong></label><input type="date" name="date_admitted" required style="width:100%; padding:6px; border:1px solid #94a3b8; border-radius:5px;"></div>
+            <div><label><strong>{{ 'Student Full Name *' if is_en else 'Majina Kamili ya Mwanafunzi *' }}</strong></label><input type="text" name="full_name" required style="width:100%; padding:6px; border:1px solid #94a3b8; border-radius:5px;"></div>
+            <div><label><strong>{{ 'Gender *' if is_en else 'Jinsi *' }}</strong></label>
+                <select name="gender" style="width:100%; padding:6px; border:1px solid #94a3b8; border-radius:5px;"><option value="ME">ME (Boy)</option><option value="KE">KE (Girl)</option></select>
+            </div>
+            <div><label><strong>{{ 'Date of Birth' if is_en else 'Tarehe ya Kuzaliwa' }}</strong></label><input type="date" name="dob" style="width:100%; padding:6px; border:1px solid #94a3b8; border-radius:5px;"></div>
+            <div><label><strong>{{ 'Place of Birth' if is_en else 'Mahali Alipozaliwa' }}</strong></label><input type="text" name="place_of_birth" style="width:100%; padding:6px; border:1px solid #94a3b8; border-radius:5px;"></div>
+            <div><label><strong>{{ 'Admitted Class *' if is_en else 'Kidato Alichoingia *' }}</strong></label>
+                <select name="form_level" style="width:100%; padding:6px; border:1px solid #94a3b8; border-radius:5px;">
+                    <option value="Form One">Form One</option><option value="Form Two">Form Two</option>
+                    <option value="Form Three">Form Three</option><option value="Form Four">Form Four</option>
+                </select>
+            </div>
+            <div><label><strong>{{ 'Stream' if is_en else 'Mkondo' }}</strong></label><input type="text" name="stream" value="A" style="width:100%; padding:6px; border:1px solid #94a3b8; border-radius:5px;"></div>
+            <div><label><strong>{{ 'Admission Year' if is_en else 'Mwaka wa Usajili' }}</strong></label><input type="number" name="admission_year" value="2026" style="width:100%; padding:6px; border:1px solid #94a3b8; border-radius:5px;"></div>
+            <div><label><strong>{{ 'Transfer From (If Transfer)' if is_en else 'Shule Aliyotoka (Kama Amehamia)' }}</strong></label><input type="text" name="transfer_from" placeholder="Acha wazi kama ni mpya" style="width:100%; padding:6px; border:1px solid #94a3b8; border-radius:5px;"></div>
+            <div><label><strong>{{ 'Parent/Guardian Name' if is_en else 'Jina la Mzazi/Mlezi' }}</strong></label><input type="text" name="parent_name" style="width:100%; padding:6px; border:1px solid #94a3b8; border-radius:5px;"></div>
+            <div><label><strong>{{ 'Parent Phone No' if is_en else 'Simu ya Mzazi' }}</strong></label><input type="text" name="parent_phone" style="width:100%; padding:6px; border:1px solid #94a3b8; border-radius:5px;"></div>
+            <div><label><strong>{{ 'Parent Education' if is_en else 'Elimu ya Mzazi' }}</strong></label>
+                <select name="parent_education" style="width:100%; padding:6px; border:1px solid #94a3b8; border-radius:5px;">
+                    <option value="Msingi">Msingi (Primary)</option><option value="Sekondari">Sekondari (Secondary)</option>
+                    <option value="Chuo/Stashahada">Chuo / Diploma</option><option value="Shahada+">Shahada na Zaidi</option>
+                    <option value="Hajasoma">Hajasoma rasmi</option>
+                </select>
+            </div>
+            <div><label><strong>{{ 'Parent Occupation' if is_en else 'Kazi ya Mzazi' }}</strong></label><input type="text" name="parent_occupation" placeholder="Mkulima / Mwalimu / Biashara" style="width:100%; padding:6px; border:1px solid #94a3b8; border-radius:5px;"></div>
+            <div><label><strong>{{ 'Village' if is_en else 'Kijiji' }}</strong></label><input type="text" name="village" style="width:100%; padding:6px; border:1px solid #94a3b8; border-radius:5px;"></div>
+            <div><label><strong>{{ 'Sub-Village' if is_en else 'Kitongoji' }}</strong></label><input type="text" name="sub_village" style="width:100%; padding:6px; border:1px solid #94a3b8; border-radius:5px;"></div>
+            <div><label><strong>{{ 'Orphan Status' if is_en else 'Hali ya Uyatiima' }}</strong></label>
+                <select name="orphan_status" style="width:100%; padding:6px; border:1px solid #94a3b8; border-radius:5px;">
+                    <option value="HAPANA">HAPANA</option><option value="YATIMA WA BABA">YATIMA WA BABA</option>
+                    <option value="YATIMA WA MAMA">YATIMA WA MAMA</option><option value="YATIMA WOTE">YATIMA WOTE</option>
+                </select>
+            </div>
+            <div><label><strong>{{ 'Disability Status' if is_en else 'Hali ya Ulemavu' }}</strong></label>
+                <select name="disability_status" style="width:100%; padding:6px; border:1px solid #94a3b8; border-radius:5px;">
+                    <option value="HAPANA">HAPANA</option><option value="UONI HAFIFU">UONI HAFIFU</option>
+                    <option value="USIKIVU">USIKIVU</option><option value="VIUNGO">VIUNGO</option><option value="MENGINEYO">MENGINEYO</option>
+                </select>
+            </div>
+            <div><label><strong>{{ 'Sponsor Org' if is_en else 'Shirika Linalofadhili' }}</strong></label><input type="text" name="sponsor_org" placeholder="Hakuna / TASAF / CAMFED" style="width:100%; padding:6px; border:1px solid #94a3b8; border-radius:5px;"></div>
+            <div style="grid-column: 1 / -1;">
+                <label><strong>{{ 'Remarks / Extra Notes' if is_en else 'Maelezo ya Ziada / Remarks (Shule aliyotoka, mwaka, kidato n.k.)' }}</strong></label>
+                <input type="text" name="admission_remarks" placeholder="Mfano: Amehamia kutoka Morogoro Sec mwaka 2026 (Form Two)..." style="width:100%; padding:7px; border:1.5px solid #3b82f6; border-radius:5px;">
+            </div>
+            <div style="grid-column: 1 / -1;"><button type="submit" class="btn btn-success" style="padding:9px 20px; font-weight:bold;">💾 {{ 'Save to Admission Book' if is_en else 'Hifadhi Kwenye Admission Book' }}</button></div>
+        </form>
+    </div>
+</div>
+
+<div style="display:flex; gap:8px; flex-wrap:wrap; margin-bottom:10px; font-size:11px; font-weight:bold;">
+    <span class="st-attended" style="padding:3px 9px; border-radius:5px;">ATTENDED (Amepita)</span>
+    <span class="st-active" style="padding:3px 9px; border-radius:5px;">ACTIVE (Anasoma Sasa)</span>
+    <span class="st-transferred" style="padding:3px 9px; border-radius:5px;">TRANSFERRED (Amehama)</span>
+    <span class="st-dropped" style="padding:3px 9px; border-radius:5px;">DROPPED (Ameacha)</span>
+    <span class="st-deceased" style="padding:3px 9px; border-radius:5px;">DECEASED (Amefariki)</span>
+    <span class="st-completed" style="padding:3px 9px; border-radius:5px;">COMPLETED (Amemaliza)</span>
+    <span class="rem-transfer-in" style="padding:3px 9px; border-radius:5px; border:1px solid #38bdf8;">AMEHAMIA (Remarks)</span>
+</div>
+<div style="overflow-x:auto; border-radius:8px; box-shadow:0 4px 12px rgba(0,0,0,0.08);">
+<table class="adm-table">
+    <thead>
+        <tr>
+            <th rowspan="2">SN</th>
+            <th rowspan="2">ADM NO</th>
+            <th rowspan="2">{{ 'DATE ADM' if is_en else 'TAREHE' }}</th>
+            <th rowspan="2">{{ 'STUDENT NAME' if is_en else 'JINA LA MWANAFUNZI' }}</th>
+            <th rowspan="2">{{ 'SEX' if is_en else 'JINSI' }}</th>
+            <th rowspan="2">{{ 'DATE & PLACE OF BIRTH' if is_en else 'KUZALIWA' }}</th>
+            <th colspan="3">{{ 'PARENT / GUARDIAN DETAILS' if is_en else 'TAARIFA ZA MZAZI / MLEZI' }}</th>
+            <th rowspan="2">{{ 'DOMICILE' if is_en else 'MAKAZI' }}</th>
+            <th rowspan="2">{{ 'SPECIAL NEEDS' if is_en else 'HALI MAALUM' }}</th>
+            <th colspan="4">{{ 'CLASS PROGRESSION' if is_en else 'VIDATO (F1-F4)' }}</th>
+            <th rowspan="2">{{ 'REMARKS' if is_en else 'MAELEZO (REMARKS)' }}</th>
+            <th rowspan="2" class="no-print">{{ 'ACTIONS' if is_en else 'HATUA' }}</th>
+        </tr>
+        <tr>
+            <th>{{ 'NAME & PHONE' if is_en else 'JINA & SIMU' }}</th>
+            <th>{{ 'EDUCATION' if is_en else 'ELIMU' }}</th>
+            <th>{{ 'OCCUPATION' if is_en else 'KAZI' }}</th>
+            <th>F1</th>
+            <th>F2</th>
+            <th>F3</th>
+            <th>F4</th>
+        </tr>
+    </thead>
+    <tbody>
+        {% for s in students %}
+        {% set st = (s['status'] or 'ACTIVE').upper() %}
+        {% set rem_txt = s['admission_remarks'] or ('Amehamia kutoka ' + s['transfer_from'] if s['transfer_from'] else st) %}
+        {% set is_tin = (s['transfer_from'] or 'amehamia' in rem_txt.lower() or 'transfer' in rem_txt.lower()) %}
+
+        {% macro cell_class(val, default_lvl) %}
+            {%- set v = (val or ('ACTIVE' if s['form_level']==default_lvl and st=='ACTIVE' else (st if s['form_level']==default_lvl else ''))).upper() -%}
+            {%- if v == 'ATTENDED' -%}st-attended
+            {%- elif v == 'ACTIVE' -%}st-active
+            {%- elif 'TRANSFER' in v -%}st-transferred
+            {%- elif 'DROP' in v -%}st-dropped
+            {%- elif 'DECEAS' in v -%}st-deceased
+            {%- elif 'COMPLET' in v -%}st-completed
+            {%- endif -%}
+        {% endmacro %}
+
+        <tr>
+            <td style="text-align:center;">{{ loop.index }}</td>
+            <td><strong>{{ s['reg_no'] }}</strong></td>
+            <td>{{ s['date_admitted'] or s['admission_year'] or '-' }}</td>
+            <td><strong>{{ s['full_name'] }}</strong></td>
+            <td style="text-align:center;">{{ s['gender'] }}</td>
+            <td>{{ s['dob'] or '-' }}<br><small>{{ s['place_of_birth'] or '' }}</small></td>
+            <td>{{ s['parent_name'] or '-' }}<br><small>{{ s['parent_phone'] or '' }}</small></td>
+            <td>{{ s['parent_education'] or '-' }}</td>
+            <td>{{ s['parent_occupation'] or '-' }}</td>
+            <td>{{ s['village'] or '-' }} / {{ s['sub_village'] or '-' }}</td>
+            <td>
+                Yatima: <strong>{{ s['orphan_status'] or 'HAPANA' }}</strong><br>
+                Ulemavu: <strong>{{ s['disability_status'] or 'HAPANA' }}</strong><br>
+                Shirika: <strong>{{ s['sponsor_org'] or '-' }}</strong>
+            </td>
+            <td class="{{ cell_class(s['f1_status'], 'Form One') }}">{{ s['f1_status'] or ('ACTIVE' if s['form_level']=='Form One' and st=='ACTIVE' else '-') }}</td>
+            <td class="{{ cell_class(s['f2_status'], 'Form Two') }}">{{ s['f2_status'] or ('ACTIVE' if s['form_level']=='Form Two' and st=='ACTIVE' else '-') }}</td>
+            <td class="{{ cell_class(s['f3_status'], 'Form Three') }}">{{ s['f3_status'] or ('ACTIVE' if s['form_level']=='Form Three' and st=='ACTIVE' else '-') }}</td>
+            <td class="{{ cell_class(s['f4_status'], 'Form Four') }}">{{ s['f4_status'] or ('ACTIVE' if s['form_level']=='Form Four' and st=='ACTIVE' else '-') }}</td>
+            <td class="{{ 'rem-transfer-in' if is_tin else '' }}">{{ rem_txt }}</td>
+            <td class="no-print">
+                {% if session.get('role') in ['ADMIN', 'HEAD'] %}
+                <div style="display:flex; flex-direction:column; gap:4px; min-width:130px;">
+                    {% if st == 'ACTIVE' %}
+                    <form method="POST" action="/admission_book" style="margin:0;">
+                        <input type="hidden" name="action" value="promote_one">
+                        <input type="hidden" name="student_id" value="{{ s['id'] }}">
+                        <button type="submit" style="width:100%; background:#15803d; color:white; border:none; border-radius:4px; padding:4px 6px; font-size:10.5px; font-weight:bold; cursor:pointer;">⬆️ Pandisha Kidato</button>
+                    </form>
+                    {% endif %}
+                    <details>
+                        <summary style="cursor:pointer; color:#1d4ed8; font-weight:bold; font-size:11px;">⚙️ Badili Hali / Rudisha</summary>
+                        <div style="background:#f8fafc; border:1px solid #cbd5e1; padding:6px; border-radius:6px; margin-top:4px; display:flex; flex-direction:column; gap:5px;">
+                            <form method="POST" action="/admission_book" style="display:flex; flex-direction:column; gap:4px; margin:0;">
+                                <input type="hidden" name="action" value="update_status_clean">
+                                <input type="hidden" name="student_id" value="{{ s['id'] }}">
+                                <select name="new_status" style="padding:3px; font-size:11px;">
+                                    <option value="ACTIVE" {{ 'selected' if st=='ACTIVE' else '' }}>ACTIVE (Light Green)</option>
+                                    <option value="TRANSFERRED" {{ 'selected' if st=='TRANSFERRED' else '' }}>TRANSFERRED (Yellow)</option>
+                                    <option value="DROPPED" {{ 'selected' if st=='DROPPED' else '' }}>DROPPED OUT (Red)</option>
+                                    <option value="DECEASED" {{ 'selected' if st=='DECEASED' else '' }}>DECEASED (Black)</option>
+                                    <option value="COMPLETED" {{ 'selected' if st=='COMPLETED' else '' }}>COMPLETED (Light Pink)</option>
+                                </select>
+                                <input type="text" name="admission_remarks" value="{{ s['admission_remarks'] or '' }}" placeholder="Maelezo (Remarks)..." style="padding:3px; font-size:11px;">
+                                <button type="submit" class="btn btn-primary" style="padding:3px; font-size:10.5px;">💾 Hifadhi Hali</button>
+                            </form>
+                            <form method="POST" action="/admission_book" style="display:flex; flex-direction:column; gap:3px; margin:0; border-top:1px dashed #cbd5e1; padding-top:4px;">
+                                <input type="hidden" name="action" value="demote_one">
+                                <input type="hidden" name="student_id" value="{{ s['id'] }}">
+                                <input type="text" name="reason" placeholder="Sababu ya kurudia..." style="padding:3px; font-size:10.5px;">
+                                <button type="submit" style="background:#d97706; color:white; border:none; border-radius:4px; padding:3px; font-size:10.5px; font-weight:bold; cursor:pointer;">🔄 Rudisha Nyuma (Repeater)</button>
+                            </form>
+                        </div>
+                    </details>
+                </div>
+                {% endif %}
+            </td>
+        </tr>
+        {% else %}
+        <tr><td colspan="17" style="text-align:center; padding:14px;">Hakuna wanafunzi waliopatikana kwa mwaka/kidato hiki.</td></tr>
+        {% endfor %}
+    </tbody>
+</table>
+</div>
+{% endblock %}
