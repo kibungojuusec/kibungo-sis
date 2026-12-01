@@ -16,6 +16,19 @@ except ImportError:
     tanzania = None
 
 app = Flask(__name__)
+from datetime import timedelta
+app.permanent_session_lifetime = timedelta(minutes=5)
+@app.before_request
+def check_session_timeout():
+    if 'user_id' in session:
+        session.permanent = True
+        now_ts = int(datetime.now().timestamp())
+        last_act = session.get('last_activity', now_ts)
+        if now_ts - last_act > 300:
+            session.clear()
+            return redirect(url_for('login', msg="Muda wako wa dakika 5 umeisha kwa sababu ya kutotumia mfumo. Ingia tena."))
+        session['last_activity'] = now_ts
+
 app.secret_key = 'kibungo_juu_secret_key_2026'
 import gzip
 from flask import request as _req
