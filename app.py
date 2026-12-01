@@ -244,7 +244,6 @@ class PgConnWrapper:
 
 
 
-
 def get_db():
     db_url = os.environ.get('DATABASE_URL', '').strip()
     if db_url:
@@ -253,10 +252,9 @@ def get_db():
             db_url = db_url.replace('postgres://', 'postgresql://', 1)
         pg_c = psycopg2.connect(db_url)
         return PgConnWrapper(pg_c)
-    conn = sqlite3.connect('school_system.db')
+    conn = sqlite3.connect('kibungo_school.db')
     conn.row_factory = sqlite3.Row
     return conn
-
 
 def get_user_scope(conn, sid):
     raw_role = str(session.get('role', 'ADMIN')).upper()
