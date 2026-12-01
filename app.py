@@ -149,25 +149,31 @@ MASTER_SUBJECTS = [
 # ==============================================================================
 BASE_DIR = os.path.dirname(os.path.abspath(__file__))
 DB_PATH = os.path.join(BASE_DIR, 'kibungo_school.db')
+class PgRow(dict):
+    def __getitem__(self, key):
+        if isinstance(key, int):
+            return list(self.values())[key]
+        return super().__getitem__(key)
+
+
 class PgCursorWrapper:
     def __init__(self, cur):
         self._cur = cur
 
     def fetchone(self):
         row = self._cur.fetchone()
-        return dict(row) if row is not None else None
+        return PgRow(row) if row is not None else None
 
     def fetchall(self):
-        return [dict(r) for r in self._cur.fetchall()]
+        return [PgRow(r) for r in self._cur.fetchall()]
 
     @property
     def lastrowid(self):
         try:
             row = self._cur.fetchone()
-            return list(row.values()) if row else None
+            return list(row.values())[0] if row else None
         except Exception:
             return None
-
 
 class PgConnWrapper:
     def __init__(self, pg_conn):
