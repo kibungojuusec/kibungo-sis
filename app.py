@@ -221,7 +221,7 @@ def get_db():
             db_url = db_url.replace('postgres://', 'postgresql://', 1)
         pg_c = psycopg2.connect(db_url)
         return PgConnWrapper(pg_c)
-    conn = sqlite3.connect(DB_NAME)
+    conn = sqlite3.connect('school_system.db')
     conn.row_factory = sqlite3.Row
     return conn
 
