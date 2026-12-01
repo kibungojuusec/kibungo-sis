@@ -149,7 +149,6 @@ MASTER_SUBJECTS = [
 # ==============================================================================
 BASE_DIR = os.path.dirname(os.path.abspath(__file__))
 DB_PATH = os.path.join(BASE_DIR, 'kibungo_school.db')
-
 class PgCursorWrapper:
     def __init__(self, cur):
         self._cur = cur
@@ -165,7 +164,7 @@ class PgCursorWrapper:
     def lastrowid(self):
         try:
             row = self._cur.fetchone()
-            return list(row.values())[0] if row else None
+            return list(row.values()) if row else None
         except Exception:
             return None
 
@@ -174,10 +173,13 @@ class PgConnWrapper:
     def __init__(self, pg_conn):
         self._conn = pg_conn
 
+    def cursor(self):
+        return self
+
     def _translate_sql(self, sql):
         import re
         s = sql.strip()
-        if s.upper().startswith("PRAGMA"):
+        if not s or s.upper().startswith("PRAGMA"):
             return None
         s = re.sub(r'INTEGER\s+PRIMARY\s+KEY\s+AUTOINCREMENT', 'SERIAL PRIMARY KEY', s, flags=re.IGNORECASE)
         s = re.sub(r'INSERT\s+OR\s+IGNORE\s+INTO', 'INSERT INTO', s, flags=re.IGNORECASE)
@@ -206,11 +208,17 @@ class PgConnWrapper:
                 raise e
         return PgCursorWrapper(cur)
 
+    def executescript(self, script_sql):
+        for stmt in script_sql.split(';'):
+            if stmt.strip():
+                self.execute(stmt)
+
     def commit(self):
         self._conn.commit()
 
     def close(self):
         self._conn.close()
+
 
 
 def get_db():
