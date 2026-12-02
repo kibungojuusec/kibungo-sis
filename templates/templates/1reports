@@ -1,0 +1,389 @@
+{% extends "base_layout.html" %}
+{% block title %}Result Summary — {{ school['name'] }}{% endblock %}
+{% block extra_css %}
+<style>
+    .res-hdr { background: linear-gradient(135deg, #0369a1, #0f172a); color: white; padding: 14px 18px; border-radius: 8px; margin-bottom: 12px; display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 8px; }
+    .res-hdr h2 { margin: 0; font-size: 19px; letter-spacing: 0.5px; }
+    .rtabs { display: flex; gap: 6px; flex-wrap: wrap; margin-bottom: 12px; }
+    .rtab-btn { padding: 9px 13px; border-radius: 6px; text-decoration: none; font-weight: bold; font-size: 12px; background: #e2e8f0; color: #1e293b; }
+    .rtab-btn.active { background: #0284c7; color: white; }
+    .filter-bar { display: flex; flex-wrap: wrap; gap: 10px; align-items: flex-end; background: #f8fafc; padding: 10px 12px; border: 1px solid #cbd5e1; border-radius: 6px; margin-bottom: 12px; }
+    .filter-bar label { font-size: 11px; font-weight: bold; display: block; margin-bottom: 3px; }
+    .filter-bar select { padding: 6px 8px; font-weight: bold; border-radius: 4px; border: 1px solid #94a3b8; }
+    .necta-banner { text-align: center; border-bottom: 2px solid #0f172a; padding-bottom: 8px; margin-bottom: 10px; }
+    .necta-banner h3 { margin: 0; font-size: 13px; color: #0f172a; }
+    .necta-banner h2 { margin: 2px 0; font-size: 17px; color: #0369a1; }
+    .necta-banner h4 { margin: 2px 0; font-size: 13px; color: #1e293b; }
+    .necta-tbl { width: 100%; border-collapse: collapse; font-size: 11px; }
+    .necta-tbl th, .necta-tbl td { border: 1px solid #334155; padding: 4px 5px; text-align: center; }
+    .necta-tbl th { background: #e2e8f0; color: #0f172a; font-weight: bold; }
+    .necta-tbl td.txt-left, .necta-tbl th.txt-left { text-align: left; }
+    .analysis-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(320px, 1fr)); gap: 12px; margin-bottom: 12px; }
+    .trend-up { color: #15803d; font-weight: bold; }
+    .trend-dn { color: #b91c1c; font-weight: bold; }
+    .trend-eq { color: #475569; font-weight: bold; }
+    @media print {
+        @page { size: A4 landscape; margin: 8mm; }
+        body, .main, .container, .content, .card { background: white !important; color: black !important; margin: 0 !important; padding: 0 !important; box-shadow: none !important; border: none !important; width: 100% !important; max-width: 100% !important; }
+        .no-print, .sidebar, .topbar, nav, header, footer, aside { display: none !important; }
+        .necta-tbl { font-size: 9.5px; width: 100% !important; }
+        .necta-tbl th, .necta-tbl td { border: 1px solid #000 !important; padding: 3px 4px !important; }
+        .necta-tbl th { background: #e5e7eb !important; -webkit-print-color-adjust: exact; print-color-adjust: exact; }
+        .analysis-grid { page-break-inside: avoid; }
+    }
+</style>
+{% endblock %}
+
+{% block content %}
+<div class="res-hdr no-print">
+    <div>
+        <h2>📋 RESULT SUMMARY</h2>
+        <small>{{ school['name'] }} — Muhtasari wa Matokeo ya Mitihani &amp; Tathmini</small>
+    </div>
+    <div style="display:flex; gap:8px; flex-wrap:wrap;">
+        {% if ready_to_show %}
+        <a target="_blank" href="/student_report_card?student_id=ALL&rtab={{ rtab }}&r_year={{ r_year }}&r_term={{ r_term }}&r_form={{ r_form }}&r_stream={{ r_stream }}&exam_id={{ sel_exam_id }}" class="btn btn-primary">🖨️ Print Card Zote Mara Moja</a>
+        {% endif %}
+        <button type="button" onclick="window.print()" class="btn btn-success">🖨️ Print / Save PDF</button>
+    </div>
+</div>
+
+{% if msg %}<div class="alert-msg no-print">🔔 {{ msg }}</div>{% endif %}
+
+<div class="rtabs no-print">
+    <a href="/reports?rtab=monthly&r_year={{ r_year }}&r_term={{ r_term }}&r_form={{ r_form }}&r_stream={{ r_stream }}&r_gender={{ r_gender }}" class="rtab-btn {{ 'active' if rtab=='monthly' else '' }}">1. MONTHLY TEST RESULTS</a>
+    <a href="/reports?rtab=midterm&r_year={{ r_year }}&r_term={{ r_term }}&r_form={{ r_form }}&r_stream={{ r_stream }}&r_gender={{ r_gender }}" class="rtab-btn {{ 'active' if rtab=='midterm' else '' }}">2. MID TERM TEST RESULTS</a>
+    <a href="/reports?rtab=term_exam&r_year={{ r_year }}&r_term={{ r_term }}&r_form={{ r_form }}&r_stream={{ r_stream }}&r_gender={{ r_gender }}" class="rtab-btn {{ 'active' if rtab=='term_exam' else '' }}">3. TERM EXAMS RESULTS</a>
+    <a href="/reports?rtab=overall&r_year={{ r_year }}&r_term={{ r_term }}&r_form={{ r_form }}&r_stream={{ r_stream }}&r_gender={{ r_gender }}" class="rtab-btn {{ 'active' if rtab=='overall' else '' }}">4. TERM OVERALL RESULTS (10%+15%+75%)</a>
+    <a href="/reports?rtab=other&r_year={{ r_year }}&r_term={{ r_term }}&r_form={{ r_form }}&r_stream={{ r_stream }}&r_gender={{ r_gender }}" class="rtab-btn {{ 'active' if rtab=='other' else '' }}">5. OTHER EXAMS RESULTS</a>
+</div>
+<form method="GET" action="/reports" class="filter-bar no-print">
+    <input type="hidden" name="rtab" value="{{ rtab }}">
+    <div>
+        <label style="color:#b91c1c;">1. MWAKA *:</label>
+        <select name="r_year" onchange="this.form.submit()">
+            <option value="">-- Chagua Mwaka --</option>
+            {% for y in avail_years %}<option value="{{ y }}" {{ 'selected' if r_year==y else '' }}>{{ y }}</option>{% endfor %}
+        </select>
+    </div>
+    <div>
+        <label style="color:#b91c1c;">2. MUHULA *:</label>
+        <select name="r_term" onchange="this.form.submit()">
+            <option value="">-- Chagua Muhula --</option>
+            {% for t in avail_terms %}<option value="{{ t }}" {{ 'selected' if r_term==t else '' }}>{{ t }}</option>{% endfor %}
+        </select>
+    </div>
+    <div>
+        <label style="color:#b91c1c;">3. KIDATO *:</label>
+        <select name="r_form" onchange="this.form.submit()">
+            <option value="">-- Chagua Kidato --</option>
+            {% for f in avail_forms %}<option value="{{ f }}" {{ 'selected' if r_form==f else '' }}>{{ f }}</option>{% endfor %}
+        </select>
+    </div>
+    <div>
+        <label>4. MKONDO (Option):</label>
+        <select name="r_stream" onchange="this.form.submit()">
+            <option value="ALL" {{ 'selected' if r_stream=='ALL' else '' }}>Mikondo Yote</option>
+            {% for s in streams_list %}<option value="{{ s }}" {{ 'selected' if r_stream==s else '' }}>{{ s }}</option>{% endfor %}
+        </select>
+    </div>
+    <div>
+        <label>5. JINSI (Option):</label>
+        <select name="r_gender" onchange="this.form.submit()">
+            <option value="ALL" {{ 'selected' if r_gender=='ALL' else '' }}>Zote (KE &amp; ME)</option>
+            <option value="F" {{ 'selected' if r_gender=='F' else '' }}>KE (F)</option>
+            <option value="M" {{ 'selected' if r_gender=='M' else '' }}>ME (M)</option>
+        </select>
+    </div>
+    {% if rtab != 'overall' and matching_exams %}
+    <div>
+        <label style="color:#0369a1;">Mtihani Husika:</label>
+        <select name="exam_id" onchange="this.form.submit()">
+            {% for me in matching_exams %}<option value="{{ me['id'] }}" {{ 'selected' if active_exam and active_exam['id']==me['id'] else '' }}>{{ me['exam_name'] }}</option>{% endfor %}
+        </select>
+    </div>
+    {% endif %}
+    <div>
+        <label>Mpangilio wa Majina:</label>
+        <select name="sort_mode" onchange="this.form.submit()">
+            <option value="RANK" {{ 'selected' if sort_mode=='RANK' else '' }}>Nafasi ya Ufaulu (1, 2, 3...)</option>
+            <option value="F_FIRST" {{ 'selected' if sort_mode=='F_FIRST' else '' }}>KE Kwanza kisha ME (Alfabeti)</option>
+            <option value="M_FIRST" {{ 'selected' if sort_mode=='M_FIRST' else '' }}>ME Kwanza kisha KE (Alfabeti)</option>
+            <option value="ALPHA" {{ 'selected' if sort_mode=='ALPHA' else '' }}>Alfabeti (A–Z)</option>
+            <option value="CAND" {{ 'selected' if sort_mode=='CAND' else '' }}>Namba ya Mtahiniwa (Cand. No)</option>
+        </select>
+    </div>
+</form>
+
+{% if ready_to_show %}
+<div class="analysis-grid">
+    <div class="card" style="margin-bottom:0;">
+        <h4 style="margin:0 0 6px 0; font-size:12.5px; color:#0f172a;">📊 DIVISION &amp; PASS RATE SUMMARY (PASS RATE: <strong style="color:#15803d;">{{ pass_rate }}%</strong> | SAT: <strong>{{ sat_cnt }}</strong>)</h4>
+        <table class="necta-tbl">
+            <thead>
+                <tr>
+                    <th>DIV</th>
+                    <th>F</th>
+                    <th>M</th>
+                    <th>TOTAL</th>
+                </tr>
+            </thead>
+            <tbody>
+                {% for d_key in ['I', 'II', 'III', 'IV', '0', 'INC'] %}
+                {% set dv = div_summary.get(d_key, {'F': 0, 'M': 0}) %}
+                <tr>
+                    <td><strong>{{ d_key }}</strong></td>
+                    <td>{{ dv['F'] }}</td>
+                    <td>{{ dv['M'] }}</td>
+                    <td><strong>{{ dv['F'] + dv['M'] }}</strong></td>
+                </tr>
+                {% endfor %}
+            </tbody>
+        </table>
+    </div>
+
+    <div class="card" style="margin-bottom:0;">
+        <h4 style="margin:0 0 6px 0; font-size:12.5px; color:#0f172a;">📘 SUBJECT GRADE ANALYSIS (A, B, C, D, F)</h4>
+        <div style="overflow-x:auto;">
+            <table class="necta-tbl">
+                <thead>
+                    <tr>
+                        <th class="txt-left">SUBJECT</th>
+                        <th>A</th>
+                        <th>B</th>
+                        <th>C</th>
+                        <th>D</th>
+                        <th>F</th>
+                        <th>SAT</th>
+                        <th>PASS %</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    {% for sa in sub_analysis %}
+                    <tr>
+                        <td class="txt-left"><strong>{{ sa['name'] }}</strong></td>
+                        <td>{{ sa['A'] }}</td>
+                        <td>{{ sa['B'] }}</td>
+                        <td>{{ sa['C'] }}</td>
+                        <td>{{ sa['D'] }}</td>
+                        <td>{{ sa['F'] }}</td>
+                        <td>{{ sa['sat'] }}</td>
+                        <td><strong>{{ sa['pass_pct'] }}%</strong></td>
+                    </tr>
+                    {% endfor %}
+                </tbody>
+            </table>
+        </div>
+    </div>
+</div>
+{% endif %}
+<div class="card">
+    <div class="necta-banner">
+        <h3>PRESIDENT'S OFFICE — REGIONAL ADMINISTRATION AND LOCAL GOVERNMENT</h3>
+        <h2>{{ school['name'] }}</h2>
+        <h4>
+            {% if rtab=='monthly' %}MONTHLY TEST RESULTS
+            {% elif rtab=='midterm' %}MID TERM TEST RESULTS
+            {% elif rtab=='term_exam' %}TERM EXAMS RESULTS
+            {% elif rtab=='overall' %}TERM OVERALL RESULTS (TESTS 10% + MID TERM 15% + TERM EXAM 75%)
+            {% else %}OTHER EXAMS RESULTS{% endif %}
+        </h4>
+        <p style="margin:2px 0; font-size:12px;">
+            {% if ready_to_show %}
+                <strong>{{ r_form }}</strong> | <strong>{{ r_term }} — {{ r_year }}</strong>
+                {% if active_exam and rtab != 'overall' %} | EXAM: <strong>{{ active_exam['exam_name'] }}</strong>{% endif %}
+            {% else %}
+                <em>Chagua <strong>1. MWAKA</strong>, <strong>2. MUHULA</strong> na <strong>3. KIDATO</strong> hapo juu ili kuonyesha majina ya wanafunzi.</em>
+            {% endif %}
+        </p>
+        <table class="necta-tbl">
+            <thead>
+                <tr>
+                    <th style="width:32px;">SN</th>
+                    <th style="width:78px;">CAND. NO</th>
+                    <th class="txt-left">CANDIDATE NAME</th>
+                    <th style="width:35px;">SEX</th>
+                    <th style="width:45px;">STRM</th>
+                    {% for s in all_subjects %}
+                    <th>{{ s['code'] or s['name'][:4]|upper }}</th>
+                    {% endfor %}
+                    <th>TOTAL</th>
+                    <th>AVG</th>
+                    <th>GRD</th>
+                    <th>DIV</th>
+                    <th>POS</th>
+                    <th>STATUS</th>
+                    <th class="no-print">Ripoti</th>
+                </tr>
+            </thead>
+            <tbody>
+                {% if ready_to_show %}
+                    {% for r in results_rows %}
+                    <tr>
+                        <td>{{ loop.index }}</td>
+                        <td><strong>{{ r['cand_no'] }}</strong></td>
+                        <td class="txt-left"><strong>{{ r['full_name'] }}</strong></td>
+                        <td>{{ r['gender'] }}</td>
+                        <td>{{ r['stream'] }}</td>
+                        {% for s in all_subjects %}
+                        {% set cell = r['sub_scores'][s['id']] %}
+                        <td>{{ cell['sc'] if cell['sc'] is not none else '-' }} <small>{{ cell['grd'] if cell['grd']!='-' else '' }}</small></td>
+                        {% endfor %}
+                        <td><strong>{{ r['total'] if r['has_marks'] else '-' }}</strong></td>
+                        <td><strong>{{ r['avg'] if r['has_marks'] else '-' }}</strong></td>
+                        <td><strong>{{ r['avg_grd'] }}</strong></td>
+                        <td><strong>{{ r['div'] }}</strong></td>
+                        <td><strong>{{ r['pos'] }}</strong></td>
+                        <td class="{% if 'IMPROVED' in r['trend'] %}trend-up{% elif 'DROPPED' in r['trend'] %}trend-dn{% else %}trend-eq{% endif %}">{{ r['trend'] }}</td>
+                        <td class="no-print"><a target="_blank" href="/student_report_card?student_id={{ r['student_id'] }}&rtab={{ rtab }}&r_year={{ r_year }}&r_term={{ r_term }}&r_form={{ r_form }}&exam_id={{ sel_exam_id }}" class="btn btn-primary" style="padding:3px 7px; font-size:11px;">📄 Card</a></td>
+                    </tr>
+                    {% else %}
+                    <tr><td colspan="{{ 12 + all_subjects|length }}" style="padding:14px;">Hakuna mwanafunzi aliyepatikana kwenye kidato hiki.</td></tr>
+                    {% endfor %}
+                {% else %}
+                    <tr><td colspan="{{ 12 + all_subjects|length }}" style="padding:18px; color:#64748b;"><em>Kiolezo kipo tayari — Tafadhali chagua <strong>MWAKA</strong>, <strong>MUHULA</strong> na <strong>KIDATO</strong> hapo juu ili kuona majina.</em></td></tr>
+                {% endif %}
+            </tbody>
+        </table>
+    </div>
+</div>
+
+{% if ready_to_show and (best_10 or poor_10) %}
+<div class="analysis-grid">
+    <div class="card" style="margin-bottom:0;">
+        <h4 style="margin:0 0 6px 0; font-size:12.5px; color:#15803d;">🏆 BEST 10 PERFORMERS</h4>
+        <table class="necta-tbl">
+            <thead>
+                <tr>
+                    <th>#</th>
+                    <th>CAND. NO</th>
+                    <th class="txt-left">NAME</th>
+                    <th>AVG</th>
+                    <th>DIV</th>
+                </tr>
+            </thead>
+            <tbody>
+                {% for b in best_10 %}
+                <tr>
+                    <td>{{ loop.index }}</td>
+                    <td>{{ b['cand_no'] }}</td>
+                    <td class="txt-left"><strong>{{ b['full_name'] }}</strong></td>
+                    <td><strong>{{ b['avg'] }}</strong></td>
+                    <td><strong>{{ b['div'] }}</strong></td>
+                </tr>
+                {% endfor %}
+            </tbody>
+        </table>
+    </div>
+
+    <div class="card" style="margin-bottom:0;">
+        <h4 style="margin:0 0 6px 0; font-size:12.5px; color:#b91c1c;">⚠️ POOR 10 PERFORMERS</h4>
+        <table class="necta-tbl">
+            <thead>
+                <tr>
+                    <th>#</th>
+                    <th>CAND. NO</th>
+                    <th class="txt-left">NAME</th>
+                    <th>AVG</th>
+                    <th>DIV</th>
+                </tr>
+            </thead>
+            <tbody>
+                {% for p in poor_10 %}
+                <tr>
+                    <td>{{ loop.index }}</td>
+                    <td>{{ p['cand_no'] }}</td>
+                    <td class="txt-left"><strong>{{ p['full_name'] }}</strong></td>
+                    <td><strong>{{ p['avg'] }}</strong></td>
+                    <td><strong>{{ p['div'] }}</strong></td>
+                </tr>
+                {% endfor %}
+            </tbody>
+        </table>
+    </div>
+</div>
+{% endif %}
+{% if ready_to_show %}
+{% if can_edit_remarks %}
+<div class="card no-print" style="background:#f8fafc; border:1.5px solid #0284c7; margin-top:12px;">
+    <h3 style="margin:0 0 6px 0; color:#0369a1; font-size:15px;">💬 Maoni ya Mwalimu wa Darasa &amp; Mkuu wa Shule Kulingana na Wastani (A, B, C, D, F)</h3>
+    <p style="font-size:12px; color:#475569; margin:0 0 10px 0;">Jaza maoni kwa kila daraja la ufaulu; mfumo utayapeleka kiotomatiki kwenye ripoti za wanafunzi wote wenye wastani huo.</p>
+
+    <form method="POST">
+        <input type="hidden" name="action" value="save_grade_remarks">
+        <input type="hidden" name="exam_id" value="{{ sel_exam_id or 0 }}">
+        <input type="hidden" name="form_level" value="{{ r_form }}">
+        <table class="necta-tbl">
+            <thead>
+                <tr>
+                    <th style="width:70px;">Daraja</th>
+                    <th>Maoni ya Mwalimu wa Darasa (Class Teacher's Remarks)</th>
+                    <th>Maoni ya Mkuu wa Shule (Headmaster/Headmistress's Remarks)</th>
+                </tr>
+            </thead>
+            <tbody>
+                {% for gr in ['A', 'B', 'C', 'D', 'F'] %}
+                <tr>
+                    <td><strong style="font-size:14px; color:#0369a1;">{{ gr }}</strong></td>
+                    <td><input type="text" name="ct_{{ gr }}" value="{{ remarks_map[gr]['ct'] }}" placeholder="Maoni ya Mwalimu wa Darasa..." style="width:100%; padding:6px; box-sizing:border-box;"></td>
+                    <td><input type="text" name="ht_{{ gr }}" value="{{ remarks_map[gr]['ht'] }}" placeholder="Maoni ya Mkuu wa Shule..." style="width:100%; padding:6px; box-sizing:border-box;"></td>
+                </tr>
+                {% endfor %}
+            </tbody>
+        </table>
+        <div style="margin-top:10px; text-align:right;">
+            <button type="submit" class="btn btn-primary">💾 Hifadhi &amp; Sambaza Maoni (A–F)</button>
+        </div>
+    </form>
+</div>
+{% endif %}
+
+<div class="card no-print">
+    <h3 style="margin:0 0 6px 0; color:#0f172a; font-size:15px;">🧭 Tathmini ya Tabia ya Wanafunzi (901 – 911 | Default: B)</h3>
+    <p style="font-size:11.5px; color:#475569; margin:0 0 10px 0;">
+        <strong>901:</strong> Bidii ya kazi | <strong>902:</strong> Ubora/kiasi cha kazi | <strong>903:</strong> Kuheshimu kazi | <strong>904:</strong> Utunzaji zana | <strong>905:</strong> Ushirikiano | <strong>906:</strong> Heshima | <strong>907:</strong> Uongozi | <strong>908:</strong> Utii | <strong>909:</strong> Usafi binafsi | <strong>910:</strong> Uaminifu | <strong>911:</strong> Michezo
+    </p>
+
+    {% if results_rows %}
+    <form method="POST">
+        <input type="hidden" name="action" value="save_character">
+        <input type="hidden" name="exam_id" value="{{ sel_exam_id or 0 }}">
+        <div style="overflow-x:auto;">
+            <table class="necta-tbl">
+                <thead>
+                    <tr>
+                        <th style="width:32px;">SN</th>
+                        <th style="width:80px;">CAND. NO</th>
+                        <th class="txt-left">JINA LA MWANAFUNZI</th>
+                        {% for c_num in range(901, 912) %}<th style="width:48px;">{{ c_num }}</th>{% endfor %}
+                    </tr>
+                </thead>
+                <tbody>
+                    {% for r in results_rows %}
+                    {% set ch = char_map.get(r['student_id'], {}) %}
+                    <tr>
+                        <td>{{ loop.index }}</td>
+                        <td><strong>{{ r['cand_no'] }}</strong><input type="hidden" name="char_student_ids" value="{{ r['student_id'] }}"></td>
+                        <td class="txt-left"><strong>{{ r['full_name'] }}</strong></td>
+                        {% for c_num in range(901, 912) %}
+                        {% set col_k = 'c' ~ c_num %}
+                        {% set cur_g = ch.get(col_k, 'B') %}
+                        <td>
+                            <select name="{{ col_k }}_{{ r['student_id'] }}" style="padding:3px; font-weight:bold;">
+                                {% for opt in ['A', 'B', 'C', 'D', 'F'] %}<option value="{{ opt }}" {{ 'selected' if cur_g==opt else '' }}>{{ opt }}</option>{% endfor %}
+                            </select>
+                        </td>
+                        {% endfor %}
+                    </tr>
+                    {% endfor %}
+                </tbody>
+            </table>
+        </div>
+        <div style="margin-top:10px; text-align:right;">
+            <button type="submit" class="btn btn-success">💾 Hifadhi Tathmini ya Tabia (901–911)</button>
+        </div>
+    </form>
+    {% endif %}
+</div>
+{% endif %}
+{% endblock %}

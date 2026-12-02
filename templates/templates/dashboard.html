@@ -1,0 +1,167 @@
+{% extends "base_layout.html" %}
+{% block title %}Dashboard{% endblock %}
+
+{% block extra_css %}
+<style>
+    .dash-banner { background: linear-gradient(135deg, #0f172a 0%, #0369a1 100%); color: white; padding: 20px 24px; border-radius: 10px; margin-bottom: 18px; display: flex; justify-content: space-between; align-items: center; }
+    .dash-banner h2 { margin: 0 0 4px 0; font-size: 20px; }
+    .dash-banner p { margin: 0; font-size: 13px; color: #bae6fd; }
+    .kpi-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(210px, 1fr)); gap: 14px; margin-bottom: 18px; }
+    .kpi-card { background: white; border-radius: 8px; padding: 16px; border: 1px solid #e2e8f0; box-shadow: 0 1px 3px rgba(0,0,0,0.04); }
+    .kpi-card .lbl { font-size: 12px; font-weight: 600; color: #64748b; text-transform: uppercase; }
+    .kpi-card .val { font-size: 28px; font-weight: bold; color: #0f172a; margin: 6px 0; }
+    .kpi-card .sub { font-size: 12px; color: #0284c7; font-weight: 600; }
+    .card { background: white; border-radius: 8px; border: 1px solid #e2e8f0; padding: 16px; }
+    .card h3 { margin: 0 0 12px 0; font-size: 15px; color: #0f172a; border-bottom: 1px solid #f1f5f9; padding-bottom: 8px; }
+    table { width: 100%; border-collapse: collapse; font-size: 13px; }
+    th { background: #f8fafc; padding: 10px; text-align: left; border-bottom: 2px solid #e2e8f0; color: #475569; }
+    td { padding: 10px; border-bottom: 1px solid #f1f5f9; }
+</style>
+{% endblock %}
+
+{% block content %}
+{% if session.get('role') == 'ADMIN' %}
+<div class="card" style="background:#fefce8; border:1.5px solid #ca8a04; margin-bottom:14px;">
+    <h4 style="margin:0 0 6px 0; color:#854d0e; font-size:14px;">🗄️ Hifadhi &amp; Kurejesha Database (Backup &amp; Restore — Admin Pekee)</h4>
+    <form method="POST" action="/admin/restore_db" enctype="multipart/form-data" style="display:flex; flex-wrap:wrap; gap:10px; align-items:center;"
+          onsubmit="return confirm('Je, una uhakika unataka kurejesha database hii? Taarifa za sasa zitabadilishwa na za faili hili.');">
+        <input type="file" name="db_file" accept=".db" required style="padding:5px; background:white; border:1px solid #cbd5e1; border-radius:4px;">
+        <button type="submit" class="btn btn-primary" style="padding:7px 14px; font-weight:bold;">♻️ Rejesha Database (.db)</button>
+    </form>
+</div>
+{% endif %}
+
+<div class="card" style="background:linear-gradient(135deg,#0f172a,#1e3a8a); color:white; display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:10px; margin-bottom:14px;">
+    <div>
+        <div style="font-size:12px; color:#93c5fd; font-weight:bold;">📩 SALIO LA SMS (NEXTSMS / BEEM)</div>
+        <div id="smsBalDisplay" style="font-size:21px; font-weight:bold; margin-top:2px;">⏳ Inavuta salio...</div>
+    </div>
+    <div style="display:flex; gap:8px; flex-wrap:wrap;">
+        <button type="button" onclick="openSmsTopupModal()" class="btn" style="background:#f59e0b; color:#0f172a; padding:8px 14px; font-weight:bold; border:none; border-radius:6px; cursor:pointer;">💳 Ongeza Salio (Lipia SMS)</button>
+        <button type="button" onclick="checkSmsBalance()" class="btn btn-success" style="padding:8px 12px; font-weight:bold;">🔄</button>
+    </div>
+</div>
+
+<!-- DIRISHA LA KULIPIA / KUONGEZA SALIO LA SMS HAPOHAPO -->
+<div id="smsTopupModal" style="display:none; position:fixed; inset:0; background:rgba(0,0,0,0.65); z-index:9999; align-items:center; justify-content:center; padding:14px;">
+    <div style="background:white; color:#0f172a; max-width:440px; width:100%; border-radius:10px; padding:18px; box-shadow:0 10px 25px rgba(0,0,0,0.35);">
+        <div style="display:flex; justify-content:space-between; align-items:center; border-bottom:1px solid #e2e8f0; padding-bottom:8px; margin-bottom:12px;">
+            <h3 style="margin:0; font-size:16px; color:#1e3a8a;">💳 Ongeza Salio la SMS (NextSMS Top-Up)</h3>
+            <button type="button" onclick="closeSmsTopupModal()" style="background:#ef4444; color:white; border:none; border-radius:4px; padding:3px 9px; font-weight:bold; cursor:pointer;">✕</button>
+        </div>
+
+        <label style="font-size:12px; font-weight:bold; display:block; margin-bottom:4px;">Weka Kiasi cha Fedha (TZS) au Idadi ya SMS:</label>
+        <input type="number" id="topupTzsInput" value="16000" min="5000" step="1000" oninput="calcSmsUnits()" style="width:100%; padding:8px; border:1.5px solid #cbd5e1; border-radius:6px; font-size:15px; font-weight:bold; margin-bottom:8px;">
+        <div id="smsUnitsEstimate" style="background:#f0fdf4; border:1px solid #86efac; color:#166534; padding:8px; border-radius:6px; font-size:13px; font-weight:bold; margin-bottom:12px;">
+            Utapata takriban: 1,000 SMS (kwa TZS 16/SMS)
+        </div>
+
+        <div style="background:#f8fafc; border:1px solid #cbd5e1; padding:10px; border-radius:6px; font-size:12px; line-height:1.5; margin-bottom:12px;">
+            <strong>Hatua za Kukamilisha Malipo (M-Pesa / Tigo Pesa / Airtel Money / Benki):</strong>
+            <ol style="margin:4px 0 0 18px; padding:0;">
+                <li>Bofya kitufe cha <strong>Fungua Dirisha la Malipo NextSMS</strong> hapa chini.</li>
+                <li>Ingia kwenye akaunti yako ya NextSMS, chagua <strong>Top Up / Buy SMS</strong> na uweke kiasi cha <strong>TZS <span id="lblPayAmt">16,000</span></strong>.</li>
+                <li>Ukishalipa kwa simu yako, rudi hapa ubofye <strong>Sasisha Salio Sasa</strong>.</li>
+            </ol>
+        </div>
+
+        <div style="display:flex; gap:8px; justify-content:space-between; flex-wrap:wrap;">
+            <a href="https://messaging-service.co.tz" target="_blank" style="flex:1; text-align:center; background:#1d4ed8; color:white; padding:9px 12px; border-radius:6px; text-decoration:none; font-weight:bold; font-size:13px;">🌐 Fungua Dirisha la Malipo NextSMS</a>
+            <button type="button" onclick="checkSmsBalance(); closeSmsTopupModal();" style="background:#16a34a; color:white; border:none; padding:9px 12px; border-radius:6px; font-weight:bold; font-size:13px; cursor:pointer;">✅ Sasisha Salio</button>
+        </div>
+    </div>
+</div>
+
+<script>
+function checkSmsBalance() {
+    const el = document.getElementById('smsBalDisplay');
+    if (!el) return;
+    el.innerHTML = '⏳ Inavuta salio la SMS...';
+    fetch('/api/sms_balance')
+        .then(r => r.json())
+        .then(d => {
+            if (d.ok) {
+                el.innerHTML = '✅ Salio: <span style="color:#4ade80;">' + d.balance + '</span>';
+            } else {
+                el.innerHTML = '<span style="color:#fca5a5; font-size:13px;">⚠️ ' + d.error + '</span>';
+            }
+        })
+        .catch(() => {
+            el.innerHTML = '<span style="color:#fca5a5; font-size:13px;">⚠️ Tatizo la mtandao wakati wa kukagua salio.</span>';
+        });
+}
+
+function openSmsTopupModal() {
+    document.getElementById('smsTopupModal').style.display = 'flex';
+    calcSmsUnits();
+}
+function closeSmsTopupModal() {
+    document.getElementById('smsTopupModal').style.display = 'none';
+}
+function calcSmsUnits() {
+    const amt = parseFloat(document.getElementById('topupTzsInput').value) || 0;
+    const rate = amt > 80000 ? 15 : 16;
+    const units = Math.floor(amt / rate);
+    document.getElementById('lblPayAmt').textContent = amt.toLocaleString();
+    document.getElementById('smsUnitsEstimate').textContent = 'Utapata takriban: ' + units.toLocaleString() + ' SMS (kwa TZS ' + rate + '/SMS)';
+}
+
+// Vuta salio kiotomatiki mara tu ukurasa ukifunguka
+document.addEventListener('DOMContentLoaded', checkSmsBalance);
+</script>
+
+
+<div class="dash-banner">
+    <div>
+        <h2>🏫 {{ school['name'] }} ({{ school['reg_number'] }})</h2>
+        <p>{{ school['region'] }} | {{ school['district'] }} | Kata ya {{ school['ward'] }}</p>
+    </div>
+    <div style="text-align:right; font-size:12px;">
+        <div>Mtumiaji: <strong>{{ session['full_name'] }}</strong></div>
+        <div>Cheo: <strong>{{ session['role'] }}</strong></div>
+    </div>
+</div>
+
+<div class="kpi-grid">
+    <div class="kpi-card">
+        <div class="lbl">🎓 Wanafunzi Wote (Active)</div>
+        <div class="val" style="color:#0284c7;">{{ total_students }}</div>
+        <div class="sub">Form I – Form IV</div>
+    </div>
+    <div class="kpi-card">
+        <div class="lbl">👨‍🏫 Walimu Wote (Staff)</div>
+        <div class="val" style="color:#16a34a;">{{ total_teachers }}</div>
+        <div class="sub">Me: {{ male_teachers }} | Ke: {{ female_teachers }}</div>
+    </div>
+    <div class="kpi-card">
+        <div class="lbl">📘 Kidato cha Kwanza (Form I)</div>
+        <div class="val">{{ stats['Form One']['total'] }}</div>
+        <div class="sub">Me: {{ stats['Form One']['boys'] }} | Ke: {{ stats['Form One']['girls'] }}</div>
+    </div>
+    <div class="kpi-card">
+        <div class="lbl">📗 Kidato cha Pili (Form II)</div>
+        <div class="val">{{ stats['Form Two']['total'] }}</div>
+        <div class="sub">Me: {{ stats['Form Two']['boys'] }} | Ke: {{ stats['Form Two']['girls'] }}</div>
+    </div>
+</div>
+
+<div class="card">
+    <h3>📊 Takwimu za Wanafunzi Kwa Kila Kidato</h3>
+    <table>
+        <thead>
+            <tr><th>Kidato (Form Level)</th><th>Wavulana (Me)</th><th>Wasichana (Ke)</th><th>Jumla (Total)</th><th>Hatua</th></tr>
+        </thead>
+        <tbody>
+            {% for fl in ['Form One', 'Form Two', 'Form Three', 'Form Four'] %}
+            <tr>
+                <td><strong>{{ fl }}</strong></td>
+                <td style="color:#0284c7; font-weight:bold;">{{ stats[fl]['boys'] }}</td>
+                <td style="color:#db2777; font-weight:bold;">{{ stats[fl]['girls'] }}</td>
+                <td><strong>{{ stats[fl]['total'] }}</strong></td>
+                <td><a href="/students?form_filter={{ fl }}" style="color:#0284c7; font-weight:600; text-decoration:none;">Angalia Orodha →</a></td>
+            </tr>
+            {% endfor %}
+        </tbody>
+    </table>
+</div>
+{% endblock %}

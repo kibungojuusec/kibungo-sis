@@ -1,0 +1,97 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <title>{{ 'ISAL' if sheet_type=='isal' else 'Collective Test Sheet' }} - {{ sub_name }}</title>
+    <style>
+		.res-table th, .res-table td, table th, table td {
+			word-wrap: break-word;
+			overflow-wrap: break-word;
+			white-space: normal !important;
+			max-width: 145px;
+			line-height: 1.15;
+		}
+        body { font-family: Arial, Helvetica, sans-serif; font-size: 11px; margin: 14px; color: #000; }
+        .no-print { margin-bottom: 12px; display: flex; gap: 8px; }
+        .btn { padding: 7px 14px; background: #0284c7; color: white; border: none; border-radius: 5px; font-weight: bold; cursor: pointer; text-decoration: none; font-size: 12px; }
+        .hdr { text-align: center; margin-bottom: 10px; line-height: 1.4; }
+        .hdr h2, .hdr h3, .hdr p { margin: 2px 0; text-transform: uppercase; }
+        table { width: 100%; border-collapse: collapse; }
+        th, td { border: 1px solid #000; padding: 4px 6px; text-align: left; }
+        th { background: #e2e8f0; text-align: center; font-weight: bold; }
+        td.c { text-align: center; }
+        @media print { .no-print { display: none; } body { margin: 0; } }
+    </style>
+</head>
+<body>
+    <div class="no-print">
+        <button class="btn" onclick="window.print()">🖨️ Print / Save as PDF</button>
+        <a class="btn" style="background:#334155;" href="javascript:window.close()">✖ Funga</a>
+    </div>
+
+    <div class="hdr">
+        <h3>PRESIDENT'S OFFICE — REGIONAL ADMINISTRATION AND LOCAL GOVERNMENT</h3>
+        <h2>{{ school['name'] }}</h2>
+        <p><strong>{{ 'INDIVIDUAL SUBJECT ATTENDANCE LIST (ISAL)' if sheet_type=='isal' else 'COLLECTIVE INDIVIDUAL SUBJECT TEST LIST' }}</strong></p>
+        <p>{{ ex['form_level'] }} | {{ ex['term'] }} ({{ ex['exam_year'] }}) | SUBJECT: <strong>{{ sub_name }}</strong> {% if sheet_type=='isal' %}| EXAM: <strong>{{ ex['exam_name'] }}</strong>{% endif %}</p>
+    </div>
+
+    {% if sheet_type == 'isal' %}
+    <table>
+        <thead>
+            <tr>
+                <th style="width:35px;">SN</th>
+                <th style="width:85px;">CAND. NO</th>
+                <th>CANDIDATE NAME</th>
+                <th style="width:45px;">SEX</th>
+                <th style="width:65px;">SCORE</th>
+                <th style="width:120px;">SIGNATURE</th>
+            </tr>
+        </thead>
+        <tbody>
+            {% for r in rows %}
+            <tr>
+                <td class="c">{{ r['SN'] }}</td>
+                <td class="c"><strong>{{ r['CAND. NO'] }}</strong></td>
+                <td>{{ r['CANDIDATE NAME'] }}</td>
+                <td class="c">{{ r['SEX'] }}</td>
+                <td class="c">{{ r['SCORE'] }}</td>
+                <td></td>
+            </tr>
+            {% else %}
+            <tr><td colspan="6" class="c">Hakuna watahiniwa waliosajiliwa kwenye mtihani huu (Sajili kwenye Tab 1 kwanza).</td></tr>
+            {% endfor %}
+        </tbody>
+    </table>
+    {% else %}
+    <table>
+        <thead>
+            <tr>
+                <th style="width:35px;">SN</th>
+                <th style="width:85px;">CAND. NO</th>
+                <th>CANDIDATE NAME</th>
+                <th style="width:45px;">SEX</th>
+                {% for c in cols %}
+                <th>{{ c }}</th>
+                {% endfor %}
+            </tr>
+        </thead>
+        <tbody>
+            {% for r in rows %}
+            <tr>
+                <td class="c">{{ r['SN'] }}</td>
+                <td class="c"><strong>{{ r['CAND. NO'] }}</strong></td>
+                <td>{{ r['CANDIDATE NAME'] }}</td>
+                <td class="c">{{ r['SEX'] }}</td>
+                {% for c in cols %}
+                <td class="c">{{ r[c] }}</td>
+                {% endfor %}
+            </tr>
+            {% else %}
+            <tr><td colspan="{{ 4 + cols|length }}" class="c">Hakuna watahiniwa waliosajiliwa.</td></tr>
+            {% endfor %}
+        </tbody>
+    </table>
+    {% endif %}
+</body>
+</html>
