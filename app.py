@@ -407,7 +407,7 @@ def login():
             u = conn.execute("SELECT id, username FROM users WHERE LOWER(username)=LOWER(?)", (uname,)).fetchone()
             if u:
                 conn.execute("UPDATE users SET password=?, must_change_password=1 WHERE id=?",
-                             (generate_password_hash('1234'), u['id']))
+                             (generate_hash('1234'), u['id']))
                 conn.commit()
                 msg = f"Neno la siri la '{u['username']}' limerudishwa kuwa default (1234). Ingia sasa ili ubadilishe!"
             else:
@@ -586,6 +586,10 @@ def check_january_auto_promotion(conn, sid):
 def download_admission_excel():
     if 'user_id' not in session:
         return redirect(url_for('login'))
+    u_roles = [r.strip().upper() for r in str(session.get('role', '')).split(',')]
+    if not any(r in ('ADMIN', 'HEAD', 'SUPER_ADMIN') for r in u_roles):
+        return redirect(url_for('dashboard'))
+        
     conn = get_db()
     sid = session['school_id']
     ensure_admission_columns(conn)
@@ -651,6 +655,10 @@ def download_admission_template():
 def admission_book():
     if 'user_id' not in session:
         return redirect(url_for('login'))
+    u_roles = [r.strip().upper() for r in str(session.get('role', '')).split(',')]
+    if not any(r in ('ADMIN', 'HEAD', 'SUPER_ADMIN') for r in u_roles):
+        return redirect(url_for('dashboard'))
+        
     conn = get_db()
     sid = session['school_id']
     ensure_admission_columns(conn)
@@ -890,6 +898,213 @@ def school_info():
     teachers = conn.execute("SELECT * FROM teachers WHERE school_id=? ORDER BY id ASC", (sid,)).fetchall()
     conn.close()
     return render_template('school_info.html', school=school, teachers=teachers, cur_year=datetime.now().year)
+
+def ensure_multischool_tables(conn):
+    try:
+        conn.execute("ALTER TABLE schools ADD COLUMN is_active INTEGER DEFAULT 1")
+        conn.commit()
+    except Exception:
+        try:
+            conn._conn.rollback()
+        except Exception:
+            pass
+    conn.execute("""
+        CREATE TABLE IF NOT EXISTS joint_exams (
+            id INTEGER PRIMARY KEY AUTOINCREMENT,
+            exam_name TEXT,
+            form_level TEXT,
+            term TEXT,
+            exam_year INTEGER,
+            is_locked INTEGER DEFAULT 0,
+            created_at TEXT
+        )
+    """)
+    conn.execute("""
+        CREATE TABLE IF NOT EXISTS joint_exam_schools (
+            id INTEGER PRIMARY KEY AUTOINCREMENT,
+            joint_exam_id INTEGER,
+            school_id INTEGER,
+            local_exam_id INTEGER,
+            UNIQUE(joint_exam_id, school_id)
+        )
+    """)
+    conn.commit()
+
+@app.route('/super_admin', methods=['GET', 'POST'])
+def super_admin():
+    if 'user_id' not in session:
+        return redirect(url_for('login'))
+    u_roles = [r.strip().upper() for r in str(session.get('role', '')).split(',')]
+    if not any(r in ('SUPER_ADMIN', 'ADMIN') for r in u_roles):
+        return redirect(url_for('dashboard'))
+
+    conn = get_db()
+    ensure_multischool_tables(conn)
+    ensure_school_extra_cols(conn)
+    msg = request.args.get('msg', '')
+
+    if request.method == 'POST':
+        act = request.form.get('action', '')
+        if act == 'register_new_school':
+            s_name = request.form.get('school_name', '').strip().upper()
+            reg_no = request.form.get('reg_number', '').strip().upper()
+            necta_no = request.form.get('necta_reg_no', '').strip().upper() or reg_no
+            reg_str = request.form.get('region', '').strip().upper()
+            dist_str = request.form.get('district', '').strip().upper()
+            counc_str = request.form.get('council', '').strip().upper()
+            ward_str = request.form.get('ward', '').strip().upper()
+            head_name = request.form.get('head_name', '').strip().upper()
+            head_user = request.form.get('head_username', '').strip().lower()
+            head_pass = request.form.get('head_password', '123456').strip()
+
+            if s_name and reg_no and head_user:
+                cur = conn.execute("""
+                    INSERT INTO schools (
+                        name, reg_number, necta_reg_no, level, region, district, council,
+                        ward, owner_name, report_title, is_active
+                    ) VALUES (?,?,?,'O-Level',?,?,?,?,'SERIKALI','STUDENT ACADEMIC REPORT',1)
+                """, (s_name, reg_no, necta_no, reg_str, dist_str, counc_str, ward_str))
+                new_sid = cur.lastrowid
+                from werkzeug.security import generate_password_hash
+                conn.execute("""
+                    INSERT INTO users (school_id, username, password, full_name, role)
+                    VALUES (?,?,?,?, 'HEAD,ADMIN')
+                """, (new_sid, head_user, generate_password_hash(head_pass), head_name or f"MKUU WA SHULE ({s_name})"))
+                conn.commit()
+                msg = f"✅ Shule mpya '{s_name}' ({reg_no}) imesajiliwa! Akaunti ya Mkuu: '{head_user}' (Nenosiri: {head_pass})."
+
+        elif act == 'switch_school':
+            target_sid = int(request.form.get('target_school_id') or session['school_id'])
+            session['school_id'] = target_sid
+            msg = "✅ Umehamia kwenye shule uliyoichagua kukagua taarifa zake."
+
+        elif act == 'toggle_school_status':
+            target_sid = int(request.form.get('target_school_id'))
+            new_st = int(request.form.get('new_state', 1))
+            conn.execute("UPDATE schools SET is_active=? WHERE id=?", (new_st, target_sid))
+            conn.commit()
+            msg = "✅ Hali ya shule imesasishwa."
+
+        elif act == 'create_joint_exam':
+            j_name = request.form.get('joint_exam_name', '').strip().upper()
+            f_lvl = request.form.get('form_level', 'Form Four').strip()
+            t_val = request.form.get('term', 'Term I').strip()
+            yr_val = int(request.form.get('exam_year') or datetime.now().year)
+            sel_sids = request.form.getlist('school_ids')
+
+            if j_name and sel_sids:
+                cur = conn.execute("""
+                    INSERT INTO joint_exams (exam_name, form_level, term, exam_year, is_locked, created_at)
+                    VALUES (?,?,?,?,0,?)
+                """, (j_name, f_lvl, t_val, yr_val, datetime.now().strftime('%Y-%m-%d')))
+                j_id = cur.lastrowid
+
+                for s_id_str in sel_sids:
+                    sc_id = int(s_id_str)
+                    c_loc = conn.execute("""
+                        INSERT INTO school_exams (school_id, exam_name, exam_category, form_level, term, exam_year, is_locked)
+                        VALUES (?,?,'JOINT',?,?,?,0)
+                    """, (sc_id, f"[JOINT] {j_name}", f_lvl, t_val, yr_val))
+                    loc_ex_id = c_loc.lastrowid
+
+                    # Unganisha masomo yote ya shule hiyo kwenye mtihani huu wa pamoja
+                    subs = conn.execute("SELECT id FROM subjects WHERE school_id=?", (sc_id,)).fetchall()
+                    for sb in subs:
+                        conn.execute("INSERT OR IGNORE INTO exam_subjects (exam_id, subject_id) VALUES (?,?)", (loc_ex_id, sb['id']))
+
+                    conn.execute("INSERT OR IGNORE INTO joint_exam_schools (joint_exam_id, school_id, local_exam_id) VALUES (?,?,?)", (j_id, sc_id, loc_ex_id))
+
+                conn.commit()
+                msg = f"🏆 Mtihani wa Pamoja '{j_name}' ({f_lvl}) umetumwa kwenye shule {len(sel_sids)}!"
+
+    # Vuta orodha ya shule zote na mitihani ya pamoja
+    all_schools = conn.execute("""
+        SELECT s.*,
+               (SELECT COUNT(*) FROM students st WHERE st.school_id=s.id AND st.status='ACTIVE') AS stu_cnt,
+               (SELECT COUNT(*) FROM teachers tc WHERE tc.school_id=s.id) AS staff_cnt
+        FROM schools s ORDER BY s.id ASC
+    """).fetchall()
+    joint_list = conn.execute("SELECT * FROM joint_exams ORDER BY id DESC").fetchall()
+
+    # Kokotoa Matokeo ya Pamoja ya Mtihani uliochaguliwa (au wa hivi karibuni)
+    sel_jid = request.args.get('joint_id') or (str(joint_list[0]['id']) if joint_list else '')
+    school_rankings = []
+    top_students = []
+
+    if sel_jid:
+        j_links = conn.execute("""
+            SELECT jes.school_id, jes.local_exam_id, sc.name AS school_name, sc.necta_reg_no
+            FROM joint_exam_schools jes
+            JOIN schools sc ON sc.id = jes.school_id
+            WHERE jes.joint_exam_id=?
+        """, (sel_jid,)).fetchall()
+
+        for jl in j_links:
+            sc_id = jl['school_id']
+            ex_id = jl['local_exam_id']
+            stus = conn.execute("""
+                SELECT st.id, st.full_name, st.gender, st.reg_no, ec.candidate_no
+                FROM exam_candidates ec
+                JOIN students st ON st.id = ec.student_id
+                WHERE ec.exam_id=? AND ec.school_id=?
+            """, (ex_id, sc_id)).fetchall()
+
+            sc_totals = []
+            for st in stus:
+                mks = conn.execute("""
+                    SELECT score FROM exam_marks
+                    WHERE exam_id=? AND school_id=? AND student_id=? AND score >= 0
+                """, (ex_id, sc_id, st['id'])).fetchall()
+                if mks:
+                    scores = sorted([float(m['score']) for m in mks], reverse=True)
+                    best7 = scores[:7]
+                    avg_sc = round(sum(best7) / len(best7), 2)
+                    tot_sc = round(sum(best7), 1)
+                    sc_totals.append(avg_sc)
+                    top_students.append({
+                        'student_name': st['full_name'],
+                        'gender': st['gender'],
+                        'cand_no': st['candidate_no'] or st['reg_no'],
+                        'school_name': jl['school_name'],
+                        'necta_no': jl['necta_reg_no'] or '-',
+                        'total': tot_sc,
+                        'average': avg_sc
+                    })
+
+            sc_avg = round(sum(sc_totals) / len(sc_totals), 2) if sc_totals else 0.0
+            school_rankings.append({
+                'school_name': jl['school_name'],
+                'necta_no': jl['necta_reg_no'] or '-',
+                'cands_count': len(sc_totals),
+                'school_avg': sc_avg
+            })
+
+        school_rankings.sort(key=lambda x: x['school_avg'], reverse=True)
+        top_students.sort(key=lambda x: x['average'], reverse=True)
+        top_students = top_students[:10]
+    school = conn.execute("SELECT * FROM schools WHERE id=?", (session['school_id'],)).fetchone()
+    conn.close()
+    return render_template(
+        'super_admin.html',
+        school=school,
+        all_schools=all_schools,
+        joint_list=joint_list,
+        sel_jid=sel_jid,
+        school_rankings=school_rankings,
+        top_students=top_students,
+        msg=msg
+    )
+
+    conn.close()
+    return render_template(
+        'super_admin.html',school=school,
+        all_schools=all_schools,
+        joint_list=joint_list,
+        sel_jid=sel_jid,
+        school_rankings=school_rankings,
+        top_students=top_students,
+        msg=msg
+    )
 
 @app.route('/dashboard')
 def dashboard():
@@ -1338,23 +1553,28 @@ def students():
             conn.commit()
             return redirect(url_for('students', form_level=f_form, stream=f_stream, msg="Hali ya mwanafunzi imesasishwa!"))
 
-    # Vuta wanafunzi ACTIVE wa mwaka wa sasa (Current Year)
-    q = "SELECT * FROM students WHERE school_id=? AND status='ACTIVE' AND (admission_year=? OR admission_year IS NULL)"
-    params = [sid, cur_yr]
-    if f_form != 'ALL':
-        q += " AND form_level=?"
+    # Vuta wanafunzi wote ACTIVE wa shule (vidato vyote) pamoja na idadi ya masomo
+    q = """
+        SELECT s.*,
+               (SELECT COUNT(*) FROM student_subjects ss WHERE ss.student_id=s.id AND ss.school_id=s.school_id) AS sub_cnt
+        FROM students s
+        WHERE s.school_id=? AND UPPER(COALESCE(s.status, 'ACTIVE'))='ACTIVE'
+    """
+    params = [sid]
+    if f_form and f_form != 'ALL':
+        q += " AND s.form_level=?"
         params.append(f_form)
-    if f_stream != 'ALL':
-        q += " AND stream=?"
+    if f_stream and f_stream != 'ALL':
+        q += " AND s.stream=?"
         params.append(f_stream)
-    if f_gender != 'ALL':
-        q += " AND UPPER(gender)=?"
+    if f_gender and f_gender != 'ALL':
+        q += " AND UPPER(s.gender)=?"
         params.append(f_gender.upper())
 
     stus = conn.execute(q, params).fetchall()
 
     if sort_mode == 'F_FIRST':
-        stus = sorted(stus, key=lambda x: (0 if str(x['gender']).upper().startswith('F') else 1, str(x['full_name']).upper()))
+        stus = sorted(stus, key=lambda x: (0 if str(x['gender']).upper().startswith(('F', 'K')) else 1, str(x['full_name']).upper()))
     elif sort_mode == 'M_FIRST':
         stus = sorted(stus, key=lambda x: (0 if str(x['gender']).upper().startswith('M') else 1, str(x['full_name']).upper()))
     elif sort_mode == 'ALPHA':
@@ -1362,7 +1582,7 @@ def students():
     else:
         stus = sorted(stus, key=lambda x: str(x['reg_no']).upper())
 
-    streams_list = [r['stream'] for r in conn.execute("SELECT DISTINCT stream FROM students WHERE school_id=? AND stream IS NOT NULL ORDER BY stream", (sid,)).fetchall()]
+    streams_list = [r['stream'] for r in conn.execute("SELECT DISTINCT stream FROM students WHERE school_id=? AND stream IS NOT NULL AND stream!='' ORDER BY stream", (sid,)).fetchall()]
     conn.close()
     return render_template('students.html', school=school, students=stus, cur_yr=cur_yr,
                            f_form=f_form, f_stream=f_stream, f_gender=f_gender,
@@ -1378,60 +1598,34 @@ def admitted_students():
         return redirect(url_for('login'))
     conn = get_db()
     sid = session['school_id']
+    ensure_admission_columns(conn)
     school = conn.execute("SELECT * FROM schools WHERE id=?", (sid,)).fetchone()
-    u_role = session.get('role', '')
 
-    if request.method == 'POST' and u_role in ('ADMIN', 'HEAD', 'ACADEMIC'):
-        st_id = request.form.get('student_id')
-        new_st = request.form.get('new_status', 'ACTIVE')
-        conn.execute("UPDATE students SET status=? WHERE id=? AND school_id=?", (new_st, st_id, sid))
-        conn.commit()
-        return redirect(request.referrer or url_for('admitted_students', msg="Hali ya mwanafunzi imebadilishwa!"))
+    sel_year = request.args.get('year', 'ALL').strip() or 'ALL'
+    sel_form = request.args.get('form_filter', 'ALL').strip() or 'ALL'
 
-    msg = request.args.get('msg', '')
-    adm_yr = request.args.get('adm_yr', 'ALL')
-    adm_form = request.args.get('adm_form', 'ALL')
-    adm_status = request.args.get('adm_status', 'ALL')
-    adm_gender = request.args.get('adm_gender', 'ALL')
-    q_search = request.args.get('q', '').strip()
-    page = max(1, int(request.args.get('page', 1) or 1))
-    per_page = 30
-
-    where_sql = "WHERE school_id=?"
+    query = "SELECT * FROM students WHERE school_id=?"
     params = [sid]
-    if adm_yr != 'ALL':
-        where_sql += " AND admission_year=?"
-        params.append(int(adm_yr))
-    if adm_form != 'ALL':
-        where_sql += " AND form_level=?"
-        params.append(adm_form)
-    if adm_status != 'ALL':
-        where_sql += " AND status=?"
-        params.append(adm_status)
-    if adm_gender != 'ALL':
-        where_sql += " AND UPPER(gender)=?"
-        params.append(adm_gender.upper())
-    if q_search:
-        where_sql += " AND (UPPER(full_name) LIKE ? OR UPPER(reg_no) LIKE ?)"
-        params.extend([f"%{q_search.upper()}%", f"%{q_search.upper()}%"])
+    if sel_year != 'ALL':
+        query += " AND CAST(COALESCE(admission_year, 2026) AS TEXT)=?"
+        params.append(sel_year)
+    if sel_form != 'ALL':
+        query += " AND form_level=?"
+        params.append(sel_form)
+    query += " ORDER BY admission_year DESC, form_level ASC, reg_no ASC"
 
-    tot_row = conn.execute(f"SELECT COUNT(*) AS cnt FROM students {where_sql}", params).fetchone()
-    total_records = tot_row['cnt'] if tot_row else 0
-    total_pages = max(1, (total_records + per_page - 1) // per_page)
-    offset = (page - 1) * per_page
-
-    rows = conn.execute(f'''SELECT * FROM students {where_sql}
-                            ORDER BY admission_year DESC, form_level ASC, full_name ASC
-                            LIMIT ? OFFSET ?''', params + [per_page, offset]).fetchall()
-
-    years_list = [str(r['admission_year']) for r in conn.execute(
-        "SELECT DISTINCT admission_year FROM students WHERE school_id=? AND admission_year IS NOT NULL ORDER BY admission_year DESC", (sid,)
-    ).fetchall()]
+    students_list = conn.execute(query, tuple(params)).fetchall()
+    years_rows = conn.execute("SELECT DISTINCT COALESCE(admission_year, 2026) AS y FROM students WHERE school_id=? ORDER BY y DESC", (sid,)).fetchall()
     conn.close()
-    return render_template('admitted_students.html', school=school, rows=rows, years_list=years_list,
-                           adm_yr=adm_yr, adm_form=adm_form, adm_status=adm_status, adm_gender=adm_gender,
-                           q_search=q_search, page=page, total_pages=total_pages, total_records=total_records,
-                           can_edit=(u_role in ('ADMIN', 'HEAD', 'ACADEMIC')), msg=msg)
+
+    return render_template(
+        'admitted_students.html',
+        school=school,
+        students=students_list,
+        sel_year=sel_year,
+        sel_form=sel_form,
+        years=[str(r['y']) for r in years_rows] or [str(datetime.now().year)]
+    )
 
 def build_styled_excel(headers, rows, sheet_name="Sheet1", unlock_from_col=None):
     import io
@@ -1492,6 +1686,10 @@ def build_styled_excel(headers, rows, sheet_name="Sheet1", unlock_from_col=None)
 def download_students_excel():
     if 'user_id' not in session:
         return redirect(url_for('login'))
+    u_roles = [r.strip().upper() for r in str(session.get('role', '')).split(',')]
+    if not any(r in ('ADMIN', 'HEAD', 'SUPER_ADMIN') for r in u_roles):
+        return redirect(url_for('dashboard'))
+        
     sid = session['school_id']
     cls_filter = request.args.get('form_filter', '').strip()
     conn = get_db()
@@ -1653,6 +1851,8 @@ def download_teachers_excel():
 # ==============================================================================
 @app.route('/users', methods=['GET', 'POST'])
 def users():
+    return redirect(url_for('users_admin'))
+    
     if 'user_id' not in session:
         return redirect(url_for('login'))
     sid = session['school_id']
