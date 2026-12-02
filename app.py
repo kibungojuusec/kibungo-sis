@@ -17,16 +17,16 @@ except ImportError:
 
 app = Flask(__name__)
 from datetime import timedelta
-app.permanent_session_lifetime = timedelta(minutes=5)
+app.permanent_session_lifetime = timedelta(minutes=15)
 @app.before_request
 def check_session_timeout():
     if 'user_id' in session:
         session.permanent = True
         now_ts = int(datetime.now().timestamp())
         last_act = session.get('last_activity', now_ts)
-        if now_ts - last_act > 300:
+        if now_ts - last_act > 900:
             session.clear()
-            return redirect(url_for('login', msg="Muda wako wa dakika 5 umeisha kwa sababu ya kutotumia mfumo. Ingia tena."))
+            return redirect(url_for('login', msg="Muda wako wa dakika 15 umeisha kwa sababu ya kutotumia mfumo. Ingia tena."))
         session['last_activity'] = now_ts
 
 app.secret_key = 'kibungo_juu_secret_key_2026'
@@ -474,8 +474,11 @@ def enforce_security():
         return redirect(url_for('login'))
     if session.get('force_pwd_change'):
         return redirect(url_for('force_change_password'))
+
 def ensure_admission_columns(conn):
     new_cols = [
+        ("prems_number", "TEXT DEFAULT ''"),
+        ("primary_school", "TEXT DEFAULT ''"),
         ("date_admitted", "TEXT DEFAULT ''"),
         ("parent_education", "TEXT DEFAULT ''"),
         ("parent_occupation", "TEXT DEFAULT ''"),
@@ -496,6 +499,24 @@ def ensure_admission_columns(conn):
                 conn._conn.rollback()
             except Exception:
                 pass
+    conn.execute("""
+        CREATE TABLE IF NOT EXISTS sis_form_one_pool (
+            id INTEGER PRIMARY KEY AUTOINCREMENT,
+            school_id INTEGER,
+            prems_number TEXT,
+            full_name TEXT,
+            gender TEXT,
+            dob TEXT,
+            primary_school TEXT,
+            parent_name TEXT,
+            parent_phone TEXT,
+            village TEXT,
+            sub_village TEXT,
+            admission_year INTEGER,
+            is_admitted INTEGER DEFAULT 0
+        )
+    """)
+    conn.commit()
 
 def run_student_promotion(conn, sid, target_year, specific_student_id=None):
     if specific_student_id:
@@ -560,6 +581,72 @@ def check_january_auto_promotion(conn, sid):
             run_student_promotion(conn, sid, now.year)
             conn.execute("UPDATE school_settings SET value=? WHERE school_id=? AND setting_type='LAST_AUTO_PROMOTE_YEAR'", (cur_yr, sid))
             conn.commit()
+
+@app.route('/admission_book/download_excel')
+def download_admission_excel():
+    if 'user_id' not in session:
+        return redirect(url_for('login'))
+    conn = get_db()
+    sid = session['school_id']
+    ensure_admission_columns(conn)
+    sel_year = request.args.get('year', 'ALL')
+    sel_form = request.args.get('form', 'ALL')
+
+    query = "SELECT * FROM students WHERE school_id=?"
+    params = [sid]
+    if sel_year and sel_year != 'ALL':
+        query += " AND CAST(COALESCE(admission_year, 2026) AS TEXT)=?"
+        params.append(sel_year)
+    if sel_form and sel_form != 'ALL':
+        query += " AND form_level=?"
+        params.append(sel_form)
+    query += " ORDER BY reg_no ASC"
+
+    rows = conn.execute(query, tuple(params)).fetchall()
+    conn.close()
+
+    headers = [
+        "SN", "ADM NO", "PREMS NO", "TAREHE YA KUPOKELEWA", "JINA LA MWANAFUNZI", "JINSI",
+        "TAREHE YA KUZALIWA", "MAHALI ALIPOZALIWA", "SHULE YA MSINGI ALIYOHITIMU",
+        "JINA LA MZAZI", "SIMU YA MZAZI", "ELIMU YA MZAZI", "KAZI YA MZAZI",
+        "KIJIJI", "KITONGOJI", "YATIMA", "ULEMAVU", "SHIRIKA LINALOFADHILI",
+        "F1", "F2", "F3", "F4", "HALI YA SASA", "MAELEZO (REMARKS)"
+    ]
+    data_rows = []
+    for idx, s in enumerate(rows, start=1):
+        data_rows.append([
+            idx, s['reg_no'] or '', s['prems_number'] or '', s['date_admitted'] or '',
+            s['full_name'] or '', s['gender'] or '', s['dob'] or '', s['place_of_birth'] or '',
+            s['primary_school'] or '', s['parent_name'] or '', s['parent_phone'] or '',
+            s['parent_education'] or '', s['parent_occupation'] or '', s['village'] or '',
+            s['sub_village'] or '', s['orphan_status'] or 'HAPANA', s['disability_status'] or 'HAPANA',
+            s['sponsor_org'] or '', s['f1_status'] or '', s['f2_status'] or '',
+            s['f3_status'] or '', s['f4_status'] or '', s['status'] or 'ACTIVE',
+            s['admission_remarks'] or ''
+        ])
+    if not data_rows:
+        data_rows = [[1, "KBJ/S0001/2026", "202600001", "2026-01-12", "MFANO WA MWANAFUNZI", "ME", "2012-05-10", "KIBUNGO", "KIBUNGO P/S", "MZAZI MFANO", "0712000000", "Msingi", "MKULIMA", "KIBUNGO", "KIZABI", "HAPANA", "HAPANA", "", "ACTIVE", "", "", "", "ACTIVE", "Amesajiliwa Form One (2026)"]]
+
+    excel_io = build_styled_excel(headers, data_rows, sheet_name="Admission_Book")
+    return send_file(excel_io, as_attachment=True, download_name="Student_Admission_Book.xlsx", mimetype="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet")
+
+
+@app.route('/admission_book/download_template')
+def download_admission_template():
+    if 'user_id' not in session:
+        return redirect(url_for('login'))
+    mode = request.args.get('mode', 'book')
+    if mode == 'sis':
+        headers = ["PREMS NO", "JINA LA MWANAFUNZI", "JINSI", "TAREHE YA KUZALIWA", "SHULE YA MSINGI ALIYOHITIMU", "JINA LA MZAZI", "SIMU YA MZAZI", "KIJIJI", "KITONGOJI", "MWAKA"]
+        sample = [["2026123456", "JUMA HASSAN MWALIMU", "ME", "2012-04-15", "KIBUNGO PRIMARY SCHOOL", "HASSAN MWALIMU", "0712345678", "KIBUNGO", "KIZABI", 2026]]
+        excel_io = build_styled_excel(headers, sample, sheet_name="SIS_FormOne_List", unlock_from_col=1)
+        return send_file(excel_io, as_attachment=True, download_name="Template_SIS_New_Form_One.xlsx", mimetype="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet")
+    else:
+        headers = ["ADM NO", "PREMS NO", "TAREHE YA KUPOKELEWA", "JINA LA MWANAFUNZI", "JINSI", "TAREHE YA KUZALIWA", "MAHALI ALIPOZALIWA", "SHULE YA MSINGI", "KIDATO", "MKONDO", "SHULE ALIYOTOKA", "JINA LA MZAZI", "SIMU YA MZAZI", "ELIMU YA MZAZI", "KAZI YA MZAZI", "KIJIJI", "KITONGOJI", "YATIMA", "ULEMAVU", "SHIRIKA", "MWAKA", "REMARKS"]
+        sample = [["KBJ/S0061/2026", "2026987654", "2026-01-12", "ASHA SALUM KHAMIS", "KE", "2012-08-20", "MOROGORO", "LUKENGE P/S", "Form One", "A", "", "SALUM KHAMIS", "0755112233", "Msingi", "MKULIMA", "LUKENGE", "DABWALA", "HAPANA", "HAPANA", "", 2026, "Amesajiliwa Form One (2026)"]]
+        excel_io = build_styled_excel(headers, sample, sheet_name="Admission_Template", unlock_from_col=1)
+        return send_file(excel_io, as_attachment=True, download_name="Template_Admission_Book.xlsx", mimetype="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet")
+
 @app.route('/admission_book', methods=['GET', 'POST'])
 def admission_book():
     if 'user_id' not in session:
@@ -575,11 +662,13 @@ def admission_book():
         act = request.form.get('action', '')
         if act == 'add_admission':
             reg_no = request.form.get('reg_no', '').strip().upper()
+            prems_no = request.form.get('prems_number', '').strip().upper()
             date_adm = request.form.get('date_admitted', '').strip()
             full_name = request.form.get('full_name', '').strip().upper()
             gender = request.form.get('gender', 'ME').strip().upper()
             dob = request.form.get('dob', '').strip()
             pob = request.form.get('place_of_birth', '').strip().upper()
+            pri_sch = request.form.get('primary_school', '').strip().upper()
             form_lvl = request.form.get('form_level', 'Form One').strip()
             stream = request.form.get('stream', 'A').strip().upper()
             transfer_from = request.form.get('transfer_from', '').strip().upper()
@@ -600,14 +689,166 @@ def admission_book():
             custom_rem = request.form.get('admission_remarks', '').strip()
             rem = custom_rem if custom_rem else (f"Amehamia kutoka {transfer_from} mwaka {adm_year} ({form_lvl})" if transfer_from else f"Amesajiliwa {form_lvl} ({adm_year})")
             try:
-                conn.execute("INSERT INTO students (school_id, reg_no, full_name, gender, form_level, stream, dob, place_of_birth, parent_name, parent_phone, parent_education, parent_occupation, village, sub_village, orphan_status, disability_status, sponsor_org, transfer_from, date_admitted, admission_year, f1_status, f2_status, f3_status, f4_status, admission_remarks, status) VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,'ACTIVE')", (sid, reg_no, full_name, gender, form_lvl, stream, dob, pob, parent_name, parent_phone, parent_edu, parent_occ, village, sub_village, orphan_st, disab_st, sponsor, transfer_from, date_adm, adm_year, f1, f2, f3, f4, rem))
+                conn.execute("""
+                    INSERT INTO students (
+                        school_id, reg_no, prems_number, full_name, gender, form_level, stream,
+                        dob, place_of_birth, primary_school, parent_name, parent_phone, parent_education,
+                        parent_occupation, village, sub_village, orphan_status, disability_status,
+                        sponsor_org, transfer_from, date_admitted, admission_year,
+                        f1_status, f2_status, f3_status, f4_status, admission_remarks, status
+                    ) VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,'ACTIVE')
+                """, (sid, reg_no, prems_no, full_name, gender, form_lvl, stream, dob, pob, pri_sch, parent_name, parent_phone, parent_edu, parent_occ, village, sub_village, orphan_st, disab_st, sponsor, transfer_from, date_adm, adm_year, f1, f2, f3, f4, rem))
                 conn.commit()
                 msg = f"✅ Mwanafunzi {full_name} ({reg_no}) amesajiliwa!"
             except Exception as e:
                 msg = f"⚠️ Hitilafu: {str(e)}"
+        elif act == 'delete_selected' and session.get('role') in ['ADMIN', 'HEAD']:
+            ids = request.form.getlist('selected_ids')
+            if ids:
+                ph = ','.join(['?'] * len(ids))
+                conn.execute(f"DELETE FROM students WHERE school_id=? AND id IN ({ph})", [sid] + ids)
+                conn.commit()
+                msg = f"🗑️ Wanafunzi {len(ids)} wamefutwa kwenye Admission Book."
+            else:
+                msg = "⚠️ Tafadhali chagua angalau mwanafunzi mmoja (weka tiki kwenye checkbox)."
+
+        elif act == 'update_full_student' and session.get('role') in ['ADMIN', 'HEAD']:
+            stu_id = request.form.get('student_id')
+            conn.execute("""
+                UPDATE students SET
+                    reg_no=?, prems_number=?, date_admitted=?, full_name=?, gender=?,
+                    dob=?, place_of_birth=?, primary_school=?, form_level=?, stream=?,
+                    parent_name=?, parent_phone=?, parent_education=?, parent_occupation=?,
+                    village=?, sub_village=?, orphan_status=?, disability_status=?,
+                    sponsor_org=?, status=?, admission_remarks=?
+                WHERE id=? AND school_id=?
+            """, (
+                request.form.get('reg_no', '').strip().upper(),
+                request.form.get('prems_number', '').strip().upper(),
+                request.form.get('date_admitted', '').strip(),
+                request.form.get('full_name', '').strip().upper(),
+                request.form.get('gender', 'ME').strip().upper(),
+                request.form.get('dob', '').strip(),
+                request.form.get('place_of_birth', '').strip().upper(),
+                request.form.get('primary_school', '').strip().upper(),
+                request.form.get('form_level', 'Form One').strip(),
+                request.form.get('stream', 'A').strip().upper(),
+                request.form.get('parent_name', '').strip().upper(),
+                request.form.get('parent_phone', '').strip(),
+                request.form.get('parent_education', '').strip(),
+                request.form.get('parent_occupation', '').strip().upper(),
+                request.form.get('village', '').strip().upper(),
+                request.form.get('sub_village', '').strip().upper(),
+                request.form.get('orphan_status', 'HAPANA').strip(),
+                request.form.get('disability_status', 'HAPANA').strip(),
+                request.form.get('sponsor_org', '').strip().upper(),
+                request.form.get('status', 'ACTIVE').strip().upper(),
+                request.form.get('admission_remarks', '').strip(),
+                stu_id, sid
+            ))
+            conn.commit()
+            msg = "✅ Taarifa zote za mwanafunzi zimesasishwa!"
+
+        elif act == 'bulk_upload_admission' and session.get('role') in ['ADMIN', 'HEAD']:
+            f = request.files.get('excel_file')
+            if f and f.filename:
+                import pandas as pd
+                df = pd.read_excel(f).fillna('')
+                added = 0
+                for _, r in df.iterrows():
+                    r_no = str(r.get('ADM NO', '')).strip().upper()
+                    fname = str(r.get('JINA LA MWANAFUNZI', '')).strip().upper()
+                    if not r_no or not fname:
+                        continue
+                    flvl = str(r.get('KIDATO', 'Form One')).strip() or 'Form One'
+                    ayr = int(r.get('MWAKA') or datetime.now().year)
+                    tfrom = str(r.get('SHULE ALIYOTOKA', '')).strip().upper()
+                    rem = str(r.get('REMARKS', '')).strip() or (f"Amehamia kutoka {tfrom} ({ayr})" if tfrom else f"Amesajiliwa {flvl} ({ayr})")
+                    f1 = 'ACTIVE' if flvl == 'Form One' else ''
+                    f2 = 'ACTIVE' if flvl == 'Form Two' else ''
+                    f3 = 'ACTIVE' if flvl == 'Form Three' else ''
+                    f4 = 'ACTIVE' if flvl == 'Form Four' else ''
+                    conn.execute("""
+                        INSERT INTO students (
+                            school_id, reg_no, prems_number, date_admitted, full_name, gender, dob,
+                            place_of_birth, primary_school, form_level, stream, transfer_from,
+                            parent_name, parent_phone, parent_education, parent_occupation,
+                            village, sub_village, orphan_status, disability_status, sponsor_org,
+                            admission_year, f1_status, f2_status, f3_status, f4_status, admission_remarks, status
+                        ) VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,'ACTIVE')
+                    """, (
+                        sid, r_no, str(r.get('PREMS NO', '')).strip().upper(), str(r.get('TAREHE YA KUPOKELEWA', '')).strip(),
+                        fname, str(r.get('JINSI', 'ME')).strip().upper(), str(r.get('TAREHE YA KUZALIWA', '')).strip(),
+                        str(r.get('MAHALI ALIPOZALIWA', '')).strip().upper(), str(r.get('SHULE YA MSINGI', '')).strip().upper(),
+                        flvl, str(r.get('MKONDO', 'A')).strip().upper(), tfrom,
+                        str(r.get('JINA LA MZAZI', '')).strip().upper(), str(r.get('SIMU YA MZAZI', '')).strip(),
+                        str(r.get('ELIMU YA MZAZI', '')).strip(), str(r.get('KAZI YA MZAZI', '')).strip().upper(),
+                        str(r.get('KIJIJI', '')).strip().upper(), str(r.get('KITONGOJI', '')).strip().upper(),
+                        str(r.get('YATIMA', 'HAPANA')).strip(), str(r.get('ULEMAVU', 'HAPANA')).strip(),
+                        str(r.get('SHIRIKA', '')).strip().upper(), ayr, f1, f2, f3, f4, rem
+                    ))
+                    added += 1
+                conn.commit()
+                msg = f"📤 Wanafunzi {added} wamepakiwa kwa mkupuo kwenye Admission Book!"
+        elif act == 'upload_sis_pool' and session.get('role') in ['ADMIN', 'HEAD']:
+            f = request.files.get('sis_file')
+            if f and f.filename:
+                import pandas as pd
+                df = pd.read_excel(f).fillna('')
+                cnt = 0
+                for _, r in df.iterrows():
+                    p_no = str(r.get('PREMS NO', '')).strip().upper()
+                    fname = str(r.get('JINA LA MWANAFUNZI', '')).strip().upper()
+                    if not fname:
+                        continue
+                    conn.execute("""
+                        INSERT INTO sis_form_one_pool (
+                            school_id, prems_number, full_name, gender, dob, primary_school,
+                            parent_name, parent_phone, village, sub_village, admission_year, is_admitted
+                        ) VALUES (?,?,?,?,?,?,?,?,?,?,?,0)
+                    """, (
+                        sid, p_no, fname, str(r.get('JINSI', 'ME')).strip().upper(),
+                        str(r.get('TAREHE YA KUZALIWA', '')).strip(),
+                        str(r.get('SHULE YA MSINGI ALIYOHITIMU', '')).strip().upper(),
+                        str(r.get('JINA LA MZAZI', '')).strip().upper(),
+                        str(r.get('SIMU YA MZAZI', '')).strip(),
+                        str(r.get('KIJIJI', '')).strip().upper(),
+                        str(r.get('KITONGOJI', '')).strip().upper(),
+                        int(r.get('MWAKA') or datetime.now().year)
+                    ))
+                    cnt += 1
+                conn.commit()
+                msg = f"🎓 Wanafunzi {cnt} wa SIS Form One wamepakiwa! Bofya ADMIT kuwapa namba na kuwaingiza kwenye Admission Book."
+
+        elif act == 'admit_from_sis' and session.get('role') in ['ADMIN', 'HEAD']:
+            pool_id = request.form.get('pool_id')
+            p_row = conn.execute("SELECT * FROM sis_form_one_pool WHERE id=? AND school_id=?", (pool_id, sid)).fetchone()
+            if p_row and not p_row['is_admitted']:
+                yr = p_row['admission_year'] or datetime.now().year
+                tot_cnt = conn.execute("SELECT COUNT(*) AS c FROM students WHERE school_id=?", (sid,)).fetchone()['c'] + 1
+                reg_code = (school['reg_number'] or 'S2878').replace('.', '').upper()
+                auto_adm = f"{reg_code}/{tot_cnt:04d}/{yr}"
+                today_str = datetime.now().strftime('%Y-%m-%d')
+                rem = f"Amesajiliwa Form One ({yr}) kutoka {p_row['primary_school'] or 'Shule ya Msingi'}"
+                conn.execute("""
+                    INSERT INTO students (
+                        school_id, reg_no, prems_number, date_admitted, full_name, gender, dob,
+                        primary_school, form_level, stream, parent_name, parent_phone,
+                        village, sub_village, admission_year, f1_status, admission_remarks, status
+                    ) VALUES (?,?,?,?,?,?,?,?,'Form One','A',?,?,?,?,?,'ACTIVE',?,'ACTIVE')
+                """, (
+                    sid, auto_adm, p_row['prems_number'], today_str, p_row['full_name'],
+                    p_row['gender'], p_row['dob'], p_row['primary_school'],
+                    p_row['parent_name'], p_row['parent_phone'], p_row['village'],
+                    p_row['sub_village'], yr, rem
+                ))
+                conn.execute("UPDATE sis_form_one_pool SET is_admitted=1 WHERE id=?", (pool_id,))
+                conn.commit()
+                msg = f"✅ {p_row['full_name']} amekubaliwa (ADMITTED) kwa Namba {auto_adm}!"
+
         elif act == 'promote_all' and session.get('role') in ['ADMIN', 'HEAD']:
             cnt = run_student_promotion(conn, sid, datetime.now().year)
-            msg = f"🎓 Hongera! Wanafunzi {cnt} wenye hali ya ACTIVE wamepandishwa kwenda kidato kinachofuata!"
+            msg = f"🎓 Wanafunzi {cnt} wenye hali ya ACTIVE wamepandishwa kwenda kidato kinachofuata!"
 
         elif act == 'promote_one' and session.get('role') in ['ADMIN', 'HEAD']:
             stu_id = request.form.get('student_id')
@@ -619,26 +860,6 @@ def admission_book():
             reason = request.form.get('reason', '')
             demote_student_repeater(conn, sid, stu_id, reason)
             msg = "🔄 Mwanafunzi amerudishwa kidato cha nyuma (Repeater)."
-
-        elif act == 'update_status_clean' and session.get('role') in ['ADMIN', 'HEAD']:
-            stu_id = request.form.get('student_id')
-            new_st = request.form.get('new_status', 'ACTIVE').strip().upper()
-            new_rem = request.form.get('admission_remarks', '').strip()
-            s = conn.execute("SELECT * FROM students WHERE id=? AND school_id=?", (stu_id, sid)).fetchone()
-            if s:
-                lvl = s['form_level']
-                f1, f2, f3, f4 = (s['f1_status'] or ''), (s['f2_status'] or ''), (s['f3_status'] or ''), (s['f4_status'] or '')
-                cell_val = 'DROPPED' if new_st == 'DROPPED' else ('ACTIVE' if new_st == 'ACTIVE' else ('COMPLETED' if new_st == 'COMPLETED' else new_st))
-                if lvl == 'Form One': f1 = cell_val
-                elif lvl == 'Form Two': f2 = cell_val
-                elif lvl == 'Form Three': f3 = cell_val
-                elif lvl == 'Form Four': f4 = cell_val
-                if new_st == 'COMPLETED':
-                    lvl = 'COMPLETED'
-                    f4 = 'COMPLETED'
-                conn.execute("UPDATE students SET form_level=?, status=?, f1_status=?, f2_status=?, f3_status=?, f4_status=?, admission_remarks=? WHERE id=? AND school_id=?", (lvl, new_st, f1, f2, f3, f4, new_rem, stu_id, sid))
-                conn.commit()
-                msg = "✅ Hali ya mwanafunzi na maelezo vimesasishwa!"
 
     sel_year = request.args.get('year', 'ALL')
     sel_form = request.args.get('form', 'ALL')
@@ -653,10 +874,11 @@ def admission_book():
     query += " ORDER BY reg_no ASC"
 
     students_list = conn.execute(query, tuple(params)).fetchall()
+    sis_pool = conn.execute("SELECT * FROM sis_form_one_pool WHERE school_id=? AND is_admitted=0 ORDER BY full_name ASC", (sid,)).fetchall()
     years_rows = conn.execute("SELECT DISTINCT COALESCE(admission_year, 2026) AS y FROM students WHERE school_id=? ORDER BY y DESC", (sid,)).fetchall()
     conn.close()
 
-    return render_template('admission_book.html', school=school, students=students_list, sel_year=sel_year, sel_form=sel_form, years=[str(r['y']) for r in years_rows] or [str(datetime.now().year)], msg=msg)
+    return render_template('admission_book.html', school=school, students=students_list, sis_pool=sis_pool, sel_year=sel_year, sel_form=sel_form, years=[str(r['y']) for r in years_rows] or [str(datetime.now().year)], msg=msg)
 
 @app.route('/school_info')
 def school_info():
@@ -833,13 +1055,51 @@ def school_setup():
                 conn.commit()
 
         elif act == 'add_location':
-            school = conn.execute("SELECT * FROM schools WHERE id=?", (sid,)).fetchone()
-            v_lat, v_lon = float(request.form['v_lat']), float(request.form['v_lon'])
-            dist = calculate_gps_distance(school['latitude'], school['longitude'], v_lat, v_lon)
-            conn.execute('''INSERT INTO school_locations (school_id, region, district, division, ward, village, sub_village, latitude, longitude, distance_km)
-                            VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)''',
-                         (sid, request.form['region'].upper(), request.form['district'].upper(), request.form.get('division', '').upper(),
-                          request.form['ward'].upper(), request.form['village'].strip().upper(), request.form['sub_village'].strip().upper(), v_lat, v_lon, dist))
+            try:
+                conn.execute("ALTER TABLE school_locations ADD COLUMN latitude REAL DEFAULT 0")
+                conn.execute("ALTER TABLE school_locations ADD COLUMN longitude REAL DEFAULT 0")
+                conn.commit()
+            except Exception:
+                try:
+                    conn._conn.rollback()
+                except Exception:
+                    pass
+            v_lat = float(request.form.get('v_lat') or school['latitude'] or -6.8235)
+            v_lon = float(request.form.get('v_lon') or school['longitude'] or 37.6612)
+            man_dist = request.form.get('manual_distance_km', '').strip()
+            if man_dist:
+                dist_km = round(float(man_dist), 2)
+            else:
+                import math
+                s_lat = float(school['latitude'] or -6.8235)
+                s_lon = float(school['longitude'] or 37.6612)
+                r = 6371.0
+                dlat = math.radians(v_lat - s_lat)
+                dlon = math.radians(v_lon - s_lon)
+                a = math.sin(dlat/2)**2 + math.cos(math.radians(s_lat)) * math.cos(math.radians(v_lat)) * math.sin(dlon/2)**2
+                dist_km = round(r * 2 * math.atan2(math.sqrt(a), math.sqrt(1 - a)), 2)
+
+            conn.execute("""
+                INSERT INTO school_locations (school_id, region, district, division, ward, village, sub_village, distance_km, latitude, longitude)
+                VALUES (?,?,?,?,?,?,?,?,?,?)
+            """, (
+                sid,
+                request.form.get('region', 'MOROGORO').strip().upper(),
+                request.form.get('district', 'MOROGORO').strip().upper(),
+                request.form.get('division', 'MATOMBO').strip().upper(),
+                request.form.get('ward', 'KIBUNGO').strip().upper(),
+                request.form.get('village', '').strip().upper(),
+                request.form.get('sub_village', '').strip().upper(),
+                dist_km, v_lat, v_lon
+            ))
+            conn.commit()
+
+        elif act == 'edit_location':
+            loc_id = request.form.get('loc_id')
+            new_vil = request.form.get('village', '').strip().upper()
+            new_sub = request.form.get('sub_village', '').strip().upper()
+            new_dist = round(float(request.form.get('distance_km') or 0), 2)
+            conn.execute("UPDATE school_locations SET village=?, sub_village=?, distance_km=? WHERE id=? AND school_id=?", (new_vil, new_sub, new_dist, loc_id, sid))
             conn.commit()
 
         elif act == 'add_setting':
@@ -1036,7 +1296,7 @@ def school_setup():
                            sub_view=sub_view, msg=msg)
     
 # ==============================================================================
-# SEHEMU YA 5: WANAFUNZI (STUDENTS, BULK UPLOAD & DOWNLOAD EXCEL)
+# SEHEMU YA 5: WANAFUNZI (STUDENTS)
 # ==============================================================================
 @app.route('/students', methods=['GET', 'POST'])
 def students():
@@ -1173,6 +1433,61 @@ def admitted_students():
                            q_search=q_search, page=page, total_pages=total_pages, total_records=total_records,
                            can_edit=(u_role in ('ADMIN', 'HEAD', 'ACADEMIC')), msg=msg)
 
+def build_styled_excel(headers, rows, sheet_name="Sheet1", unlock_from_col=None):
+    import io
+    from openpyxl import Workbook
+    from openpyxl.styles import Font, PatternFill, Alignment, Border, Side
+    from openpyxl.utils import get_column_letter
+
+    wb = Workbook()
+    ws = wb.active
+    ws.title = sheet_name[:31]
+
+    thin_side = Side(style='thin', color='1E293B')
+    cell_border = Border(left=thin_side, right=thin_side, top=thin_side, bottom=thin_side)
+    hdr_fill = PatternFill(start_color='1E3A8A', end_color='1E3A8A', fill_type='solid')
+    hdr_font = Font(bold=True, color='FFFFFF', size=11)
+    body_font = Font(color='0F172A', size=10.5)
+
+    # 1. Andika Vichwa (Headers)
+    ws.append(headers)
+    for col_idx, h_val in enumerate(headers, start=1):
+        c = ws.cell(row=1, column=col_idx)
+        c.fill = hdr_fill
+        c.font = hdr_font
+        c.alignment = Alignment(horizontal='center', vertical='center', wrap_text=True)
+        c.border = cell_border
+        c.protection = c.protection.copy(locked=True)
+
+    # 2. Andika Data & Weka Borders + Lock
+    for r_idx, r_data in enumerate(rows, start=2):
+        ws.append(list(r_data))
+        for col_idx in range(1, len(headers) + 1):
+            c = ws.cell(row=r_idx, column=col_idx)
+            c.font = body_font
+            c.border = cell_border
+            c.alignment = Alignment(vertical='center', wrap_text=True)
+            is_unlocked = (unlock_from_col is not None and col_idx >= unlock_from_col)
+            c.protection = c.protection.copy(locked=not is_unlocked)
+
+    # 3. Tanua Kila Safu (Auto-Fit Column Width) Kulingana na Urefu wa Header / Data
+    for col_idx, h_val in enumerate(headers, start=1):
+        max_len = len(str(h_val or ''))
+        for r_idx in range(2, len(rows) + 2):
+            val = ws.cell(row=r_idx, column=col_idx).value
+            if val is not None:
+                max_len = max(max_len, len(str(val)))
+        ws.column_dimensions[get_column_letter(col_idx)].width = max(max_len + 6, 14)
+
+    ws.row_dimensions[1].height = 26
+    ws.protection.sheet = True
+    ws.protection.enable()
+
+    out = io.BytesIO()
+    wb.save(out)
+    out.seek(0)
+    return out
+
 @app.route('/students/download_excel')
 def download_students_excel():
     if 'user_id' not in session:
@@ -1197,12 +1512,10 @@ def download_students_excel():
     conn.close()
 
     data = [dict(r) for r in rows] or [{'Admission No': 'KBJ/S0001/2026', 'PREMS No': '', 'Majina Kamili': 'MFANO WA MWANAFUNZI', 'Jinsi': 'M', 'Umri': '14', 'Kidato': cls_filter or 'Form One', 'Mkondo': 'A', 'Mchepuo': 'GENERAL', 'Kijiji': '', 'Kitongoji': '', 'Umbali (Km)': 0, 'Mzazi': '', 'Simu ya Mzazi': ''}]
-    output = io.BytesIO()
-    with pd.ExcelWriter(output, engine='openpyxl') as writer:
-        pd.DataFrame(data).to_excel(writer, index=False, sheet_name='Wanafunzi')
-    output.seek(0)
-    return send_file(output, download_name=filename, as_attachment=True)
-
+    headers = list(data[0].keys())
+    rows_list = [[d.get(h, '') for h in headers] for d in data]
+    excel_io = build_styled_excel(headers, rows_list, sheet_name='Wanafunzi')
+    return send_file(excel_io, download_name=filename, as_attachment=True, mimetype="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet")
 
 # ==============================================================================
 # SEHEMU YA 6: WALIMU (STAFF - SAFU 18 ZA UTUMISHI/PEPMIS, UPDATE & EXCEL)
@@ -1330,10 +1643,10 @@ def download_teachers_excel():
     if df.empty:
         cols = ['jina_la_kwanza','jina_la_kati','jina_la_mwisho','jinsi','tsc_na','check_namba','tarehe_ya_kuzaliwa','tarehe_ya_kuajiriwa','tarehe_ya_kuthibitishwa_kazini','elimu','ngazi_ya_mshahara','cheo_cha_muundo_cha_sasa','tarehe_ya_cheo_cha_sasa','namba_ya_simu','kituo_cha_kazi','barua_pepe','nida']
         df = pd.DataFrame(columns=cols)
-    out = io.BytesIO()
-    with pd.ExcelWriter(out, engine='openpyxl') as w: df.to_excel(w, index=False)
-    out.seek(0)
-    return send_file(out, download_name="Walimu_Kibungo_Juu_Template.xlsx", as_attachment=True)
+    headers = list(data[0].keys())
+    rows_list = [[d.get(h, '') for h in headers] for d in data]
+    excel_io = build_styled_excel(headers, rows_list, sheet_name='Walimu')
+    return send_file(excel_io, download_name=filename, as_attachment=True, mimetype="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet")
 
 # ==============================================================================
 # SEHEMU YA 7: USIMAMIZI WA WATUMIAJI (MANAGE USERS)
@@ -1815,12 +2128,11 @@ def download_marks_template():
 
     conn.close()
     df = pd.DataFrame(rows)
-    buf = io.BytesIO()
-    with pd.ExcelWriter(buf, engine='openpyxl') as writer:
-        df.to_excel(writer, index=False, sheet_name='Marks')
-    buf.seek(0)
+    headers = list(df.columns)
+    rows_list = df.fillna('').values.tolist()
+    excel_io = build_styled_excel(headers, rows_list, sheet_name='Marks', unlock_from_col=4)
     fname = f"Marks_{ex_obj['form_level'].replace(' ','')}_{ex_obj['exam_name'].replace(' ','_')}.xlsx"
-    return send_file(buf, as_attachment=True, download_name=fname, mimetype='application/vnd.openxmlformats-officedocument.spreadsheetml.sheet')
+    return send_file(excel_io, as_attachment=True, download_name=fname, mimetype='application/vnd.openxmlformats-officedocument.spreadsheetml.sheet')
 
 @app.route('/exams/print_sheet')
 def print_exam_sheet():
@@ -1870,13 +2182,11 @@ def print_exam_sheet():
             import pandas as pd, io
             from flask import send_file
             df = pd.DataFrame(rows)
-            buf = io.BytesIO()
-            with pd.ExcelWriter(buf, engine='openpyxl') as writer:
-                df.to_excel(writer, index=False, sheet_name='Collective_Test_List')
-            buf.seek(0)
-            conn.close()
-            return send_file(buf, as_attachment=True, download_name=f"Collective_{sub_name}_{ex_obj['form_level']}.xlsx",
-                             mimetype='application/vnd.openxmlformats-officedocument.spreadsheetml.sheet')
+            headers = list(df.columns)
+            rows_list = df.fillna('').values.tolist()
+            excel_io = build_styled_excel(headers, rows_list, sheet_name='Marks', unlock_from_col=4)
+            fname = f"Marks_{ex_obj['form_level'].replace(' ','')}_{ex_obj['exam_name'].replace(' ','_')}.xlsx"
+            return send_file(excel_io, as_attachment=True, download_name=fname, mimetype='application/vnd.openxmlformats-officedocument.spreadsheetml.sheet')
 
         conn.close()
         return render_template('print_exam_sheet.html', school=school, ex=ex_obj, sub_name=sub_name,
@@ -1894,17 +2204,16 @@ def print_exam_sheet():
                          'SEX': c['gender'], 'SCORE': val, 'SIGNATURE': ''})
 
         if out_fmt == 'excel':
-            import pandas as pd, io
+            import pandas as pd
             from flask import send_file
             df = pd.DataFrame(rows)
-            buf = io.BytesIO()
-            with pd.ExcelWriter(buf, engine='openpyxl') as writer:
-                df.to_excel(writer, index=False, sheet_name='ISAL')
-            buf.seek(0)
+            headers = list(df.columns)
+            rows_list = df.fillna('').values.tolist()
+            excel_io = build_styled_excel(headers, rows_list, sheet_name='ISAL')
             conn.close()
-            return send_file(buf, as_attachment=True, download_name=f"ISAL_{sub_name}_{ex_obj['form_level']}.xlsx",
+            return send_file(excel_io, as_attachment=True, download_name=f"ISAL_{sub_name}_{ex_obj['form_level']}.xlsx",
                              mimetype='application/vnd.openxmlformats-officedocument.spreadsheetml.sheet')
-
+  
         conn.close()
         return render_template('print_exam_sheet.html', school=school, ex=ex_obj, sub_name=sub_name,
                                sheet_type='isal', cols=[], rows=rows)
@@ -2968,7 +3277,7 @@ def reports():
         sub_analysis, best_10, poor_10 = [], [], []
         closing_date, opening_date = '', ''
     conn.close()
-    return render_template('reports.html', school=school, rtab=rtab, r_year=r_year, r_term=r_term,
+    return render_template('assessment_results.html', school=school, rtab=rtab, r_year=r_year, r_term=r_term,
                            r_form=r_form, r_stream=r_stream, r_gender=r_gender, sort_mode=sort_mode,
                            avail_years=avail_years, avail_forms=avail_forms, avail_terms=avail_terms,
                            streams_list=streams_list, matching_exams=matching_exams, active_exam=active_exam,

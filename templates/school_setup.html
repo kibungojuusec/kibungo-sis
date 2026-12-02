@@ -42,13 +42,13 @@
         <input type="hidden" name="action" value="update_school_gps">
         <input type="hidden" name="current_tab" value="tab1">
         <div class="grid-3">
-            <div><label><strong>Jina la Shule *</strong></label><input type="text" name="name" value="{{ school['name'] or 'KIBUNGO JUU SECONDARY SCHOOL' }}" required></div>
+            <div><label><strong>School Name(Jina la Shule) *</strong></label><input type="text" name="name" value="{{ school['name'] or 'KIBUNGO JUU SECONDARY SCHOOL' }}" required></div>
             <div><label><strong>Reg No (Namba ya Usajili) *</strong></label><input type="text" name="reg_number" value="{{ school['reg_number'] or 'S2878' }}" required></div>
             <div><label><strong>Reg Date (Tarehe ya Usajili)</strong></label><input type="text" name="reg_date" value="{{ school['reg_date'] or '15/03/2007' }}"></div>
             <div><label><strong>NECTA Reg No</strong></label><input type="text" name="necta_reg_no" value="{{ school['necta_reg_no'] or 'S3218' }}"></div>
 
-            <div><label><strong>Mkoa *</strong></label><input type="text" name="region" value="{{ school['region'] or 'MOROGORO' }}" required></div>
-            <div><label><strong>Wilaya *</strong></label><input type="text" name="district" value="{{ school['district'] or 'MOROGORO' }}" required></div>
+            <div><label><strong>Mkoa(Region) *</strong></label><input type="text" name="region" value="{{ school['region'] or 'MOROGORO' }}" required></div>
+            <div><label><strong>Wilaya(District) *</strong></label><input type="text" name="district" value="{{ school['district'] or 'MOROGORO' }}" required></div>
             <div><label><strong>Halmashauri (Council)</strong></label><input type="text" name="council" value="{{ school['council'] or 'MOROGORO DC' }}"></div>
             <div><label><strong>Tarafa (Division)</strong></label><input type="text" name="division" value="{{ school['division'] or 'MATOMBO' }}"></div>
             <div><label><strong>Kata (Ward) *</strong></label><input type="text" name="ward" value="{{ school['ward'] or 'KIBUNGO' }}" required></div>
@@ -138,10 +138,9 @@
     </div>
 </div>
 {% elif active_tab == 'tab3' %}
-<div class="grid-2">
     <div class="card">
-             <h3 style="color:#0f766e; border-bottom:1px solid #e2e8f0; padding-bottom:6px;">
-            📍 Sajili Kijiji &amp; Kitongoji (Orodha ya Kata ya Kibungo &amp; GPS)
+        <h3 style="color:#0f766e; border-bottom:1px solid #e2e8f0; padding-bottom:6px;">
+            📍 Sajili Kijiji &amp; Kitongoji (GPS au Umbali wa Kujaza)
         </h3>
         <form method="POST">
             <input type="hidden" name="action" value="add_location">
@@ -167,67 +166,124 @@
                     <label><strong>Chagua Kitongoji (Sub-Village) *</strong></label>
                     <select id="selSubVillage" name="sub_village" style="font-weight:bold;" required></select>
                 </div>
-                <div><label><strong>Latitude (v_lat) *</strong></label><input type="text" name="v_lat" value="{{ school['latitude'] or '-6.8235' }}" required></div>
-                <div><label><strong>Longitude (v_lon) *</strong></label><input type="text" name="v_lon" value="{{ school['longitude'] or '37.6612' }}" required></div>
+                <div>
+                    <label><strong>Latitude (v_lat)</strong></label>
+                    <input type="text" id="loc_lat" name="v_lat" value="{{ school['latitude'] or '-6.8235' }}">
+                </div>
+                <div>
+                    <label><strong>Longitude (v_lon)</strong></label>
+                    <input type="text" id="loc_lon" name="v_lon" value="{{ school['longitude'] or '37.6612' }}">
+                </div>
+                <div>
+                    <label><strong>Umbali wa Kujaza (Km) — Hiari</strong></label>
+                    <input type="number" step="0.1" name="manual_distance_km" placeholder="Acha wazi ikokotoe kwa GPS">
+                </div>
+                <div style="display:flex; align-items:end;">
+                    <button type="button" onclick="readGPS('loc_lat','loc_lon')" class="btn" style="background:#0284c7; color:white; font-weight:bold; width:100%; padding:8px; border-radius:6px; cursor:pointer;">
+                        📍 Soma GPS ya Kitongoji Hiki
+                    </button>
+                </div>
             </div>
-            <button type="submit" class="btn btn-success" style="margin-top:8px; font-weight:bold;">➕ Hifadhi Eneo &amp; Kokotoa Umbali</button>
+            <button type="submit" class="btn btn-success" style="margin-top:10px; font-weight:bold;">💾 Hifadhi Eneo &amp; Umbali</button>
         </form>
-
-        <script>
-        const KIBUNGO_VILLAGES = {
-            "KIBUNGO": {
-                "KIBUNGO": ["KIZABI", "DABWALA", "KINDIBWA", "KIBUNGO KATI", "MSALABANI"],
-                "DIMILO": ["DIMILO", "MWANZO MGUMU", "KILIMANI", "MTONI"],
-                "LANZI": ["LANZI", "MBUYUNI", "KILIMAHEWA", "MLIMANI"],
-                "LUKENGE": ["LUKENGE", "KIBAONI", "SHULENI", "MAJENGO"],
-                "NYINGWA": ["KENGE", "NYINGWA KATI", "MSITU", "KISIMANI"]
-            }
-        };
-        function loadVillagesByWard() {
-            const w = document.getElementById('selWard').value;
-            const vSel = document.getElementById('selVillage');
-            vSel.innerHTML = '';
-            const vList = KIBUNGO_VILLAGES[w] ? Object.keys(KIBUNGO_VILLAGES[w]) : [w];
-            vList.forEach(v => {
-                const o = document.createElement('option');
-                o.value = v; o.textContent = v;
-                vSel.appendChild(o);
-            });
-            loadSubVillagesByVillage();
-        }
-        function loadSubVillagesByVillage() {
-            const w = document.getElementById('selWard').value;
-            const v = document.getElementById('selVillage').value;
-            const sSel = document.getElementById('selSubVillage');
-            sSel.innerHTML = '';
-            const sList = (KIBUNGO_VILLAGES[w] && KIBUNGO_VILLAGES[w][v]) ? KIBUNGO_VILLAGES[w][v] : [v];
-            sList.forEach(s => {
-                const o = document.createElement('option');
-                o.value = s; o.textContent = s;
-                sSel.appendChild(o);
-            });
-        }
-        document.addEventListener('DOMContentLoaded', loadVillagesByWard);
-        </script>
-  
     </div>
+
     <div class="card">
-        <h3>🗺️ Orodha ya Vijiji & Vitongoji ({{ locations|length }})</h3>
+        <h3 style="color:#1e3a8a; border-bottom:1px solid #e2e8f0; padding-bottom:6px;">
+            🗺️ Orodha ya Vijiji &amp; Vitongoji ({{ locations|length }})
+        </h3>
         <table>
-            <thead><tr><th>Kijiji</th><th>Kitongoji</th><th>Umbali (Km)</th><th>Hatua</th></tr></thead>
+            <thead><tr><th>Kijiji</th><th>Kitongoji</th><th>GPS (Lat, Lon)</th><th>Umbali (Km)</th><th>Hariri / Futa</th></tr></thead>
             <tbody>
                 {% for loc in locations %}
                 <tr>
-                    <td>{{ loc['village'] }}</td><td>{{ loc['sub_village'] }}</td><td><strong>{{ loc['distance_km'] }} km</strong></td>
-                    <td>
-                        <form method="POST" style="margin:0;"><input type="hidden" name="action" value="delete_item"><input type="hidden" name="current_tab" value="tab3"><input type="hidden" name="table" value="school_locations"><input type="hidden" name="item_id" value="{{ loc['id'] }}"><button type="submit" class="btn btn-danger">✖</button></form>
+                    <td><strong>{{ loc['village'] }}</strong></td>
+                    <td>{{ loc['sub_village'] }}</td>
+                    <td style="font-size:11px;">{{ loc['latitude'] or '-' }}, {{ loc['longitude'] or '-' }}</td>
+                    <td><strong>{{ loc['distance_km'] }} km</strong></td>
+                    <td style="display:flex; gap:4px; flex-wrap:wrap;">
+                        <details>
+                            <summary style="cursor:pointer; background:#2563eb; color:white; padding:3px 7px; border-radius:4px; font-size:11px; font-weight:bold;">✏️ Edit</summary>
+                            <form method="POST" style="background:#f8fafc; border:1px solid #cbd5e1; padding:6px; border-radius:6px; margin-top:4px; display:flex; flex-direction:column; gap:4px; min-width:150px;">
+                                <input type="hidden" name="action" value="edit_location">
+                                <input type="hidden" name="current_tab" value="tab3">
+                                <input type="hidden" name="loc_id" value="{{ loc['id'] }}">
+                                <input type="text" name="village" value="{{ loc['village'] }}" placeholder="Kijiji" style="padding:3px; font-size:11px;">
+                                <input type="text" name="sub_village" value="{{ loc['sub_village'] }}" placeholder="Kitongoji" style="padding:3px; font-size:11px;">
+                                <input type="number" step="0.1" name="distance_km" value="{{ loc['distance_km'] }}" placeholder="Umbali (Km)" style="padding:3px; font-size:11px;">
+                                <button type="submit" class="btn btn-success" style="padding:3px; font-size:11px;">💾 Hifadhi</button>
+                            </form>
+                        </details>
+                        <form method="POST" style="margin:0;" onsubmit="return confirm('ONYO: Je, una uhakika unataka kufuta kitongoji hiki ({{ loc['sub_village'] }})? Umbali uliorekodiwa kwa wanafunzi waliopo hautafutika.');">
+                            <input type="hidden" name="action" value="delete_item">
+                            <input type="hidden" name="current_tab" value="tab3">
+                            <input type="hidden" name="table" value="school_locations">
+                            <input type="hidden" name="item_id" value="{{ loc['id'] }}">
+                            <button type="submit" class="btn btn-danger" style="padding:3px 7px; font-size:11px;">🗑️ Futa</button>
+                        </form>
                     </td>
                 </tr>
                 {% endfor %}
             </tbody>
         </table>
     </div>
-</div>
+
+    <script>
+    function readGPS(latId, lonId) {
+        if (!navigator.geolocation) {
+            alert("Kivinjari (Browser) chako hakina uwezo wa kusoma GPS.");
+            return;
+        }
+        navigator.geolocation.getCurrentPosition(
+            function(pos) {
+                document.getElementById(latId).value = pos.coords.latitude.toFixed(6);
+                document.getElementById(lonId).value = pos.coords.longitude.toFixed(6);
+                alert("✅ Majira ya nukta (GPS) yamesomwa kikamilifu!");
+            },
+            function(err) {
+                alert("⚠️ Imeshindwa kusoma GPS (" + err.message + "). Hakikisha Location imewashwa au jaza kwa mkono.");
+            },
+            { enableHighAccuracy: true, timeout: 10000 }
+        );
+    }
+    const KIBUNGO_VILLAGES = {
+        "KIBUNGO": {
+            "KIBUNGO": ["NEGENENGWA", "KIKUMBURU", "KIZABI"],
+            "DIMILO": ["DIMILO", "WAGA", "MNZILADONGO"],
+            "LANZI": ["CHIZA A", "CHIZA B", "LUFUNE", "LANZI"],
+            "LUKENGE": ["KIKUNDI KATI", "DABWALA", "LUKENGE", "MWIMBI"],
+            "NYINGWA": ["KENGE", "NGOHOLA", "MSEWE", "LUFUNG'O", "KIHAMVI"]
+        }
+    };
+    function loadVillagesByWard() {
+        const w = document.getElementById('selWard').value;
+        const vSel = document.getElementById('selVillage');
+        if (!vSel) return;
+        vSel.innerHTML = '';
+        const vList = KIBUNGO_VILLAGES[w] ? Object.keys(KIBUNGO_VILLAGES[w]) : [w];
+        vList.forEach(v => {
+            const o = document.createElement('option');
+            o.value = v; o.textContent = v;
+            vSel.appendChild(o);
+        });
+        loadSubVillagesByVillage();
+    }
+    function loadSubVillagesByVillage() {
+        const w = document.getElementById('selWard').value;
+        const v = document.getElementById('selVillage').value;
+        const sSel = document.getElementById('selSubVillage');
+        if (!sSel) return;
+        sSel.innerHTML = '';
+        const sList = (KIBUNGO_VILLAGES[w] && KIBUNGO_VILLAGES[w][v]) ? KIBUNGO_VILLAGES[w][v] : [v];
+        sList.forEach(s => {
+            const o = document.createElement('option');
+            o.value = s; o.textContent = s;
+            sSel.appendChild(o);
+        });
+    }
+    document.addEventListener('DOMContentLoaded', loadVillagesByWard);
+    </script>
+
 
 {% elif active_tab == 'tab4' %}
 <div class="grid-2">

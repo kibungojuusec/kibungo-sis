@@ -55,13 +55,6 @@
 
 <div class="table-area">
     <div class="toolbar">
-        <div style="display:flex; flex-wrap:wrap; gap:8px;">
-            <button type="button" class="btn btn-primary" onclick="openAddStudentModal()" {{ 'disabled' if not can_edit else '' }}>+ ADD NEW</button>
-            <button type="button" id="btnUpdateStu" class="btn btn-warning" onclick="openEditStudentModal()" disabled>✏️ UPDATE</button>
-            <button type="button" id="btnDeleteStu" class="btn btn-danger" onclick="submitBulkDeleteStu()" disabled>🗑️ DELETE</button>
-            <button type="button" class="btn btn-success" onclick="document.getElementById('bulkUploadModal').style.display='flex'" {{ 'disabled' if not can_edit else '' }}>📤 BULK UPLOAD</button>
-            <a href="/students/download_excel?form_filter={{ cls_filter }}" class="btn btn-dark {{ 'disabled-link' if not can_edit else '' }}">📥 DOWNLOAD EXCEL</a>
-        </div>
         <div class="search-bar">
             <input type="text" id="searchInput" onkeyup="filterStudentsTable()" placeholder="Tafuta kwa Adm No, PREMS No au Majina...">
         </div>

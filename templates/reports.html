@@ -2,6 +2,13 @@
 {% block title %}Result Summary — {{ school['name'] }}{% endblock %}
 {% block extra_css %}
 <style>
+    .res-table th, .res-table td, table th, table td {
+        word-wrap: break-word;
+        overflow-wrap: break-word;
+        white-space: normal !important;
+        max-width: 145px;
+        line-height: 1.15;
+    }
     .top-banner { background: #fff; border: 2px solid #0f172a; border-radius: 8px; padding: 10px 14px; margin-bottom: 10px; display: grid; grid-template-columns: 74px 1fr 74px; align-items: center; text-align: center; }
     .top-banner h3 { margin: 0; font-size: 12.5px; text-transform: uppercase; color: #0f172a; }
     .top-banner h2 { margin: 2px 0; font-size: 18px; text-transform: uppercase; color: #0369a1; }

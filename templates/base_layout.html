@@ -282,7 +282,7 @@
         </div>
 
         {% if 'ADMIN' in session.get('role', '').upper() or 'HEAD' in session.get('role', '').upper() %}
-        <a href="/roles" class="{{ 'active' if request.path == '/roles' else '' }}">
+        <a href="/users" class="{{ 'active' if request.path == '/users' else '' }}">
             <span>🛡️ Users &amp; Multi-Roles</span>
             <span class="nav-badge">ADMIN</span>
         </a>
@@ -290,11 +290,12 @@
             <span>📅 {{ 'Timetable' if is_en else 'Ratiba (Timetable)' }}</span>
             <span class="nav-badge">AUTO</span>
         </a>
-        <a href="/manage_users" class="{{ 'active' if request.path == '/manage_users' else '' }}">
+        <a href="/users_admin" class="{{ 'active' if request.path == '/users_admin' else '' }}">
             <span>👥 Manage Users</span>
             <span class="nav-badge">STAFF</span>
         </a>
         {% endif %}
+
 
         <a href="/students" class="{{ 'active' if request.path == '/students' else '' }}">
             <span>🎓 {{ 'Students' if is_en else 'Wanafunzi (Students)' }}</span>
@@ -411,7 +412,7 @@ window.addEventListener('pageshow', function(event) {
         clearTimeout(idleTimer);
         idleTimer = setTimeout(function() {
             window.location.href = '/logout';
-        }, 5 * 60 * 1000); // Dakika 5 (300,000 ms)
+        }, 15 * 60 * 1000); // Dakika 15 (900,000 ms)
     }
     ['mousemove', 'mousedown', 'keypress', 'touchstart', 'scroll', 'click'].forEach(function(evt) {
         document.addEventListener(evt, resetIdleTimer, true);
