@@ -388,6 +388,19 @@ init_db()
 # ==============================================================================
 # SEHEMU YA 3: LOGIN, LOGOUT NA DASHBOARD
 # ==============================================================================
+@app.route('/')
+def landing_page():
+    if 'user_id' in session:
+        return redirect(url_for('dashboard'))
+    conn = get_db()
+    try:
+        schools_cnt = conn.execute("SELECT COUNT(*) AS c FROM schools").fetchone()['c']
+        students_cnt = conn.execute("SELECT COUNT(*) AS c FROM students WHERE status='ACTIVE'").fetchone()['c']
+    except Exception:
+        schools_cnt, students_cnt = 1, 0
+    conn.close()
+    return render_template('landing.html', schools_cnt=schools_cnt, students_cnt=students_cnt)
+
 @app.route('/login', methods=['GET', 'POST'])
 def login():
     conn = get_db()
