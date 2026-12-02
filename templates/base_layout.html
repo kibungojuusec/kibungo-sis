@@ -258,8 +258,9 @@
             <span>📊 Dashboard</span>
             <span class="nav-badge">HOME</span>
         </a>
-
-        <!-- MENU KUU YA SAJILI SHULE YENYE SUB-MENU 3 -->
+        <!-- MENU KUU YA SAJILI SHULE YENYE SUB-MENU 3 (ADMIN & HEAD PEKEE) -->
+        {% set u_roles = session.get('role', '').upper() %}
+        {% if 'ADMIN' in u_roles or 'HEAD' in u_roles %}
         <div style="display:flex; flex-direction:column; gap:4px;">
             <a href="javascript:void(0)" onclick="toggleSajiliSub()" class="{{ 'active' if is_sajili else '' }}">
                 <span>🏫 {{ 'School Setup' if is_en else 'Sajili Shule' }}</span>
@@ -280,12 +281,15 @@
                 </a>
             </div>
         </div>
+        {% endif %}
+
 
         {% if 'ADMIN' in session.get('role', '').upper() or 'HEAD' in session.get('role', '').upper() %}
-        <a href="/users" class="{{ 'active' if request.path == '/users' else '' }}">
-            <span>🛡️ Users &amp; Multi-Roles</span>
-            <span class="nav-badge">ADMIN</span>
-        </a>
+        <a href="/super_admin" class="{{ 'active' if request.path == '/super_admin' else '' }}">
+         <span>🌐 Super Admin (Shule Zote)</span>
+         <span class="nav-badge">MULTI</span>
+        </a>        
+		
         <a href="/timetable" class="{{ 'active' if request.path == '/timetable' else '' }}">
             <span>📅 {{ 'Timetable' if is_en else 'Ratiba (Timetable)' }}</span>
             <span class="nav-badge">AUTO</span>

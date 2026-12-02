@@ -1,130 +1,104 @@
-<!DOCTYPE html>
-<html lang="sw">
-<head>
-    <meta charset="UTF-8">
-    <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>Admitted Students - {{ school['name'] }}</title>
-    <style>
-        body { font-family: 'Segoe UI', Tahoma, sans-serif; background: #f1f5f9; margin: 0; color: #0f172a; }
-        .topbar { background: #0f172a; color: white; padding: 12px 18px; display: flex; justify-content: space-between; align-items: center; }
-        .topbar a { color: #38bdf8; text-decoration: none; font-weight: bold; font-size: 13px; }
-        .wrap { max-width: 1200px; margin: 16px auto; padding: 0 12px; }
-        .alert { background: #dcfce7; color: #166534; padding: 9px 12px; border-radius: 6px; margin-bottom: 10px; font-weight: bold; font-size: 12.5px; }
-        .card { background: white; border-radius: 8px; padding: 14px; border: 1px solid #cbd5e1; margin-bottom: 14px; }
-        .btn { padding: 7px 12px; border: none; border-radius: 5px; font-size: 12px; font-weight: bold; cursor: pointer; color: white; text-decoration: none; background: #0284c7; }
-        .tbl { width: 100%; border-collapse: collapse; font-size: 12px; }
-        .tbl th, .tbl td { border: 1px solid #cbd5e1; padding: 7px 8px; text-align: left; }
-        .tbl th { background: #e2e8f0; }
-        .st-select { padding: 4px 6px; border-radius: 4px; font-size: 11px; font-weight: bold; border: 1px solid #94a3b8; }
-    </style>
-</head>
-<body>
-<div class="topbar">
-    <div><strong>🎓 TAB 6: ADMITTED STUDENTS (KUMBUKUMBU YA MIAKA YOTE)</strong> — {{ school['name'] }}</div>
-    <div><a href="/school_setup">⬅ Rudi Sajili Shule</a></div>
-</div>
+{% extends "base_layout.html" %}
+{% set is_en = (session.get('lang') == 'en') %}
+{% block title %}2. Admitted Students (Miaka Yote){% endblock %}
 
-<div class="wrap">
-    {% if msg %}<div class="alert">✅ {{ msg }}</div>{% endif %}
-    <div class="card">
-        <form method="GET" action="/admitted_students" style="display:flex; flex-wrap:wrap; gap:8px; align-items:flex-end; margin-bottom:12px; background:#f8fafc; padding:10px; border-radius:6px; border:1px solid #cbd5e1;">
-            <div>
-                <label style="font-size:11px; font-weight:bold; display:block;">Mwaka wa Udahili:</label>
-                <select name="adm_yr" onchange="this.form.submit()" style="padding:6px;">
-                    <option value="ALL" {{ 'selected' if adm_yr=='ALL' else '' }}>Miaka Yote</option>
-                    {% for y in years_list %}<option value="{{ y }}" {{ 'selected' if adm_yr==y else '' }}>{{ y }}</option>{% endfor %}
-                </select>
-            </div>
-            <div>
-                <label style="font-size:11px; font-weight:bold; display:block;">Kidato:</label>
-                <select name="adm_form" onchange="this.form.submit()" style="padding:6px;">
-                    <option value="ALL" {{ 'selected' if adm_form=='ALL' else '' }}>Vidato Vyote</option>
-                    {% for f in ['Form One', 'Form Two', 'Form Three', 'Form Four'] %}
-                    <option value="{{ f }}" {{ 'selected' if adm_form==f else '' }}>{{ f }}</option>
-                    {% endfor %}
-                </select>
-            </div>
-            <div>
-                <label style="font-size:11px; font-weight:bold; display:block;">Hali (Status):</label>
-                <select name="adm_status" onchange="this.form.submit()" style="padding:6px;">
-                    <option value="ALL" {{ 'selected' if adm_status=='ALL' else '' }}>Hali Zote</option>
-                    <option value="ACTIVE" {{ 'selected' if adm_status=='ACTIVE' else '' }}>ACTIVE (Wanaosoma)</option>
-                    <option value="DROPPED" {{ 'selected' if adm_status=='DROPPED' else '' }}>DROPPED (Wameacha Shule)</option>
-                    <option value="TRANSFERRED_OUT" {{ 'selected' if adm_status=='TRANSFERRED_OUT' else '' }}>TRANSFERRED OUT (Wamehama)</option>
-                    <option value="TRANSFERRED_IN" {{ 'selected' if adm_status=='TRANSFERRED_IN' else '' }}>TRANSFERRED IN (Waliohamia)</option>
-                    <option value="GRADUATED" {{ 'selected' if adm_status=='GRADUATED' else '' }}>GRADUATED (Wamehitimu)</option>
-                </select>
-            </div>
-            <div>
-                <label style="font-size:11px; font-weight:bold; display:block;">Jinsi:</label>
-                <select name="adm_gender" onchange="this.form.submit()" style="padding:6px;">
-                    <option value="ALL" {{ 'selected' if adm_gender=='ALL' else '' }}>Zote (F & M)</option>
-                    <option value="F" {{ 'selected' if adm_gender=='F' else '' }}>KE (F)</option>
-                    <option value="M" {{ 'selected' if adm_gender=='M' else '' }}>ME (M)</option>
-                </select>
-            </div>
-            <div>
-                <label style="font-size:11px; font-weight:bold; display:block;">Tafuta Jina / Adm No:</label>
-                <input type="text" name="q" value="{{ q_search }}" placeholder="Andika jina au Adm No..." style="padding:6px;">
-            </div>
-            <button type="submit" class="btn">🔍 Chuja</button>
-        </form>
+{% block content %}
+<style>
+    .adm2-banner {
+        background: linear-gradient(135deg, #0f172a 0%, #0f766e 65%, #1e3a8a 100%);
+        color: white; padding: 16px 18px; border-radius: 12px;
+        box-shadow: 0 6px 18px rgba(15, 23, 42, 0.2); margin-bottom: 14px;
+    }
+    .adm2-table { width: 100%; border-collapse: collapse; font-size: 12px; background: white; }
+    .adm2-table th, .adm2-table td { border: 1px solid #cbd5e1; padding: 7px 8px; text-align: left; }
+    .adm2-table th { background: #0f172a; color: white; font-weight: bold; }
+    .adm2-table tbody tr:hover { background: #f8fafc; }
+    .st-pill { padding: 3px 9px; border-radius: 999px; font-weight: 800; font-size: 11px; display: inline-block; }
+    .st-active { background: #bbf7d0; color: #14532d; }
+    .st-transferred { background: #fef08a; color: #854d0e; }
+    .st-dropped { background: #dc2626; color: #ffffff; }
+    .st-deceased { background: #090d16; color: #ffffff; }
+    .st-completed { background: #fbcfe8; color: #831843; }
+</style>
 
-        <div style="font-size:12px; margin-bottom:8px; color:#334155;">
-            Jumla ya Rekodi: <strong>{{ total_records }}</strong> (Ukurasa <strong>{{ page }}</strong> kati ya <strong>{{ total_pages }}</strong>)
+<div class="adm2-banner">
+    <div style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:10px;">
+        <div>
+            <h2 style="margin:0; font-size:18px;">📋 {{ school['name'] }} — 2. ADMITTED STUDENTS (MIAKA YOTE)</h2>
+            <p style="margin:3px 0 0 0; font-size:12px; color:#cbd5e1;">
+                Hali (Status) ya kila mwanafunzi inavutwa moja kwa moja kutoka <strong>Student Admission Book</strong>. Jumla: <strong style="color:#fde047;">{{ students|length }}</strong>
+            </p>
         </div>
-
-        <div style="overflow-x:auto;">
-            <table class="tbl">
-                <thead>
-                    <tr>
-                        <th style="width:45px;">Na.</th>
-                        <th style="width:75px;">Mwaka</th>
-                        <th style="width:110px;">Adm. No</th>
-                        <th>Jina Kamili la Mwanafunzi</th>
-                        <th style="width:55px;">Jinsi</th>
-                        <th style="width:130px;">Kidato & Mkondo</th>
-                        <th style="width:165px;">Hali (Status)</th>
-                    </tr>
-                </thead>
-                <tbody>
-                    {% for r in rows %}
-                    <tr>
-                        <td>{{ (page - 1) * 30 + loop.index }}</td>
-                        <td><strong>{{ r['admission_year'] }}</strong></td>
-                        <td><strong>{{ r['reg_no'] }}</strong></td>
-                        <td><strong>{{ r['full_name'] }}</strong></td>
-                        <td>{{ r['gender'] }}</td>
-                        <td>{{ r['form_level'] }} ({{ r['stream'] }})</td>
-                        <td>
-                            {% if can_edit %}
-                            <form method="POST" style="margin:0;">
-                                <input type="hidden" name="student_id" value="{{ r['id'] }}">
-                                <select name="new_status" onchange="this.form.submit()" class="st-select" style="background:{{ '#dcfce7' if r['status'] in ('ACTIVE','TRANSFERRED_IN') else '#fee2e2' }}; color:{{ '#166534' if r['status'] in ('ACTIVE','TRANSFERRED_IN') else '#991b1b' }};">
-                                    <option value="ACTIVE" {{ 'selected' if r['status']=='ACTIVE' else '' }}>✅ ACTIVE</option>
-                                    <option value="DROPPED" {{ 'selected' if r['status']=='DROPPED' else '' }}>🚫 DROPPED</option>
-                                    <option value="TRANSFERRED_OUT" {{ 'selected' if r['status']=='TRANSFERRED_OUT' else '' }}>📤 TRANSFERRED OUT</option>
-                                    <option value="TRANSFERRED_IN" {{ 'selected' if r['status']=='TRANSFERRED_IN' else '' }}>📥 TRANSFERRED IN</option>
-                                    <option value="GRADUATED" {{ 'selected' if r['status']=='GRADUATED' else '' }}>🎓 GRADUATED</option>
-                                </select>
-                            </form>
-                            {% else %}
-                            <strong>{{ r['status'] }}</strong>
-                            {% endif %}
-                        </td>
-                    </tr>
-                    {% else %}
-                    <tr><td colspan="7" style="text-align:center; padding:14px;">Hakuna rekodi iliyopatikana.</td></tr>
-                    {% endfor %}
-                </tbody>
-            </table>
-        </div>
-
-        <div style="margin-top:12px; display:flex; gap:8px; justify-content:center;">
-            {% if page > 1 %}<a class="btn" href="/admitted_students?adm_yr={{ adm_yr }}&adm_form={{ adm_form }}&adm_status={{ adm_status }}&adm_gender={{ adm_gender }}&q={{ q_search }}&page={{ page - 1 }}">⬅ Nyuma</a>{% endif %}
-            {% if page < total_pages %}<a class="btn" href="/admitted_students?adm_yr={{ adm_yr }}&adm_form={{ adm_form }}&adm_status={{ adm_status }}&adm_gender={{ adm_gender }}&q={{ q_search }}&page={{ page + 1 }}">Mbele ➡</a>{% endif %}
+        <div style="display:flex; gap:8px; flex-wrap:wrap;">
+            <a href="/admission_book" class="btn" style="background:#f59e0b; color:#0f172a; font-weight:bold; text-decoration:none; padding:7px 12px; border-radius:6px;">📘 Badili Hali Kwenye Admission Book</a>
+            <a href="/school_setup" class="btn" style="background:#ffffff; color:#0f172a; font-weight:bold; text-decoration:none; padding:7px 12px; border-radius:6px;">⬅️ Rudi Panga Shule</a>
         </div>
     </div>
 </div>
-</body>
-</html>
+
+<div class="card" style="margin-bottom:12px; border:1px solid #cbd5e1; border-radius:10px;">
+    <form method="GET" action="/admitted_students" style="display:flex; gap:10px; flex-wrap:wrap; align-items:end;">
+        <div>
+            <label style="font-size:11px; font-weight:bold; display:block;">Mwaka wa Usajili</label>
+            <select name="year" style="padding:6px 10px; border-radius:6px; border:1px solid #cbd5e1; font-weight:bold;">
+                <option value="ALL" {{ 'selected' if sel_year=='ALL' else '' }}>Miaka Yote</option>
+                {% for y in years %}
+                <option value="{{ y }}" {{ 'selected' if sel_year==y else '' }}>{{ y }}</option>
+                {% endfor %}
+            </select>
+        </div>
+        <div>
+            <label style="font-size:11px; font-weight:bold; display:block;">Kidato (Class / Form)</label>
+            <select name="form_filter" style="padding:6px 10px; border-radius:6px; border:1px solid #cbd5e1; font-weight:bold;">
+                <option value="ALL" {{ 'selected' if sel_form=='ALL' else '' }}>Vidato Vyote</option>
+                <option value="Form One" {{ 'selected' if sel_form=='Form One' else '' }}>Form One</option>
+                <option value="Form Two" {{ 'selected' if sel_form=='Form Two' else '' }}>Form Two</option>
+                <option value="Form Three" {{ 'selected' if sel_form=='Form Three' else '' }}>Form Three</option>
+                <option value="Form Four" {{ 'selected' if sel_form=='Form Four' else '' }}>Form Four</option>
+                <option value="COMPLETED" {{ 'selected' if sel_form=='COMPLETED' else '' }}>Completed</option>
+            </select>
+        </div>
+        <button type="submit" class="btn btn-primary" style="padding:6px 14px; font-weight:bold;">🔍 Chuja Orodha</button>
+    </form>
+</div>
+
+<div style="overflow-x:auto; border-radius:8px; box-shadow:0 4px 12px rgba(0,0,0,0.07);">
+<table class="adm2-table">
+    <thead>
+        <tr>
+            <th>SN</th>
+            <th>ADM NO</th>
+            <th>PREMS NO</th>
+            <th>JINA LA MWANAFUNZI</th>
+            <th>JINSI</th>
+            <th>MWAKA WA USAJILI</th>
+            <th>KIDATO CHA SASA</th>
+            <th>SHULE YA MSINGI</th>
+            <th>HALI (KUTOKA ADMISSION BOOK)</th>
+        </tr>
+    </thead>
+    <tbody>
+        {% for s in students %}
+        {% set st = (s['status'] or 'ACTIVE').upper() %}
+        <tr>
+            <td style="text-align:center;">{{ loop.index }}</td>
+            <td><strong>{{ s['reg_no'] }}</strong></td>
+            <td>{{ s['prems_number'] or '-' }}</td>
+            <td><strong>{{ s['full_name'] }}</strong></td>
+            <td style="text-align:center;">{{ s['gender'] }}</td>
+            <td style="text-align:center;">{{ s['admission_year'] or '-' }}</td>
+            <td>{{ s['form_level'] }} ({{ s['stream'] or 'A' }})</td>
+            <td>{{ s['primary_school'] or '-' }}</td>
+            <td style="text-align:center;">
+                <span class="st-pill {{ 'st-active' if st=='ACTIVE' else ('st-transferred' if 'TRANSFER' in st else ('st-dropped' if 'DROP' in st else ('st-deceased' if 'DECEAS' in st else 'st-completed'))) }}">
+                    {{ st }}
+                </span>
+            </td>
+        </tr>
+        {% else %}
+        <tr><td colspan="9" style="text-align:center; padding:14px;">Hakuna wanafunzi waliopatikana kwa kichujio hiki.</td></tr>
+        {% endfor %}
+    </tbody>
+</table>
+</div>
+{% endblock %}

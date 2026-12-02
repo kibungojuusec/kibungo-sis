@@ -1,224 +1,129 @@
 {% extends "base_layout.html" %}
-{% block title %}Wanafunzi{% endblock %}
-
-{% block extra_css %}
-<style>
-    .top-header { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: 10px; margin-bottom: 14px; background: white; padding: 12px 16px; border-radius: 8px; border: 1px solid #e5e7eb; }
-    .top-header h2 { margin: 0; font-size: 17px; color: #1f2937; }
-    .cls-tabs { display: flex; flex-wrap: wrap; gap: 6px; }
-    .cls-btn { padding: 7px 14px; border: 1.5px solid #0284c7; border-radius: 6px; font-size: 12.5px; font-weight: 700; text-decoration: none; color: #0284c7; background: #f0f9ff; }
-    .cls-btn.active { background: #0284c7; color: white; }
-    .alert-msg { background: #fef3c7; color: #92400e; padding: 10px 14px; border-radius: 6px; margin-bottom: 12px; font-size: 13px; font-weight: 600; border: 1px solid #fde68a; }
-    .table-area { background: white; border-radius: 8px; border: 1px solid #e5e7eb; padding: 16px; overflow-x: auto; }
-    .toolbar { display: flex; flex-wrap: wrap; gap: 8px; margin-bottom: 14px; align-items: center; justify-content: space-between; }
-    .btn { padding: 8px 13px; border: none; border-radius: 5px; font-size: 12px; font-weight: 600; cursor: pointer; text-decoration: none; display: inline-flex; align-items: center; gap: 5px; color: white; }
-    .btn-primary { background: #0284c7; } .btn-warning { background: #d97706; } .btn-danger { background: #dc2626; }
-    .btn-success { background: #16a34a; } .btn-dark { background: #2b2d31; }
-    .btn:disabled, .btn.disabled-link { opacity: 0.42; cursor: not-allowed; pointer-events: none; }
-    .search-bar input { padding: 7px 12px; border: 1px solid #d1d5db; border-radius: 5px; width: 260px; font-size: 13px; }
-    table { width: 100%; border-collapse: collapse; font-size: 12px; }
-    th { background: #f8fafc; color: #475569; text-align: left; padding: 10px 9px; border-bottom: 2px solid #e2e8f0; white-space: nowrap; }
-    td { padding: 9px; border-bottom: 1px solid #f1f5f9; }
-    tr:hover { background: #f8fafc; }
-    .badge-host { background: #dcfce7; color: #166534; padding: 3px 8px; border-radius: 10px; font-size: 11px; font-weight: bold; }
-    .badge-guest { background: #e0f2fe; color: #0369a1; padding: 3px 8px; border-radius: 10px; font-size: 11px; font-weight: bold; }
-    .modal { display: none; position: fixed; top: 0; left: 0; width: 100%; height: 100%; background: rgba(0,0,0,0.5); justify-content: center; align-items: center; z-index: 2500; }
-    .modal-content { background: white; padding: 20px; border-radius: 8px; width: 640px; max-width: 96%; max-height: 92vh; overflow-y: auto; }
-    .modal-header { display: flex; justify-content: space-between; align-items: center; border-bottom: 1px solid #eee; padding-bottom: 10px; margin-bottom: 12px; }
-    .form-grid-3 { display: grid; grid-template-columns: 1fr 1fr 1fr; gap: 10px; }
-    .form-group { margin-bottom: 9px; }
-    .form-group label { display: block; font-size: 11px; font-weight: 600; margin-bottom: 3px; color: #374151; }
-    .form-group input, .form-group select { width: 100%; padding: 6.5px 8px; border: 1px solid #ccc; border-radius: 5px; font-size: 12px; }
-</style>
-{% endblock %}
+{% set is_en = (session.get('lang') == 'en') %}
+{% block title %}{{ 'Active Students List' if is_en else 'Orodha ya Wanafunzi (Active)' }}{% endblock %}
 
 {% block content %}
-{% if msg %}<div class="alert-msg">🔔 {{ msg }}</div>{% endif %}
+<style>
+    .stu-banner {
+        background: linear-gradient(135deg, #0f172a 0%, #1e3a8a 65%, #0f766e 100%);
+        color: white; padding: 16px 18px; border-radius: 12px;
+        box-shadow: 0 6px 18px rgba(15, 23, 42, 0.2); margin-bottom: 14px;
+    }
+    .form-pills { display: flex; gap: 8px; flex-wrap: wrap; margin-bottom: 12px; }
+    .form-pill {
+        padding: 8px 16px; border-radius: 8px; text-decoration: none; font-weight: bold;
+        font-size: 12.5px; border: 1.5px solid #cbd5e1; background: #ffffff; color: #1e293b;
+        transition: all 0.2s ease; box-shadow: 0 2px 5px rgba(0,0,0,0.04);
+    }
+    .form-pill:hover { border-color: #2563eb; color: #2563eb; transform: translateY(-1px); }
+    .form-pill.active {
+        background: #1e3a8a; color: #ffffff; border-color: #1e3a8a;
+        box-shadow: 0 4px 10px rgba(30, 58, 138, 0.3);
+    }
+    .stu-table { width: 100%; border-collapse: collapse; font-size: 12px; background: white; }
+    .stu-table th, .stu-table td { border: 1px solid #cbd5e1; padding: 7px 8px; text-align: left; }
+    .stu-table th { background: #0f172a; color: white; font-weight: bold; }
+    .stu-table tbody tr:hover { background: #f8fafc; }
+    .badge-active { background: #bbf7d0; color: #14532d; padding: 3px 9px; border-radius: 999px; font-weight: 800; font-size: 11px; display: inline-block; }
+    .badge-subs { background: #dbeafe; color: #1e3a8a; padding: 3px 9px; border-radius: 999px; font-weight: bold; font-size: 11px; display: inline-block; }
+</style>
 
-<div class="top-header">
-    <div style="display:flex; flex-wrap:wrap; align-items:center; gap:12px;">
-        <h2>🎓 Orodha ya Wanafunzi:</h2>
-        <div class="cls-tabs">
-            {% for fl in ['Form One', 'Form Two', 'Form Three', 'Form Four'] %}
-            <a href="/students?form_filter={{ fl }}" class="cls-btn {{ 'active' if cls_filter==fl else '' }}">{{ fl }}</a>
-            {% endfor %}
+{% if msg %}
+<div style="background:#dcfce7; border:1.5px solid #16a34a; color:#14532d; padding:11px 14px; border-radius:8px; margin-bottom:12px; font-weight:bold;">{{ msg }}</div>
+{% endif %}
+
+<div class="stu-banner">
+    <div style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:10px;">
+        <div>
+            <h2 style="margin:0; font-size:18px;">👨‍🎓 {{ school['name'] }} — {{ 'ACTIVE STUDENTS LIST' if is_en else 'ORODHA YA WANAFUNZI WANAOSOMA (ACTIVE)' }}</h2>
+            <p style="margin:3px 0 0 0; font-size:12px; color:#cbd5e1;">
+                Kidato: <strong style="color:#fde047;">{{ f_form }}</strong> | Jumla: <strong style="color:#86efac;">{{ students|length }}</strong>
+            </p>
         </div>
-    </div>
-    {% set boys_cnt = students | selectattr('gender', 'in', ['BOY', 'M', 'MALE']) | list | length %}
-    {% set girls_cnt = students | selectattr('gender', 'in', ['GIRL', 'F', 'FEMALE']) | list | length %}
-    <div style="background:#f8fafc; padding:6px 14px; border-radius:6px; border:1px solid #e2e8f0; font-size:13px;">
-        Me: <strong style="color:#0284c7;">{{ boys_cnt }}</strong> &nbsp;|&nbsp;
-        Ke: <strong style="color:#db2777;">{{ girls_cnt }}</strong> &nbsp;|&nbsp;
-        Jumla: <strong>{{ students|length }}</strong>
+        {% set u_roles = session.get('role', '').upper() %}
+        {% if 'ADMIN' in u_roles or 'HEAD' in u_roles %}
+        <div style="display:flex; gap:8px; flex-wrap:wrap;">
+            <a href="/students/download_excel?form_filter={{ '' if f_form=='ALL' else f_form }}" class="btn" style="background:#10b981; color:white; font-weight:bold; text-decoration:none; padding:7px 12px; border-radius:6px;">📥 Download Excel</a>
+            <a href="/admission_book" class="btn" style="background:#f59e0b; color:#0f172a; font-weight:bold; text-decoration:none; padding:7px 12px; border-radius:6px;">📘 Fungua Admission Book</a>
+        </div>
+        {% endif %}
+
     </div>
 </div>
 
-<div class="table-area">
-    <div class="toolbar">
-        <div class="search-bar">
-            <input type="text" id="searchInput" onkeyup="filterStudentsTable()" placeholder="Tafuta kwa Adm No, PREMS No au Majina...">
-        </div>
-    </div>
-
-    <form method="POST" id="bulkDelStuForm">
-        <input type="hidden" name="action" value="bulk_delete_students">
-        <input type="hidden" name="current_form" value="{{ cls_filter }}">
-        <table id="studentsTable">
-            <thead>
-                <tr>
-                    <th style="width:28px;"><input type="checkbox" id="chkAllStu" style="width:auto;" onclick="toggleAllStu(this)" {{ 'disabled' if not can_edit else '' }}></th>
-                    <th>S/N</th><th>Adm No</th><th>PREMS No</th><th>Majina</th><th>Jinsi</th>
-                    <th>Umri</th><th>Umbali (Km)</th><th>Mchepuo</th><th>Kidato (Mkondo)</th><th>Masomo</th><th>Hali</th>
-                </tr>
-            </thead>
-            <tbody>
-                {% for s in students %}
-                <tr>
-                    <td>
-                        <input type="checkbox" name="selected_student_ids" value="{{ s['id'] }}" class="stu-chk" style="width:auto;"
-                               data-stu='{{ dict(s) | tojson | forceescape }}' onchange="updateStuToolbar()" {{ 'disabled' if not can_edit else '' }}>
-                    </td>
-                    <td>{{ loop.index }}</td>
-                    <td><strong>{{ s['reg_no'] }}</strong></td>
-                    <td>{{ s['prems_number'] or '-' }}</td>
-                    <td><strong>{{ s['full_name'] }}</strong></td>
-                    <td><strong>{{ 'M' if s['gender'] in ['M', 'BOY', 'MALE'] else 'F' }}</strong></td>
-                    <td>{{ s['umri'] if s['umri'] else '-' }}</td>
-                    <td><span style="color:#0284c7; font-weight:bold;">{{ s['distance_km'] }} km</span></td>
-                    <td><small>{{ s['combination'] }}</small></td>
-                    <td>{{ s['form_level'] }} <strong>({{ s['stream'] }})</strong></td>
-                    <td><span style="background:#e0f2fe; color:#0369a1; padding:3px 7px; border-radius:10px; font-weight:bold; font-size:11px;">{{ s['sub_count'] }}</span></td>
-                    <td>
-                        {% if s['status'] == 'TRANSFERRED_IN' and s['transfer_from'] %}
-                            <span class="badge-guest">Transfer in from {{ s['transfer_from'] }}</span>
-                        {% else %}
-                            <span class="badge-host">Mwenyeji</span>
-                        {% endif %}
-                    </td>
-                </tr>
+<!-- VITUFE VYA KUCHAGUA KIDATO VYENYE MVUTO -->
+<div class="form-pills">
+    <a href="/students?form_level=ALL&stream={{ f_stream }}&gender={{ f_gender }}&sort_mode={{ sort_mode }}" class="form-pill {{ 'active' if f_form=='ALL' else '' }}">🏫 Vidato Vyote</a>
+    <a href="/students?form_level=Form One&stream={{ f_stream }}&gender={{ f_gender }}&sort_mode={{ sort_mode }}" class="form-pill {{ 'active' if f_form=='Form One' else '' }}">1️⃣ Form One</a>
+    <a href="/students?form_level=Form Two&stream={{ f_stream }}&gender={{ f_gender }}&sort_mode={{ sort_mode }}" class="form-pill {{ 'active' if f_form=='Form Two' else '' }}">2️⃣ Form Two</a>
+    <a href="/students?form_level=Form Three&stream={{ f_stream }}&gender={{ f_gender }}&sort_mode={{ sort_mode }}" class="form-pill {{ 'active' if f_form=='Form Three' else '' }}">3️⃣ Form Three</a>
+    <a href="/students?form_level=Form Four&stream={{ f_stream }}&gender={{ f_gender }}&sort_mode={{ sort_mode }}" class="form-pill {{ 'active' if f_form=='Form Four' else '' }}">4️⃣ Form Four</a>
+</div>
+<div class="card" style="margin-bottom:12px; border:1px solid #cbd5e1; border-radius:10px;">
+    <form method="GET" action="/students" style="display:flex; gap:10px; flex-wrap:wrap; align-items:end;">
+        <input type="hidden" name="form_level" value="{{ f_form }}">
+        <div>
+            <label style="font-size:11px; font-weight:bold; display:block;">Mkondo (Stream)</label>
+            <select name="stream" style="padding:6px 10px; border-radius:6px; border:1px solid #cbd5e1;">
+                <option value="ALL">Mikondo Yote</option>
+                {% for st_item in streams_list %}
+                <option value="{{ st_item }}" {{ 'selected' if f_stream==st_item else '' }}>{{ st_item }}</option>
                 {% endfor %}
-            </tbody>
-        </table>
+            </select>
+        </div>
+        <div>
+            <label style="font-size:11px; font-weight:bold; display:block;">Jinsi (Gender)</label>
+            <select name="gender" style="padding:6px 10px; border-radius:6px; border:1px solid #cbd5e1;">
+                <option value="ALL" {{ 'selected' if f_gender=='ALL' else '' }}>Wote (ME &amp; KE)</option>
+                <option value="ME" {{ 'selected' if f_gender in ['ME','M'] else '' }}>Wavulana (ME)</option>
+                <option value="KE" {{ 'selected' if f_gender in ['KE','F'] else '' }}>Wasichana (KE)</option>
+            </select>
+        </div>
+        <div>
+            <label style="font-size:11px; font-weight:bold; display:block;">Mpangilio (Sort)</label>
+            <select name="sort_mode" style="padding:6px 10px; border-radius:6px; border:1px solid #cbd5e1;">
+                <option value="F_FIRST" {{ 'selected' if sort_mode=='F_FIRST' else '' }}>Wasichana Kwanza</option>
+                <option value="M_FIRST" {{ 'selected' if sort_mode=='M_FIRST' else '' }}>Wavulana Kwanza</option>
+                <option value="ALPHA" {{ 'selected' if sort_mode=='ALPHA' else '' }}>Alfabeti (A-Z)</option>
+                <option value="REG" {{ 'selected' if sort_mode=='REG' else '' }}>Namba ya Usajili</option>
+            </select>
+        </div>
+        <button type="submit" class="btn btn-primary" style="padding:6px 14px; font-weight:bold;">🔍 Chuja</button>
     </form>
 </div>
-<!-- MODAL YA ADD NEW & UPDATE MWANAFUNZI -->
-<div id="studentModal" class="modal">
-    <div class="modal-content">
-        <div class="modal-header">
-            <h3 id="stuModalTitle" style="margin:0; font-size:15px;">+ Sajili Mwanafunzi Mpya</h3>
-            <button type="button" class="btn btn-danger" onclick="document.getElementById('studentModal').style.display='none'">✖</button>
-        </div>
-        <form method="POST" id="studentForm">
-            <input type="hidden" name="action" id="stu_action" value="add_student">
-            <input type="hidden" name="student_id" id="stu_id">
-            <div class="form-grid-3">
-                <div class="form-group"><label>Admission No *</label><input type="text" name="reg_no" id="st_reg" required></div>
-                <div class="form-group"><label>PREMS Number</label><input type="text" name="prems_number" id="st_prems"></div>
-                <div class="form-group"><label>Jinsi (Gender) *</label><select name="gender" id="st_gen"><option value="M">M (Mvulana)</option><option value="F">F (Msichana)</option></select></div>
-                <div class="form-group"><label>Jina la Kwanza *</label><input type="text" name="first_name" id="st_fn" required></div>
-                <div class="form-group"><label>Jina la Kati</label><input type="text" name="middle_name" id="st_mn"></div>
-                <div class="form-group"><label>Jina la Mwisho *</label><input type="text" name="last_name" id="st_ln" required></div>
-                <div class="form-group"><label>Kidato (Form) *</label><select name="form_level" id="st_fl"><option value="Form One">Form One</option><option value="Form Two">Form Two</option><option value="Form Three">Form Three</option><option value="Form Four">Form Four</option></select></div>
-                <div class="form-group"><label>Mkondo (Stream)</label><input type="text" name="stream" id="st_str" value="A"></div>
-                <div class="form-group"><label>Mchepuo (Combination)</label><input type="text" name="combination" id="st_cmb" value="GENERAL"></div>
-                <div class="form-group"><label>Tarehe ya Kuzaliwa</label><input type="date" name="dob" id="st_dob"></div>
-                <div class="form-group"><label>Umri</label><input type="number" name="umri" id="st_umri"></div>
-                <div class="form-group"><label>Umbali (Km)</label><input type="number" step="0.1" name="distance_km" id="st_dist" value="0"></div>
-                <div class="form-group"><label>Kijiji</label><input type="text" name="village" id="st_vil"></div>
-                <div class="form-group"><label>Kitongoji</label><input type="text" name="sub_village" id="st_subv"></div>
-                <div class="form-group"><label>Jina la Mzazi/Mlezi</label><input type="text" name="parent_name" id="st_pname"></div>
-            </div>
-            <div class="form-group"><label>Namba ya Simu ya Mzazi/Mlezi</label><input type="text" name="parent_phone" id="st_pphone" placeholder="07XXXXXXXX"></div>
-            <button type="submit" class="btn btn-primary" style="width:100%; justify-content:center;">💾 Hifadhi Taarifa za Mwanafunzi</button>
-        </form>
-    </div>
-</div>
 
-<!-- MODAL YA BULK UPLOAD EXCEL -->
-<div id="bulkUploadModal" class="modal">
-    <div class="modal-content" style="width:450px;">
-        <div class="modal-header">
-            <h3 style="margin:0; font-size:15px;">📤 Pakia Wanafunzi Kutoka Excel</h3>
-            <button type="button" class="btn btn-danger" onclick="document.getElementById('bulkUploadModal').style.display='none'">✖</button>
-        </div>
-        <form method="POST" enctype="multipart/form-data">
-            <input type="hidden" name="action" value="bulk_upload">
-            <div class="form-group">
-                <label>Chagua Faili la Excel (.xlsx):</label>
-                <input type="file" name="excel_file" accept=".xlsx, .xls" required>
-            </div>
-            <button type="submit" class="btn btn-success" style="width:100%; justify-content:center;">📤 Pakia Sasa</button>
-        </form>
-    </div>
+<div style="overflow-x:auto; border-radius:8px; box-shadow:0 4px 12px rgba(0,0,0,0.07);">
+<table class="stu-table">
+    <thead>
+        <tr>
+            <th>SN</th>
+            <th>ADM NO</th>
+            <th>JINA LA MWANAFUNZI</th>
+            <th>JINSI</th>
+            <th>KIDATO &amp; MKONDO</th>
+            <th>IDADI YA MASOMO</th>
+            <th>KIJIJI / KITONGOJI</th>
+            <th>SIMU YA MZAZI</th>
+            <th>HALI (STATUS)</th>
+        </tr>
+    </thead>
+    <tbody>
+        {% for s in students %}
+        <tr>
+            <td style="text-align:center;">{{ loop.index }}</td>
+            <td><strong>{{ s['reg_no'] }}</strong></td>
+            <td><strong>{{ s['full_name'] }}</strong></td>
+            <td style="text-align:center;">{{ s['gender'] }}</td>
+            <td>{{ s['form_level'] }} ({{ s['stream'] or 'A' }})</td>
+            <td style="text-align:center;"><span class="badge-subs">📚 Masomo {{ s['sub_cnt'] or 0 }}</span></td>
+            <td>{{ s['village'] or '-' }} / {{ s['sub_village'] or '-' }}</td>
+            <td>{{ s['parent_phone'] or '-' }}</td>
+            <td style="text-align:center;"><span class="badge-active">{{ (s['status'] or 'ACTIVE').upper() }}</span></td>
+        </tr>
+        {% else %}
+        <tr><td colspan="9" style="text-align:center; padding:14px;">Hakuna wanafunzi waliopatikana kwa kichujio hiki.</td></tr>
+        {% endfor %}
+    </tbody>
+</table>
 </div>
-{% endblock %}
-
-{% block extra_js %}
-<script>
-    const CAN_EDIT_STU = {{ 'true' if can_edit else 'false' }};
-    function updateStuToolbar() {
-        if (!CAN_EDIT_STU) return;
-        const checked = document.querySelectorAll('.stu-chk:checked');
-        document.getElementById('btnUpdateStu').disabled = (checked.length !== 1);
-        document.getElementById('btnDeleteStu').disabled = (checked.length === 0);
-    }
-    function toggleAllStu(master) {
-        if (!CAN_EDIT_STU) return;
-        document.querySelectorAll('.stu-chk').forEach(c => { if (c.closest('tr').style.display !== 'none') c.checked = master.checked; });
-        updateStuToolbar();
-    }
-    function openAddStudentModal() {
-        if (!CAN_EDIT_STU) return;
-        document.getElementById('studentForm').reset();
-        document.getElementById('stuModalTitle').innerText = '+ Sajili Mwanafunzi Mpya';
-        document.getElementById('stu_action').value = 'add_student';
-        document.getElementById('st_fl').value = '{{ cls_filter }}';
-        document.getElementById('studentModal').style.display = 'flex';
-    }
-    function openEditStudentModal() {
-        if (!CAN_EDIT_STU) return;
-        const checked = document.querySelectorAll('.stu-chk:checked');
-        if (checked.length !== 1) return;
-        const d = JSON.parse(checked[0].getAttribute('data-stu'));
-        document.getElementById('stuModalTitle').innerText = '✏️ Hariri Taarifa za: ' + d.full_name;
-        document.getElementById('stu_action').value = 'edit_student';
-        document.getElementById('stu_id').value = d.id;
-        document.getElementById('st_reg').value = d.reg_no || '';
-        document.getElementById('st_prems').value = d.prems_number || '';
-        document.getElementById('st_gen').value = (d.gender === 'F' || d.gender === 'FEMALE' || d.gender === 'GIRL') ? 'F' : 'M';
-        const parts = (d.full_name || '').split(' ');
-        document.getElementById('st_fn').value = d.first_name || parts[0] || '';
-        document.getElementById('st_mn').value = d.middle_name || (parts.length > 2 ? parts.slice(1, -1).join(' ') : '');
-        document.getElementById('st_ln').value = d.last_name || (parts.length > 1 ? parts[parts.length - 1] : '');
-        document.getElementById('st_fl').value = d.form_level || '{{ cls_filter }}';
-        document.getElementById('st_str').value = d.stream || 'A';
-        document.getElementById('st_cmb').value = d.combination || 'GENERAL';
-        document.getElementById('st_dob').value = d.dob || '';
-        document.getElementById('st_umri').value = d.umri || '';
-        document.getElementById('st_dist').value = d.distance_km || 0;
-        document.getElementById('st_vil').value = d.village || '';
-        document.getElementById('st_subv').value = d.sub_village || '';
-        document.getElementById('st_pname').value = d.parent_name || '';
-        document.getElementById('st_pphone').value = d.parent_phone || '';
-        document.getElementById('studentModal').style.display = 'flex';
-    }
-    function submitBulkDeleteStu() {
-        if (!CAN_EDIT_STU) return;
-        const cnt = document.querySelectorAll('.stu-chk:checked').length;
-        if (cnt > 0 && confirm('Una uhakika unataka kufuta wanafunzi ' + cnt + ' waliochaguliwa?')) {
-            document.getElementById('bulkDelStuForm').submit();
-        }
-    }
-    function filterStudentsTable() {
-        const q = document.getElementById('searchInput').value.toUpperCase();
-        document.querySelectorAll('#studentsTable tbody tr').forEach(tr => {
-            const match = tr.innerText.toUpperCase().includes(q);
-            tr.setAttribute('data-filtered', match ? '1' : '0');
-            tr.style.display = match ? '' : 'none';
-        });
-        const tbl = document.getElementById('studentsTable');
-        if (tbl && tbl.refreshPagination) tbl.refreshPagination();
-    }
-    document.addEventListener('DOMContentLoaded', () => initTablePagination('studentsTable'));
-</script>
 {% endblock %}
