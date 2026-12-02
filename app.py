@@ -383,7 +383,6 @@ def calculate_gps_distance(lat1, lon1, lat2, lon2):
     c = 2 * math.atan2(math.sqrt(a), math.sqrt(1 - a))
     return round(R * c, 2)
 
-
 init_db()
 # ==============================================================================
 # SEHEMU YA 3: LOGIN, LOGOUT NA DASHBOARD
@@ -420,7 +419,7 @@ def login():
             u = conn.execute("SELECT id, username FROM users WHERE LOWER(username)=LOWER(?)", (uname,)).fetchone()
             if u:
                 conn.execute("UPDATE users SET password=?, must_change_password=1 WHERE id=?",
-                             (generate_hash('1234'), u['id']))
+                             (generate_password_hash('1234'), u['id']))
                 conn.commit()
                 msg = f"Neno la siri la '{u['username']}' limerudishwa kuwa default (1234). Ingia sasa ili ubadilishe!"
             else:
@@ -476,10 +475,12 @@ def set_lang(lang):
 @app.route('/logout')
 def logout():
     session.clear()
-    return redirect(url_for('login', msg="Umetoka kwenye mfumo kikamilifu (Logged out)."))
+    return redirect(url_for('landing_page', msg="Umetoka kwenye mfumo kikamilifu (Logged out)."))
 
 @app.before_request
 def enforce_security():
+    if request.path == '/':
+        return
     open_paths = ('/login', '/logout', '/force_change_password', '/static/')
     if any(request.path.startswith(p) for p in open_paths):
         return
@@ -487,6 +488,7 @@ def enforce_security():
         return redirect(url_for('login'))
     if session.get('force_pwd_change'):
         return redirect(url_for('force_change_password'))
+
 
 def ensure_admission_columns(conn):
     new_cols = [
