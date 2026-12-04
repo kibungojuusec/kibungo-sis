@@ -874,6 +874,43 @@ def admission_book():
         "SELECT value FROM school_settings WHERE school_id=? AND setting_type='ADM_STATUS_LABELS'",
         (sid,)
     ).fetchone()
+    def normalize_form_lvl(raw_f):
+        s = str(raw_f or '').strip().upper().replace('.', '').replace('-', ' ')
+        if s in ('1', 'F1', 'FORM 1', 'FORM ONE', 'FORM I', 'KIDATO CHA KWANZA'):
+            return 'Form One'
+        if s in ('2', 'F2', 'FORM 2', 'FORM TWO', 'FORM II', 'KIDATO CHA PILI'):
+            return 'Form Two'
+        if s in ('3', 'F3', 'FORM 3', 'FORM THREE', 'FORM III', 'KIDATO CHA TATU'):
+            return 'Form Three'
+        if s in ('4', 'F4', 'FORM 4', 'FORM FOUR', 'FORM IV', 'KIDATO CHA NNE'):
+            return 'Form Four'
+        if 'COMPLET' in s or 'MALIZA' in s:
+            return 'COMPLETED'
+        return str(raw_f or 'Form One').strip()
+
+    def compute_f1_f4_statuses(flvl, st_code='ACTIVE'):
+        fl = normalize_form_lvl(flvl)
+        st = str(st_code or 'ACTIVE').strip().upper()
+        if fl == 'Form One':
+            return (st, '', '', '')
+        if fl == 'Form Two':
+            return ('ATTENDED', st, '', '')
+        if fl == 'Form Three':
+            return ('ATTENDED', 'ATTENDED', st, '')
+        if fl == 'Form Four':
+            return ('ATTENDED', 'ATTENDED', 'ATTENDED', st)
+        if fl == 'COMPLETED':
+            return ('ATTENDED', 'ATTENDED', 'ATTENDED', 'COMPLETED')
+        return (st, '', '', '')
+    # Sahihisha vidato vilivyoandikwa FORM 4 / F3 / n.k. na ujaze ATTENDED kwa F1-F3
+    bad_rows = conn.execute("SELECT id, form_level, status, f1_status, f2_status, f3_status FROM students WHERE school_id=?", (sid,)).fetchall()
+    for br in bad_rows:
+        norm_fl = normalize_form_lvl(br['form_level'])
+        f1_n, f2_n, f3_n, f4_n = compute_f1_f4_statuses(norm_fl, br['status'] or 'ACTIVE')
+        if br['form_level'] != norm_fl or (norm_fl in ('Form Two', 'Form Three', 'Form Four') and not br['f1_status']):
+            conn.execute("UPDATE students SET form_level=?, f1_status=?, f2_status=?, f3_status=?, f4_status=? WHERE id=?",
+                         (norm_fl, f1_n, f2_n, f3_n, f4_n, br['id']))
+    conn.commit()
 
     if request.method == 'POST':
         act = request.form.get('action', '')
@@ -1040,42 +1077,52 @@ def admission_book():
             if f and f.filename:
                 import pandas as pd
                 df = pd.read_excel(f).fillna('')
-                added = 0
+                added, skipped = 0, 0
                 for _, r in df.iterrows():
                     r_no = str(r.get('ADM NO', '')).strip().upper()
                     fname = str(r.get('JINA LA MWANAFUNZI', '')).strip().upper()
                     if not r_no or not fname:
                         continue
-                    flvl = str(r.get('KIDATO', 'Form One')).strip() or 'Form One'
+                    exists = conn.execute("SELECT id FROM students WHERE school_id=? AND reg_no=?", (sid, r_no)).fetchone()
+                    if exists:
+                        skipped += 1
+                        continue
+                    flvl = normalize_form_lvl(str(r.get('KIDATO', 'Form One')).strip() or 'Form One')
                     ayr = int(r.get('MWAKA') or datetime.now().year)
                     tfrom = str(r.get('SHULE ALIYOTOKA', '')).strip().upper()
-                    rem = str(r.get('REMARKS', '')).strip() or (f"Amehamia kutoka {tfrom} ({ayr})" if tfrom else f"Amesajiliwa {flvl} ({ayr})")
-                    f1 = 'ACTIVE' if flvl == 'Form One' else ''
-                    f2 = 'ACTIVE' if flvl == 'Form Two' else ''
-                    f3 = 'ACTIVE' if flvl == 'Form Three' else ''
-                    f4 = 'ACTIVE' if flvl == 'Form Four' else ''
-                    conn.execute("""
-                        INSERT INTO students (
-                            school_id, reg_no, prems_number, date_admitted, full_name, gender, dob,
-                            place_of_birth, primary_school, form_level, stream, transfer_from,
-                            parent_name, parent_phone, parent_education, parent_occupation,
-                            village, sub_village, orphan_status, disability_status, sponsor_org,
-                            admission_year, f1_status, f2_status, f3_status, f4_status, admission_remarks, status
-                        ) VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,'ACTIVE')
-                    """, (
-                        sid, r_no, str(r.get('PREMS NO', '')).strip().upper(), str(r.get('TAREHE YA KUPOKELEWA', '')).strip(),
-                        fname, str(r.get('JINSI', 'ME')).strip().upper(), str(r.get('TAREHE YA KUZALIWA', '')).strip(),
-                        str(r.get('MAHALI ALIPOZALIWA', '')).strip().upper(), str(r.get('SHULE YA MSINGI', '')).strip().upper(),
-                        flvl, str(r.get('MKONDO', 'A')).strip().upper(), tfrom,
-                        str(r.get('JINA LA MZAZI', '')).strip().upper(), str(r.get('SIMU YA MZAZI', '')).strip(),
-                        str(r.get('ELIMU YA MZAZI', '')).strip(), str(r.get('KAZI YA MZAZI', '')).strip().upper(),
-                        str(r.get('KIJIJI', '')).strip().upper(), str(r.get('KITONGOJI', '')).strip().upper(),
-                        str(r.get('YATIMA', 'HAPANA')).strip(), str(r.get('ULEMAVU', 'HAPANA')).strip(),
-                        str(r.get('SHIRIKA', '')).strip().upper(), ayr, f1, f2, f3, f4, rem
-                    ))
-                    added += 1
+                    rem = str(r.get('REMARKS', '')).strip() or ('AMEHAMIA' if tfrom else 'ACTIVE')
+                    f1, f2, f3, f4 = compute_f1_f4_statuses(flvl, 'ACTIVE')
+                    vil = str(r.get('KIJIJI', '')).strip().upper()
+                    sub_v = str(r.get('KITONGOJI', '')).strip().upper()
+                    dist_v = str(r.get('UMBALI', '')).strip() or lookup_location_distance(vil, sub_v)
+                    try:
+                        conn.execute("""
+                            INSERT INTO students (
+                                school_id, reg_no, prems_number, date_admitted, full_name, gender, dob,
+                                place_of_birth, birth_cert_no, primary_school, form_level, stream, transfer_from,
+                                parent_name, parent_nida, parent_phone, parent_education, parent_occupation,
+                                village, sub_village, weight_kg, height_cm, distance_km,
+                                orphan_status, disability_status, sponsor_org,
+                                admission_year, f1_status, f2_status, f3_status, f4_status, admission_remarks, status
+                            ) VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,'ACTIVE')
+                        """, (
+                            sid, r_no, str(r.get('PREMS NO', '')).strip().upper(), str(r.get('TAREHE YA KUPOKELEWA', '')).strip(),
+                            fname, str(r.get('JINSI', 'ME')).strip().upper(), str(r.get('TAREHE YA KUZALIWA', '')).strip(),
+                            str(r.get('MAHALI ALIPOZALIWA', '')).strip().upper(), str(r.get('CHETI CHA KUZALIWA', '')).strip().upper(),
+                            str(r.get('SHULE YA MSINGI', '')).strip().upper(), flvl, str(r.get('MKONDO', 'A')).strip().upper(), tfrom,
+                            str(r.get('JINA LA MZAZI', '')).strip().upper(), str(r.get('NIDA YA MZAZI', '')).strip().upper(),
+                            str(r.get('SIMU YA MZAZI', '')).strip(), str(r.get('ELIMU YA MZAZI', '')).strip(),
+                            str(r.get('KAZI YA MZAZI', '')).strip().upper(), vil, sub_v,
+                            str(r.get('UZITO', '')).strip(), str(r.get('UREFU', '')).strip(), dist_v,
+                            str(r.get('YATIMA', 'HAPANA')).strip(), str(r.get('ULEMAVU', 'HAPANA')).strip(),
+                            str(r.get('SHIRIKA', '')).strip().upper(), ayr, f1, f2, f3, f4, rem
+                        ))
+                        added += 1
+                    except Exception:
+                        skipped += 1
                 conn.commit()
-                msg = f"📤 Wanafunzi {added} wamepakiwa kwa mkupuo kwenye Admission Book!"
+                msg = f"📤 Wanafunzi wapya {added} wamepakiwa kwenye Admission Book! (Waliokuwepo tayari na kurukwa: {skipped})"
+ 
         elif act == 'upload_sis_pool' and session.get('role') in ['ADMIN', 'HEAD']:
             f = request.files.get('sis_file')
             if f and f.filename:
@@ -2694,51 +2741,57 @@ def sajili_shule_redirect():
                 conn.execute("UPDATE sis_form_one_pool SET is_admitted=1 WHERE id=?", (pool_id,))
                 conn.commit()
                 msg = f"✅ {p_row['full_name']} amekubaliwa (ADMITTED) kwa Namba {auto_adm}!"
-
         elif act == 'promote_smart':
             head_pwd = request.form.get('head_password', '').strip()
             if not verify_head_password(head_pwd):
                 msg = "🔒 KOSA: Password ya Mkuu wa Shule si sahihi! Kupandisha vidato kumesitishwa."
             else:
                 ids = [x for x in request.form.getlist('selected_ids') if str(x).strip()]
-                f_filter = request.form.get('filter_form', 'ALL').strip()
+                from_form_sel = request.form.get('from_form', '').strip()
+                to_form_sel = request.form.get('to_form', '').strip()
                 y_filter = request.form.get('filter_year', 'ALL').strip()
                 next_map = {'Form One': 'Form Two', 'Form Two': 'Form Three', 'Form Three': 'Form Four', 'Form Four': 'COMPLETED'}
+
                 if ids:
                     ph = ','.join(['?'] * len(ids))
                     targets = conn.execute(f"SELECT id, form_level FROM students WHERE school_id=? AND status='ACTIVE' AND id IN ({ph})", [sid] + ids).fetchall()
-                elif f_filter and f_filter != 'ALL':
+                elif from_form_sel:
                     q_p = "SELECT id, form_level FROM students WHERE school_id=? AND status='ACTIVE' AND form_level=?"
-                    p_list = [sid, f_filter]
+                    p_list = [sid, from_form_sel]
                     if y_filter and y_filter != 'ALL':
                         q_p += " AND CAST(COALESCE(admission_year, 2026) AS TEXT)=?"
                         p_list.append(y_filter)
                     targets = conn.execute(q_p, tuple(p_list)).fetchall()
                 else:
                     targets = []
-                    msg = "⚠️ Chagua Kidato kwenye kichujio au weka tiki kwenye checkbox kwanza kabla ya kupandisha!"
 
-                if targets:
+                if not targets:
+                    msg = "⚠️ HAKUNA ALIYEPANDISHWA: Tafadhali weka tiki kwenye checkbox au chagua 'Kidato Anachotoka'!"
+                else:
                     p_cnt = 0
                     for t in targets:
-                        if t['form_level'] == 'Form Four':
+                        cur_norm = normalize_form_lvl(t['form_level'])
+                        target_nxt = to_form_sel if to_form_sel else next_map.get(cur_norm)
+                        if cur_norm == 'Form Four' and target_nxt == 'Form Four':
                             conn.execute(
                                 "UPDATE students SET f1_status='ATTENDED', f2_status='ATTENDED', f3_status='ATTENDED', f4_status='ATTENDED', admission_remarks='ACTIVE', status='ACTIVE' WHERE id=? AND school_id=?",
                                 (t['id'], sid)
                             )
                             p_cnt += 1
-                        else:
-                            nxt = next_map.get(t['form_level'])
-                            if nxt:
-                                f1, f2, f3, f4 = compute_f1_f4_statuses(nxt, 'ACTIVE')
-                                conn.execute(
-                                    "UPDATE students SET form_level=?, status='ACTIVE', f1_status=?, f2_status=?, f3_status=?, f4_status=?, admission_remarks='ACTIVE' WHERE id=? AND school_id=?",
-                                    (nxt, f1, f2, f3, f4, t['id'], sid)
-                                )
-                                p_cnt += 1
+                        elif target_nxt and target_nxt != cur_norm:
+                            st_new = 'COMPLETED' if target_nxt == 'COMPLETED' else 'ACTIVE'
+                            f1, f2, f3, f4 = compute_f1_f4_statuses(target_nxt, st_new)
+                            rem_new = 'COMPLETED' if target_nxt == 'COMPLETED' else 'ACTIVE'
+                            conn.execute(
+                                "UPDATE students SET form_level=?, status=?, f1_status=?, f2_status=?, f3_status=?, f4_status=?, admission_remarks=? WHERE id=? AND school_id=?",
+                                (target_nxt, st_new, f1, f2, f3, f4, rem_new, t['id'], sid)
+                            )
+                            p_cnt += 1
                     conn.commit()
-                    
-                    msg = f"🎓 Wanafunzi {p_cnt} wamepandishwa kidato kikamilifu kwa idhini ya Mkuu wa Shule!"
+                    if p_cnt > 0:
+                        msg = f"🎓 MAFANIKIO: Wanafunzi {p_cnt} wamepandishwa hadi {to_form_sel or 'Kidato Kinachofuata'}!"
+                    else:
+                        msg = "⚠️ HAKUNA ALIYEBADILIKA: Hakikisha 'Kidato Anachoenda' ni cha juu kuliko alichopo sasa."
 
         elif act == 'demote_smart':
             head_pwd = request.form.get('head_password', '').strip()
@@ -2750,25 +2803,38 @@ def sajili_shule_redirect():
                 if single_id and single_id not in ids:
                     ids.append(single_id)
                 demote_mode = request.form.get('demote_mode', 'REPEATER').strip().upper()
+                from_form_sel = request.form.get('from_form', '').strip()
+                to_form_sel = request.form.get('to_form', '').strip()
                 prev_map = {'Form Two': 'Form One', 'Form Three': 'Form Two', 'Form Four': 'Form Three', 'COMPLETED': 'Form Four'}
-                if not ids:
-                    msg = "⚠️ Chagua mwanafunzi au weka tiki kwenye checkbox za wanaorudishwa nyuma."
-                else:
+
+                if ids:
                     ph = ','.join(['?'] * len(ids))
                     targets = conn.execute(f"SELECT id, form_level FROM students WHERE school_id=? AND id IN ({ph})", [sid] + ids).fetchall()
+                elif from_form_sel:
+                    targets = conn.execute("SELECT id, form_level FROM students WHERE school_id=? AND form_level=? AND status='ACTIVE'", (sid, from_form_sel)).fetchall()
+                else:
+                    targets = []
+
+                if not targets:
+                    msg = "⚠️ HAKUNA ALIYERUDISHWA: Tafadhali weka tiki (Checkbox) kwenye wanafunzi au chagua 'Kidato Anachotoka'!"
+                else:
                     d_cnt = 0
                     for t in targets:
-                        prv = prev_map.get(t['form_level'])
-                        if prv:
-                            f1, f2, f3, f4 = compute_f1_f4_statuses(prv, 'ACTIVE')
+                        cur_norm = normalize_form_lvl(t['form_level'])
+                        target_prv = to_form_sel if to_form_sel else prev_map.get(cur_norm)
+                        if target_prv and target_prv != cur_norm:
+                            f1, f2, f3, f4 = compute_f1_f4_statuses(target_prv, 'ACTIVE')
                             rem_val = 'REPEATER' if demote_mode == 'REPEATER' else 'ACTIVE'
                             conn.execute(
                                 "UPDATE students SET form_level=?, status='ACTIVE', f1_status=?, f2_status=?, f3_status=?, f4_status=?, admission_remarks=? WHERE id=? AND school_id=?",
-                                (prv, f1, f2, f3, f4, rem_val, t['id'], sid)
+                                (target_prv, f1, f2, f3, f4, rem_val, t['id'], sid)
                             )
                             d_cnt += 1
                     conn.commit()
-                    msg = f"🔄 Wanafunzi {d_cnt} wamerudishwa kidato cha nyuma (Remarks: {'REPEATER' if demote_mode=='REPEATER' else 'ACTIVE'})!"
+                    if d_cnt > 0:
+                        msg = f"✅ MAFANIKIO: Wanafunzi {d_cnt} wamerudishwa hadi {to_form_sel or 'Kidato cha Nyuma'} (Remarks: {'REPEATER' if demote_mode=='REPEATER' else 'ACTIVE'})!"
+                    else:
+                        msg = "⚠️ HAKUNA ALIYEBADILIKA: Hakikisha 'Kidato Anachorudishwa' ni cha chini kuliko alichopo sasa."
 
     sel_year = request.args.get('year', 'ALL')
     sel_form = request.args.get('form', 'ALL')
