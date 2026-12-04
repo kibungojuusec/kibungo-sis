@@ -582,7 +582,9 @@ def demote_student_repeater(conn, sid, student_id, reason=''):
     conn.commit()
     return True
 
-
+# ==============================================================================
+# SECTION: SHULE - KUPANDISHA VIDATO & KUKAMILISHA FORM FOUR JANUARI
+# ==============================================================================
 def check_january_auto_promotion(conn, sid):
     now = datetime.now()
     cur_yr = str(now.year)
@@ -593,9 +595,104 @@ def check_january_auto_promotion(conn, sid):
             conn.execute("INSERT INTO school_settings (school_id, setting_type, value) VALUES (?, 'LAST_AUTO_PROMOTE_YEAR', ?)", (sid, cur_yr))
             conn.commit()
         elif now.month >= 1 and now.day >= 1:
+            # 1. Waliomaliza Form Four mwaka uliopita (F4=ATTENDED & Remarks=ACTIVE) wawe COMPLETED Januari
+            conn.execute("""
+                UPDATE students
+                SET form_level='COMPLETED', status='COMPLETED', admission_remarks='COMPLETED'
+                WHERE school_id=? AND form_level='Form Four' AND UPPER(COALESCE(f4_status,''))='ATTENDED'
+            """, (sid,))
+            # 2. Pandisha vidato vingine (Form 1 -> 2 -> 3 -> 4)
             run_student_promotion(conn, sid, now.year)
             conn.execute("UPDATE school_settings SET value=? WHERE school_id=? AND setting_type='LAST_AUTO_PROMOTE_YEAR'", (cur_yr, sid))
             conn.commit()
+
+
+# ==============================================================================
+# SECTION: STUDENT PROFILE (PICHA + TAARIFA ZOTE + HARIRI BILA JINA/ADM/PREMS)
+# ==============================================================================
+@app.route('/student_profile/<int:stu_id>', methods=['GET', 'POST'])
+def student_profile(stu_id):
+    if 'user_id' not in session:
+        return redirect(url_for('login'))
+    conn = get_db()
+    sid = session['school_id']
+    school = conn.execute("SELECT * FROM schools WHERE id=?", (sid,)).fetchone()
+    stu = conn.execute("SELECT * FROM students WHERE id=? AND school_id=?", (stu_id, sid)).fetchone()
+    if not stu:
+        conn.close()
+        return redirect(url_for('admission_book'))
+
+    msg = ''
+    if request.method == 'POST':
+        act = request.form.get('action', '')
+        if act == 'update_student_profile':
+            # Kumbuka: full_name, reg_no, na prems_number HAZIBADILISHWI hapa (zimefungwa)
+            def keep_or_val(field_name, upper_case=False, fallback=''):
+                v = request.form.get(field_name, '').strip()
+                if not v:
+                    old_v = stu[field_name] if field_name in stu.keys() and stu[field_name] is not None else fallback
+                    return str(old_v).strip()
+                return v.upper() if upper_case else v
+
+            # Shughulikia kupakia picha mpya (Upload Photo) au URL ya picha
+            new_photo = stu['photo_url'] if 'photo_url' in stu.keys() and stu['photo_url'] else ''
+            photo_file = request.files.get('photo_file')
+            if photo_file and photo_file.filename:
+                import os
+                from werkzeug.utils import secure_filename
+                up_dir = os.path.join('static', 'uploads', 'students')
+                os.makedirs(up_dir, exist_ok=True)
+                ext = os.path.splitext(secure_filename(photo_file.filename))[1].lower() or '.jpg'
+                fname_safe = f"stu_{sid}_{stu_id}_{int(datetime.now().timestamp())}{ext}"
+                save_path = os.path.join(up_dir, fname_safe)
+                photo_file.save(save_path)
+                new_photo = f"/static/uploads/students/{fname_safe}"
+            elif request.form.get('photo_url_input', '').strip():
+                new_photo = request.form.get('photo_url_input', '').strip()
+
+            conn.execute("""
+                UPDATE students SET
+                    photo_url=?, date_admitted=?, gender=?, dob=?, place_of_birth=?,
+                    birth_cert_no=?, primary_school=?, form_level=?, stream=?,
+                    parent_name=?, parent_nida=?, parent_phone=?, parent_education=?,
+                    parent_occupation=?, village=?, sub_village=?, weight_kg=?,
+                    height_cm=?, distance_km=?, orphan_status=?, disability_status=?,
+                    sponsor_org=?, transfer_from=?, status=?, admission_remarks=?
+                WHERE id=? AND school_id=?
+            """, (
+                new_photo,
+                keep_or_val('date_admitted', False),
+                keep_or_val('gender', True, 'ME'),
+                keep_or_val('dob', False),
+                keep_or_val('place_of_birth', True),
+                keep_or_val('birth_cert_no', True),
+                keep_or_val('primary_school', True),
+                keep_or_val('form_level', False, 'Form One'),
+                keep_or_val('stream', True, 'A'),
+                keep_or_val('parent_name', True),
+                keep_or_val('parent_nida', True),
+                keep_or_val('parent_phone', False),
+                keep_or_val('parent_education', False),
+                keep_or_val('parent_occupation', True),
+                keep_or_val('village', True),
+                keep_or_val('sub_village', True),
+                keep_or_val('weight_kg', False),
+                keep_or_val('height_cm', False),
+                keep_or_val('distance_km', False),
+                keep_or_val('orphan_status', False, 'HAPANA'),
+                keep_or_val('disability_status', False, 'HAPANA'),
+                keep_or_val('sponsor_org', True),
+                keep_or_val('transfer_from', True),
+                keep_or_val('status', True, 'ACTIVE'),
+                keep_or_val('admission_remarks', False),
+                stu_id, sid
+            ))
+            conn.commit()
+            stu = conn.execute("SELECT * FROM students WHERE id=? AND school_id=?", (stu_id, sid)).fetchone()
+            msg = "✅ Taarifa za Profile na picha vimesasishwa kikamilifu!"
+
+    conn.close()
+    return render_template('student_profile.html', school=school, s=stu, msg=msg)
 
 @app.route('/admission_book/download_excel')
 def download_admission_excel():
@@ -604,7 +701,7 @@ def download_admission_excel():
     u_roles = [r.strip().upper() for r in str(session.get('role', '')).split(',')]
     if not any(r in ('ADMIN', 'HEAD', 'SUPER_ADMIN') for r in u_roles):
         return redirect(url_for('dashboard'))
-        
+
     conn = get_db()
     sid = session['school_id']
     ensure_admission_columns(conn)
@@ -623,7 +720,6 @@ def download_admission_excel():
 
     rows = conn.execute(query, tuple(params)).fetchall()
     conn.close()
-
     headers = [
         "SN", "ADM NO", "PREMS NO", "TAREHE YA KUPOKELEWA", "JINA LA MWANAFUNZI", "JINSI",
         "TAREHE YA KUZALIWA", "MAHALI ALIPOZALIWA", "SHULE YA MSINGI ALIYOHITIMU",
@@ -646,25 +742,89 @@ def download_admission_excel():
     if not data_rows:
         data_rows = [[1, "KBJ/S0001/2026", "202600001", "2026-01-12", "MFANO WA MWANAFUNZI", "ME", "2012-05-10", "KIBUNGO", "KIBUNGO P/S", "MZAZI MFANO", "0712000000", "Msingi", "MKULIMA", "KIBUNGO", "KIZABI", "HAPANA", "HAPANA", "", "ACTIVE", "", "", "", "ACTIVE", "Amesajiliwa Form One (2026)"]]
 
-    excel_io = build_styled_excel(headers, data_rows, sheet_name="Admission_Book")
+    excel_io = build_styled_excel(headers, data_rows, sheet_name="Admission_Book", unlock_from_col=1)
     return send_file(excel_io, as_attachment=True, download_name="Student_Admission_Book.xlsx", mimetype="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet")
-
 
 @app.route('/admission_book/download_template')
 def download_admission_template():
     if 'user_id' not in session:
         return redirect(url_for('login'))
-    mode = request.args.get('mode', 'book')
+    mode = request.args.get('mode', 'book').strip().lower()
     if mode == 'sis':
-        headers = ["PREMS NO", "JINA LA MWANAFUNZI", "JINSI", "TAREHE YA KUZALIWA", "SHULE YA MSINGI ALIYOHITIMU", "JINA LA MZAZI", "SIMU YA MZAZI", "KIJIJI", "KITONGOJI", "MWAKA"]
-        sample = [["2026123456", "JUMA HASSAN MWALIMU", "ME", "2012-04-15", "KIBUNGO PRIMARY SCHOOL", "HASSAN MWALIMU", "0712345678", "KIBUNGO", "KIZABI", 2026]]
-        excel_io = build_styled_excel(headers, sample, sheet_name="SIS_FormOne_List", unlock_from_col=1)
-        return send_file(excel_io, as_attachment=True, download_name="Template_SIS_New_Form_One.xlsx", mimetype="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet")
+        headers = [
+            'PREMS NO', 'JINA LA MWANAFUNZI', 'JINSI', 'TAREHE YA KUZALIWA',
+            'SHULE YA MSINGI ALIYOHITIMU', 'JINA LA MZAZI', 'SIMU YA MZAZI',
+            'KIJIJI', 'KITONGOJI', 'MWAKA'
+        ]
+        sample_rows = [
+            ['2026100201', 'JUMA HASSAN MWALIMU', 'ME', '2012-04-15', 'KIBUNGO P/S', 'HASSAN MWALIMU', '0712345678', 'KIBUNGO', 'KIBUNGO JUU', '2026']
+        ]
+        fname = "SIS_Form_One_Selection_Template.xlsx"
     else:
-        headers = ["ADM NO", "PREMS NO", "TAREHE YA KUPOKELEWA", "JINA LA MWANAFUNZI", "JINSI", "TAREHE YA KUZALIWA", "MAHALI ALIPOZALIWA", "SHULE YA MSINGI", "KIDATO", "MKONDO", "SHULE ALIYOTOKA", "JINA LA MZAZI", "SIMU YA MZAZI", "ELIMU YA MZAZI", "KAZI YA MZAZI", "KIJIJI", "KITONGOJI", "YATIMA", "ULEMAVU", "SHIRIKA", "MWAKA", "REMARKS"]
-        sample = [["KBJ/S0061/2026", "2026987654", "2026-01-12", "ASHA SALUM KHAMIS", "KE", "2012-08-20", "MOROGORO", "LUKENGE P/S", "Form One", "A", "", "SALUM KHAMIS", "0755112233", "Msingi", "MKULIMA", "LUKENGE", "DABWALA", "HAPANA", "HAPANA", "", 2026, "Amesajiliwa Form One (2026)"]]
-        excel_io = build_styled_excel(headers, sample, sheet_name="Admission_Template", unlock_from_col=1)
-        return send_file(excel_io, as_attachment=True, download_name="Template_Admission_Book.xlsx", mimetype="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet")
+        headers = [
+            'ADM NO', 'PREMS NO', 'TAREHE YA KUPOKELEWA', 'JINA LA MWANAFUNZI', 'JINSI',
+            'TAREHE YA KUZALIWA', 'MAHALI ALIPOZALIWA', 'SHULE YA MSINGI', 'KIDATO',
+            'MKONDO', 'MWAKA', 'SHULE ALIYOTOKA', 'JINA LA MZAZI', 'SIMU YA MZAZI',
+            'ELIMU YA MZAZI', 'KAZI YA MZAZI', 'KIJIJI', 'KITONGOJI',
+            'UZITO (KG)', 'UREFU (CM)', 'UMBALI (KM)',
+            'YATIMA', 'ULEMAVU', 'SHIRIKA', 'REMARKS'
+        ]
+        sample_rows = [
+            [
+                'S2878/0001/2026', '2026100201', '2026-01-12', 'ASHA SALUM MOHAMED', 'KE',
+                '2011-08-20', 'MOROGORO', 'KIBUNGO P/S', 'Form Three',
+                'A', '2026', '', 'SALUM MOHAMED', '0783112233',
+                'Msingi', 'MKULIMA', 'KIBUNGO', 'KIBUNGO JUU',
+                '50', '158', '',
+                'HAPANA', 'HAPANA', '', 'Amesajiliwa Form Three (2026)'
+            ]
+        ]
+        fname = "Admission_Book_Bulk_Template.xlsx"
+
+    excel_io = build_styled_excel(headers, sample_rows, sheet_name="Admission_Template", unlock_from_col=1)
+    return send_file(
+        excel_io,
+        mimetype='application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
+        as_attachment=True,
+        download_name=fname
+    )
+# ==============================================================================
+# SECTION: ADMITTED STUDENTS (MIAKA YOTE) -> INAVUTA KUTOKA ADMISSION BOOK DB
+# ==============================================================================
+@app.route('/admitted_students')
+def admitted_students():
+    if 'user_id' not in session:
+        return redirect(url_for('login'))
+    conn = get_db()
+    sid = session['school_id']
+    school = conn.execute("SELECT * FROM schools WHERE id=?", (sid,)).fetchone()
+    sel_year = request.args.get('year', 'ALL')
+    sel_form = request.args.get('form_filter', 'ALL')
+
+    query = "SELECT * FROM students WHERE school_id=?"
+    params = [sid]
+    if sel_year and sel_year != 'ALL':
+        query += " AND CAST(COALESCE(admission_year, 2026) AS TEXT)=?"
+        params.append(sel_year)
+    if sel_form and sel_form != 'ALL':
+        query += " AND form_level=?"
+        params.append(sel_form)
+    query += " ORDER BY admission_year DESC, reg_no ASC"
+
+    students_list = conn.execute(query, tuple(params)).fetchall()
+    years_rows = conn.execute(
+        "SELECT DISTINCT COALESCE(admission_year, 2026) AS y FROM students WHERE school_id=? ORDER BY y DESC",
+        (sid,)
+    ).fetchall()
+    conn.close()
+    return render_template(
+        'admitted_students.html',
+        school=school,
+        students=students_list,
+        sel_year=sel_year,
+        sel_form=sel_form,
+        years=[str(r['y']) for r in years_rows] or [str(datetime.now().year)]
+    )
 
 @app.route('/admission_book', methods=['GET', 'POST'])
 def admission_book():
@@ -680,10 +840,68 @@ def admission_book():
     check_january_auto_promotion(conn, sid)
     school = conn.execute("SELECT * FROM schools WHERE id=?", (sid,)).fetchone()
     msg = request.args.get('msg', '')
+    
+    def verify_head_password(pwd_input):
+        if not pwd_input:
+            return False
+        from werkzeug.security import check_password_hash
+        admins = conn.execute("SELECT * FROM users WHERE school_id=?", (sid,)).fetchall()
+        for u in admins:
+            r_list = [r.strip().upper() for r in str(u['role'] or '').split(',')]
+            if any(r in ('HEAD', 'ADMIN', 'SUPER_ADMIN') for r in r_list):
+                p_hash = u['password_hash'] if 'password_hash' in u.keys() else (u['password'] if 'password' in u.keys() else '')
+                if not p_hash:
+                    continue
+                try:
+                    if check_password_hash(p_hash, pwd_input):
+                        return True
+                except Exception:
+                    pass
+                if str(p_hash) == str(pwd_input):
+                    return True
+        return False
+    import json
+    default_labels = {
+        'ATTENDED': 'ATTENDED',
+        'ACTIVE': 'ACTIVE',
+        'TRANSFERRED': 'TRANSFERRED',
+        'DROPPED': 'DROPPED',
+        'DECEASED': 'DECEASED',
+        'COMPLETED': 'COMPLETED',
+        'AMEHAMIA': 'AMEHAMIA'
+    }
+    lbl_row = conn.execute(
+        "SELECT value FROM school_settings WHERE school_id=? AND setting_type='ADM_STATUS_LABELS'",
+        (sid,)
+    ).fetchone()
 
     if request.method == 'POST':
         act = request.form.get('action', '')
-        if act == 'add_admission':
+        # ======================================================================
+        # SECTION 4: KUHIFADHI LEBO ZA HALI ZILIZOBADILISHWA NA MKUU
+        # ======================================================================
+        if act == 'save_status_labels':
+            head_pwd = request.form.get('head_password', '').strip()
+            if not verify_head_password(head_pwd):
+                msg = "🔒 KOSA: Password ya Mkuu wa Shule si sahihi! Mabadiliko ya lebo hayajahifadhiwa."
+            else:
+                new_lbls = {}
+                for k_name in default_labels.keys():
+                    v_in = request.form.get(f'lbl_{k_name}', '').strip().upper()
+                    new_lbls[k_name] = v_in if v_in else default_labels[k_name]
+                lbl_json = json.dumps(new_lbls)
+                if lbl_row:
+                    conn.execute("UPDATE school_settings SET value=? WHERE school_id=? AND setting_type='ADM_STATUS_LABELS'", (lbl_json, sid))
+                else:
+                    conn.execute("INSERT INTO school_settings (school_id, setting_type, value) VALUES (?, 'ADM_STATUS_LABELS', ?)", (sid, lbl_json))
+                conn.commit()
+                status_labels = new_lbls
+                msg = "✅ Lebo za hali (Status Labels) zimesasishwa na kufungwa (Locked)!"
+
+        # ======================================================================
+        # SECTION 5: USAJILI WA MWANAFUNZI MMOJA (PAMOJA NA CHETI & NIDA)
+        # ======================================================================
+        elif act == 'add_admission':
             reg_no = request.form.get('reg_no', '').strip().upper()
             prems_no = request.form.get('prems_number', '').strip().upper()
             date_adm = request.form.get('date_admitted', '').strip()
@@ -691,40 +909,44 @@ def admission_book():
             gender = request.form.get('gender', 'ME').strip().upper()
             dob = request.form.get('dob', '').strip()
             pob = request.form.get('place_of_birth', '').strip().upper()
+            b_cert = request.form.get('birth_cert_no', '').strip().upper()
             pri_sch = request.form.get('primary_school', '').strip().upper()
-            form_lvl = request.form.get('form_level', 'Form One').strip()
+            form_lvl = normalize_form_lvl(request.form.get('form_level', 'Form One'))
             stream = request.form.get('stream', 'A').strip().upper()
             transfer_from = request.form.get('transfer_from', '').strip().upper()
             parent_name = request.form.get('parent_name', '').strip().upper()
+            parent_nida = request.form.get('parent_nida', '').strip().upper()
             parent_phone = request.form.get('parent_phone', '').strip()
             parent_edu = request.form.get('parent_education', '').strip()
             parent_occ = request.form.get('parent_occupation', '').strip().upper()
             village = request.form.get('village', '').strip().upper()
             sub_village = request.form.get('sub_village', '').strip().upper()
+            w_kg = request.form.get('weight_kg', '').strip()
+            h_cm = request.form.get('height_cm', '').strip()
+            dist_km = request.form.get('distance_km', '').strip() or lookup_location_distance(village, sub_village)
             orphan_st = request.form.get('orphan_status', 'HAPANA').strip()
             disab_st = request.form.get('disability_status', 'HAPANA').strip()
             sponsor = request.form.get('sponsor_org', '').strip().upper()
             adm_year = int(request.form.get('admission_year') or datetime.now().year)
-            f1 = 'ACTIVE' if form_lvl == 'Form One' else ''
-            f2 = 'ACTIVE' if form_lvl == 'Form Two' else ''
-            f3 = 'ACTIVE' if form_lvl == 'Form Three' else ''
-            f4 = 'ACTIVE' if form_lvl == 'Form Four' else ''
+            f1, f2, f3, f4 = compute_f1_f4_statuses(form_lvl, 'ACTIVE')
             custom_rem = request.form.get('admission_remarks', '').strip()
-            rem = custom_rem if custom_rem else (f"Amehamia kutoka {transfer_from} mwaka {adm_year} ({form_lvl})" if transfer_from else f"Amesajiliwa {form_lvl} ({adm_year})")
+            rem = custom_rem if custom_rem else ('AMEHAMIA' if transfer_from else 'ACTIVE')
             try:
                 conn.execute("""
                     INSERT INTO students (
                         school_id, reg_no, prems_number, full_name, gender, form_level, stream,
-                        dob, place_of_birth, primary_school, parent_name, parent_phone, parent_education,
-                        parent_occupation, village, sub_village, orphan_status, disability_status,
+                        dob, place_of_birth, birth_cert_no, primary_school, parent_name, parent_nida,
+                        parent_phone, parent_education, parent_occupation, village, sub_village,
+                        weight_kg, height_cm, distance_km, orphan_status, disability_status,
                         sponsor_org, transfer_from, date_admitted, admission_year,
                         f1_status, f2_status, f3_status, f4_status, admission_remarks, status
-                    ) VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,'ACTIVE')
-                """, (sid, reg_no, prems_no, full_name, gender, form_lvl, stream, dob, pob, pri_sch, parent_name, parent_phone, parent_edu, parent_occ, village, sub_village, orphan_st, disab_st, sponsor, transfer_from, date_adm, adm_year, f1, f2, f3, f4, rem))
+                    ) VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,'ACTIVE')
+                """, (sid, reg_no, prems_no, full_name, gender, form_lvl, stream, dob, pob, b_cert, pri_sch, parent_name, parent_nida, parent_phone, parent_edu, parent_occ, village, sub_village, w_kg, h_cm, dist_km, orphan_st, disab_st, sponsor, transfer_from, date_adm, adm_year, f1, f2, f3, f4, rem))
                 conn.commit()
-                msg = f"✅ Mwanafunzi {full_name} ({reg_no}) amesajiliwa!"
+                msg = f"✅ Mwanafunzi {full_name} ({reg_no}) amesajiliwa kwenye {form_lvl}!"
             except Exception as e:
-                msg = f"⚠️ Hitilafu: {str(e)}"
+                msg = f"⚠️ Hitilafu imetoke: {str(e)}"
+
         elif act == 'delete_selected' and session.get('role') in ['ADMIN', 'HEAD']:
             ids = request.form.getlist('selected_ids')
             if ids:
@@ -734,7 +956,48 @@ def admission_book():
                 msg = f"🗑️ Wanafunzi {len(ids)} wamefutwa kwenye Admission Book."
             else:
                 msg = "⚠️ Tafadhali chagua angalau mwanafunzi mmoja (weka tiki kwenye checkbox)."
+        elif act == 'bulk_fix_adm_no':
+            head_pwd = request.form.get('head_password', '').strip()
+            if not verify_head_password(head_pwd):
+                msg = "🔒 KOSA: Password ya Mkuu wa Shule si sahihi! Marekebisho ya ADM NO yamesitishwa."
+            else:
+                prefix = request.form.get('adm_prefix', '').strip().upper().rstrip('/')
+                suffix = request.form.get('adm_suffix', '').strip().upper().lstrip('/')
+                start_num = int(request.form.get('adm_start_num') or 1)
+                digits_len = int(request.form.get('adm_digits') or 4)
+                sort_by = request.form.get('adm_sort_by', 'NAME').strip().upper()
+                ids = [x for x in request.form.getlist('selected_ids') if str(x).strip()]
+                f_filter = request.form.get('filter_form', 'ALL').strip()
+                y_filter = request.form.get('filter_year', 'ALL').strip()
 
+                if ids:
+                    ph = ','.join(['?'] * len(ids))
+                    q_fix = f"SELECT id, full_name, reg_no FROM students WHERE school_id=? AND id IN ({ph})"
+                    p_fix = [sid] + ids
+                elif f_filter and f_filter != 'ALL':
+                    q_fix = "SELECT id, full_name, reg_no FROM students WHERE school_id=? AND form_level=?"
+                    p_fix = [sid, f_filter]
+                    if y_filter and y_filter != 'ALL':
+                        q_fix += " AND CAST(COALESCE(admission_year, 2026) AS TEXT)=?"
+                        p_fix.append(y_filter)
+                else:
+                    q_fix = ""
+                    p_fix = []
+                    msg = "⚠️ Chagua Kidato kwenye kichujio (mf. Form One) au weka tiki kwenye checkbox kwanza!"
+
+                if q_fix:
+                    q_fix += " ORDER BY full_name ASC" if sort_by == 'NAME' else " ORDER BY id ASC"
+                    rows_fix = conn.execute(q_fix, tuple(p_fix)).fetchall()
+                    cur_n = start_num
+                    for rw in rows_fix:
+                        num_str = str(cur_n).zfill(digits_len)
+                        new_reg = f"{prefix}/{num_str}/{suffix}" if suffix else f"{prefix}/{num_str}"
+                        conn.execute("UPDATE students SET reg_no=? WHERE id=? AND school_id=?", (new_reg, rw['id'], sid))
+                        cur_n += 1
+                    conn.commit()
+                    msg = f"✅ Namba za Usajili (ADM NO) za wanafunzi {len(rows_fix)} zimerekebishwa kuwa {prefix}/{str(start_num).zfill(digits_len)}/{suffix}!"
+
+       
         elif act == 'update_full_student' and session.get('role') in ['ADMIN', 'HEAD']:
             stu_id = request.form.get('student_id')
             conn.execute("""
@@ -899,10 +1162,19 @@ def admission_book():
     students_list = conn.execute(query, tuple(params)).fetchall()
     sis_pool = conn.execute("SELECT * FROM sis_form_one_pool WHERE school_id=? AND is_admitted=0 ORDER BY full_name ASC", (sid,)).fetchall()
     years_rows = conn.execute("SELECT DISTINCT COALESCE(admission_year, 2026) AS y FROM students WHERE school_id=? ORDER BY y DESC", (sid,)).fetchall()
+    
+    import json as _json
+    status_labels = {'ATTENDED': 'ATTENDED', 'ACTIVE': 'ACTIVE', 'TRANSFERRED': 'TRANSFERRED', 'DROPPED': 'DROPPED', 'DECEASED': 'DECEASED', 'COMPLETED': 'COMPLETED', 'AMEHAMIA': 'AMEHAMIA'}
+    _lr = conn.execute("SELECT value FROM school_settings WHERE school_id=? AND setting_type='ADM_STATUS_LABELS'", (sid,)).fetchone()
+    if _lr and _lr['value']:
+        try:
+            status_labels.update(_json.loads(_lr['value']))
+        except Exception:
+            pass
+    
     conn.close()
-
-    return render_template('admission_book.html', school=school, students=students_list, sis_pool=sis_pool, sel_year=sel_year, sel_form=sel_form, years=[str(r['y']) for r in years_rows] or [str(datetime.now().year)], msg=msg)
-
+    return render_template('admission_book.html', school=school, students=students_list, sis_pool=sis_pool, sel_year=sel_year, sel_form=sel_form, years=[str(r['y']) for r in years_rows] or [str(datetime.now().year)], msg=msg, pending_dups=session.get('pending_bulk_dups', []), status_labels=status_labels)
+  
 @app.route('/school_info')
 def school_info():
     if 'user_id' not in session:
@@ -944,6 +1216,348 @@ def ensure_multischool_tables(conn):
         )
     """)
     conn.commit()
+
+@app.route('/necta_results', methods=['GET', 'POST'])
+def necta_results():
+    if 'user_id' not in session:
+        return redirect(url_for('login'))
+    conn = get_db()
+    sid = session['school_id']
+    school = conn.execute("SELECT * FROM schools WHERE id=?", (sid,)).fetchone()
+
+    for ddl in [
+        """CREATE TABLE IF NOT EXISTS necta_candidates (
+            id INTEGER PRIMARY KEY AUTOINCREMENT,
+            school_id INTEGER,
+            centre_no TEXT,
+            exam_year TEXT,
+            cno TEXT,
+            full_name TEXT
+        )""",
+        """CREATE TABLE IF NOT EXISTS necta_results_archive (
+            id INTEGER PRIMARY KEY AUTOINCREMENT,
+            school_id INTEGER,
+            centre_no TEXT,
+            exam_type TEXT,
+            exam_year TEXT,
+            fetched_title TEXT,
+            cno TEXT,
+            sex TEXT,
+            aggt TEXT,
+            div_val TEXT,
+            subjects TEXT
+        )"""
+    ]:
+        try:
+            conn.execute(ddl)
+            conn.commit()
+        except Exception:
+            try:
+                conn._conn.rollback()
+            except Exception:
+                pass
+
+    if request.args.get('download_template') == '1':
+        sample_cno = (request.args.get('centre_no') or (school['necta_reg_no'] if school else '') or 'S3218').strip().upper()
+        headers = ['CNO (Namba ya Mtihani)', 'CANDIDATE NAME (Jina Kamili)']
+        sample_rows = [
+            [f'{sample_cno}/0001', 'JINA LA MTAHINIWA WA KWANZA'],
+            [f'{sample_cno}/0002', 'JINA LA MTAHINIWA WA PILI']
+        ]
+        excel_io = build_styled_excel(headers, sample_rows, sheet_name="NECTA_Names", unlock_from_col=1)
+        conn.close()
+        return send_file(
+            excel_io,
+            mimetype='application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
+            as_attachment=True,
+            download_name=f"NECTA_Candidates_Template_{sample_cno}.xlsx"
+        )
+
+    query_in = (request.form.get('centre_no') or request.args.get('centre_no') or (school['necta_reg_no'] if school else '') or '').strip()
+    exam_type = (request.form.get('exam_type') or request.args.get('exam_type') or 'csee').strip().lower()
+    exam_year = (request.form.get('exam_year') or request.args.get('exam_year') or str(datetime.now().year - 1)).strip()
+    act = request.form.get('action', 'fetch')
+    load_saved = (request.args.get('load_saved') == '1')
+
+    results_rows = []
+    div_summary = {'I': 0, 'II': 0, 'III': 0, 'IV': 0, '0': 0}
+    err_msg = ''
+    ok_msg = ''
+    fetched_title = ''
+    resolved_cno = query_in.upper()
+
+    if request.method == 'POST' and act == 'upload_necta_names':
+        f_up = request.files.get('names_file')
+        up_cno = (request.form.get('up_centre_no') or resolved_cno or 'S3218').strip().upper()
+        up_yr = (request.form.get('up_exam_year') or exam_year).strip()
+        if f_up and f_up.filename:
+            try:
+                import pandas as pd
+                fname = f_up.filename.lower()
+                df = pd.read_csv(f_up) if fname.endswith('.csv') else pd.read_excel(f_up)
+                df.columns = [str(c).strip().upper() for c in df.columns]
+                cno_col = next((c for c in df.columns if any(k in c for k in ('CNO', 'CAND', 'EXAM', 'NAMBA', 'INDEX'))), df.columns[0])
+                name_col = next((c for c in df.columns if any(k in c for k in ('NAME', 'JINA', 'STUDENT', 'MTAHINIWA'))), df.columns[1] if len(df.columns) > 1 else df.columns[0])
+
+                saved_c = 0
+                for _, row in df.iterrows():
+                    raw_c = str(row.get(cno_col, '') or '').strip().upper()
+                    raw_n = str(row.get(name_col, '') or '').strip().upper()
+                    if not raw_c or raw_c == 'NAN' or not raw_n or raw_n == 'NAN':
+                        continue
+                    if '/' not in raw_c and raw_c.isdigit():
+                        raw_c = f"{up_cno}/{raw_c.zfill(4)}"
+                    conn.execute("DELETE FROM necta_candidates WHERE school_id=? AND exam_year=? AND cno=?", (sid, up_yr, raw_c))
+                    conn.execute(
+                        "INSERT INTO necta_candidates (school_id, centre_no, exam_year, cno, full_name) VALUES (?,?,?,?,?)",
+                        (sid, up_cno, up_yr, raw_c, raw_n)
+                    )
+                    saved_c += 1
+                conn.commit()
+                ok_msg = f"✅ Majina {saved_c} ya kituo {up_cno} ({up_yr}) yamehifadhiwa milele kwenye database!"
+                resolved_cno = up_cno
+                exam_year = up_yr
+                load_saved = True
+            except Exception as e:
+                err_msg = f"⚠️ Hitilafu wakati wa kusoma faili la majina: {str(e)}"
+    
+    def build_name_map(target_cno, target_yr):
+        nm = {}
+        for st in conn.execute("SELECT reg_no, full_name FROM students WHERE school_id=?", (sid,)).fetchall():
+            r_clean = str(st['reg_no'] or '').upper().strip()
+            if r_clean:
+                nm[r_clean] = st['full_name']
+        for cd in conn.execute("SELECT cno, full_name FROM necta_candidates WHERE school_id=? AND exam_year=?", (sid, target_yr)).fetchall():
+            c_clean = str(cd['cno'] or '').upper().strip()
+            if c_clean:
+                nm[c_clean] = cd['full_name']
+                if '/' in c_clean:
+                    nm[f"{target_cno}/{c_clean.split('/')[-1]}"] = cd['full_name']
+        return nm 
+        
+    if request.method == 'POST' and act == 'upload_necta_html':
+        f_htm = request.files.get('necta_html_file')
+        up_cno = (request.form.get('htm_centre_no') or resolved_cno or 'S3218').strip().upper()
+        up_tp = (request.form.get('htm_exam_type') or exam_type).strip().lower()
+        up_yr = (request.form.get('htm_exam_year') or exam_year).strip()
+        if f_htm and f_htm.filename:
+            try:
+                from bs4 import BeautifulSoup
+                raw_html = f_htm.read().decode('utf-8', errors='ignore')
+                soup = BeautifulSoup(raw_html, 'html.parser')
+                h_tag = soup.find(['h1', 'h2', 'h3', 'font'])
+                fetched_title = h_tag.get_text(" ", strip=True) if h_tag else f"{up_cno} - {up_tp.upper()} {up_yr}"
+                name_map = build_name_map(up_cno, up_yr)
+                parsed = []
+                for tr in soup.find_all('tr'):
+                    cols = [td.get_text(" ", strip=True) for td in tr.find_all(['td', 'th'])]
+                    if len(cols) >= 5 and '/' in cols[0]:
+                        cno = cols[0].upper().strip()
+                        sex = cols[1].upper().strip()
+                        aggt = cols[2].strip()
+                        div_v = cols[3].upper().strip()
+                        sub_str = cols[-1].strip()
+                        matched_name = cols[4].strip() if len(cols) >= 6 else ''
+                        if not matched_name or matched_name.upper() in ('F', 'M', 'S', 'P'):
+                            matched_name = name_map.get(cno) or '-'
+                        parsed.append((cno, matched_name, sex, aggt, div_v, sub_str))
+                if parsed:
+                    conn.execute(
+                        "DELETE FROM necta_results_archive WHERE school_id=? AND centre_no=? AND exam_type=? AND exam_year=?",
+                        (sid, up_cno, up_tp, up_yr)
+                    )
+                    for cno, m_name, sex, aggt, div_v, sub_str in parsed:
+                        conn.execute(
+                            """INSERT INTO necta_results_archive
+                               (school_id, centre_no, exam_type, exam_year, fetched_title, cno, sex, aggt, div_val, subjects)
+                               VALUES (?,?,?,?,?,?,?,?,?,?)""",
+                            (sid, up_cno, up_tp, up_yr, fetched_title, cno, sex, aggt, div_v, sub_str)
+                        )
+                        if div_v in div_summary:
+                            div_summary[div_v] += 1
+                        results_rows.append({
+                            'cno': cno, 'name': m_name, 'sex': sex,
+                            'aggt': aggt, 'div': div_v, 'subjects': sub_str
+                        })
+                    conn.commit()
+                    resolved_cno, exam_type, exam_year = up_cno, up_tp, up_yr
+                    ok_msg = f"✅ Matokeo {len(parsed)} kutoka faili la NECTA yamesomwa na kuhifadhiwa milele kwenye database!"
+                else:
+                    err_msg = "⚠️ Faili hilo halikuwa na jedwali la matokeo ya NECTA."
+            except Exception as e:
+                err_msg = f"⚠️ Hitilafu kusoma faili la NECTA: {str(e)}"
+
+    if request.method == 'POST' and act == 'fetch' and query_in:
+        import re, requests, urllib3
+        from bs4 import BeautifulSoup
+        urllib3.disable_warnings(urllib3.exceptions.InsecureRequestWarning)
+
+        last_err = ['']
+        def fetch_necta_url(target_url):
+            try:
+                r = requests.get(
+                    target_url,
+                    headers={'User-Agent': 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36'},
+                    verify=False,
+                    timeout=20
+                )
+                if r.status_code == 200:
+                    return r.text
+                last_err[0] = f"HTTP {r.status_code}"
+                return ''
+            except Exception as ex:
+                last_err[0] = str(ex)[:65]
+                return ''
+
+        clean_q = query_in.strip().lower().replace('.', '')
+
+        if not re.match(r'^[sp]\d{4}$', clean_q):
+            first_ch = clean_q[0] if clean_q and clean_q[0].isalpha() else 'a'
+            idx_urls = [
+                f"https://matokeo.necta.go.tz/results/{exam_year}/{exam_type}/index.htm",
+                f"https://matokeo.necta.go.tz/results/{exam_year}/{exam_type}/index_{first_ch}.htm",
+                f"https://matokeo.necta.go.tz/results/{exam_year}/{exam_type}/index.htm",
+                f"https://matokeo.necta.go.tz/results/{exam_year}/{exam_type}/index_{first_ch}.htm",
+                f"https://matokeo.necta.go.tz/results/{exam_year}/{exam_type}/index.htm",
+                f"https://matokeo.necta.go.tz/results/{exam_year}/{exam_type}/index_{first_ch}.htm"
+            ]
+            found_code = ''
+            q_nospace = query_in.upper().replace(' ', '')
+            for iu in idx_urls:
+                idx_html = fetch_necta_url(iu)
+                if idx_html:
+                    s_idx = BeautifulSoup(idx_html, 'html.parser')
+                    for a_tag in s_idx.find_all('a', href=True):
+                        txt_all = a_tag.get_text(" ", strip=True).upper()
+                        if query_in.upper() in txt_all or q_nospace in txt_all.replace(' ', ''):
+                            m_c = re.search(r'([SP]\d{4})', txt_all) or re.search(r'([sp]\d{4})', a_tag['href'])
+                            if m_c:
+                                found_code = m_c.group(1).lower()
+                                break
+                    if found_code:
+                        break
+            if found_code:
+                clean_q = found_code
+                resolved_cno = found_code.upper()
+            else:
+                err_msg = f"⚠️ Shule '{query_in.upper()}' haikupatikana kwenye orodha ya NECTA ({exam_type.upper()} {exam_year}) [{last_err[0]}]."
+
+        if not err_msg:
+            name_map = build_name_map(resolved_cno, exam_year)
+            up_q = clean_q.upper()
+            urls_to_try = [
+                f"https://matokeo.necta.go.tz/results/{exam_year}/{exam_type}/results/{clean_q}.htm",
+                f"https://matokeo.necta.go.tz/results/{exam_year}/{exam_type}/results/{clean_q}.htm",
+                f"https://matokeo.necta.go.tz/results/{exam_year}/{exam_type}/results/{clean_q}.htm",
+                f"https://matokeo.necta.go.tz/results/{exam_year}/{exam_type}/{clean_q}.htm",
+                f"https://matokeo.necta.go.tz/results/{exam_year}/{exam_type}/{clean_q}.htm",
+                f"https://matokeo.necta.go.tz/results/{exam_year}/{exam_type}/results/{up_q}.htm",
+                f"https://matokeo.necta.go.tz/results/{exam_year}/{exam_type}/results/{up_q}.htm"
+            ]
+            html_text = ''
+            for u in urls_to_try:
+                txt = fetch_necta_url(u)
+                if txt and '<table' in txt.lower():
+                    html_text = txt
+                    break
+
+            if not html_text:
+                load_saved = True
+                err_msg = f"⚠️ Haikuweza kuunganisha NECTA ({last_err[0]}); inakagua kumbukumbu za database za {resolved_cno} ({exam_year})..."
+            else:
+                soup = BeautifulSoup(html_text, 'html.parser')
+                h_tag = soup.find(['h1', 'h2', 'h3', 'font'])
+                fetched_title = h_tag.get_text(" ", strip=True) if h_tag else f"{resolved_cno} - {exam_type.upper()} {exam_year}"
+
+                parsed = []
+                for tr in soup.find_all('tr'):
+                    cols = [td.get_text(" ", strip=True) for td in tr.find_all(['td', 'th'])]
+                    if len(cols) >= 4 and '/' in cols[0]:
+                        cno = cols[0].upper().strip()
+                        sex = cols[1].upper().strip()
+                        # FTNA (Form 2) ina safu 4: CNO, SEX, DIV, SUBJECTS (haina AGGT)
+                        if len(cols) == 4:
+                            aggt = '-'
+                            div_v = cols[2].upper().strip()
+                            sub_str = cols[3].strip()
+                            matched_name = name_map.get(cno) or '-'
+                        else:
+                            aggt = cols[2].strip()
+                            div_v = cols[3].upper().strip()
+                            sub_str = cols[-1].strip()
+                            matched_name = cols[4].strip() if len(cols) >= 6 else ''
+                            if not matched_name or matched_name.upper() in ('F', 'M', 'S', 'P'):
+                                matched_name = name_map.get(cno) or '-'
+                        parsed.append((cno, matched_name, sex, aggt, div_v, sub_str))
+
+                    conn.execute(
+                        "DELETE FROM necta_results_archive WHERE school_id=? AND centre_no=? AND exam_type=? AND exam_year=?",
+                        (sid, resolved_cno, exam_type, exam_year)
+                    )
+                    for cno, m_name, sex, aggt, div_v, sub_str in parsed:
+                        conn.execute(
+                            """INSERT INTO necta_results_archive
+                               (school_id, centre_no, exam_type, exam_year, fetched_title, cno, sex, aggt, div_val, subjects)
+                               VALUES (?,?,?,?,?,?,?,?,?,?)""",
+                            (sid, resolved_cno, exam_type, exam_year, fetched_title, cno, sex, aggt, div_v, sub_str)
+                        )
+                        if div_v in div_summary:
+                            div_summary[div_v] += 1
+                        results_rows.append({
+                            'cno': cno, 'name': m_name, 'sex': sex,
+                            'aggt': aggt, 'div': div_v, 'subjects': sub_str
+                        })
+                    conn.commit()
+                    ok_msg = f"✅ Matokeo ya {resolved_cno} ({exam_type.upper()} {exam_year}) yamevutwa na kuhifadhiwa kwenye database milele!"
+                else:
+                    err_msg = "⚠️ Ukurasa wa NECTA umefunguka lakini muundo wa jedwali haukuwa na safu za watahiniwa."
+
+    if load_saved and resolved_cno:
+        arch = conn.execute(
+            """SELECT * FROM necta_results_archive
+               WHERE school_id=? AND centre_no=? AND exam_type=? AND exam_year=?
+               ORDER BY id ASC""",
+            (sid, resolved_cno, exam_type, exam_year)
+        ).fetchall()
+        if arch:
+            err_msg = ''
+            fetched_title = arch[0]['fetched_title'] or f"{resolved_cno} - {exam_type.upper()} {exam_year} (Saved Archive)"
+            name_map = build_name_map(resolved_cno, exam_year)
+            for a in arch:
+                dv = (a['div_val'] or '').upper()
+                if dv in div_summary:
+                    div_summary[dv] += 1
+                results_rows.append({
+                    'cno': a['cno'],
+                    'name': name_map.get(a['cno']) or '-',
+                    'sex': a['sex'],
+                    'aggt': a['aggt'],
+                    'div': dv,
+                    'subjects': a['subjects']
+                })
+
+    saved_archives = conn.execute(
+        """SELECT centre_no, exam_type, exam_year, COUNT(*) AS cnt
+           FROM necta_results_archive WHERE school_id=?
+           GROUP BY centre_no, exam_type, exam_year
+           ORDER BY exam_year DESC, centre_no ASC""",
+        (sid,)
+    ).fetchall()
+
+    conn.close()
+    return render_template(
+        'necta_results.html',
+        school=school,
+        centre_no=resolved_cno,
+        exam_type=exam_type,
+        exam_year=exam_year,
+        results_rows=results_rows,
+        div_summary=div_summary,
+        fetched_title=fetched_title,
+        err_msg=err_msg,
+        ok_msg=ok_msg,
+        saved_archives=saved_archives
+    )
 
 @app.route('/super_admin', methods=['GET', 'POST'])
 def super_admin():
@@ -1518,12 +2132,29 @@ def school_setup():
     subjects = conn.execute("SELECT * FROM subjects WHERE school_id=? ORDER BY code ASC", (sid,)).fetchall()
     
     all_regions = sorted([r.replace('_', ' ').upper() for r in dir(tanzania) if not r.startswith('_')]) if tanzania else ['ARUSHA', 'DAR ES SALAAM', 'DODOMA', 'GEITA', 'IRINGA', 'KAGERA', 'KATAVI', 'KIGOMA', 'KILIMANJARO', 'LINDI', 'MANYARA', 'MARA', 'MBEYA', 'MOROGORO', 'MTWARA', 'MWANZA', 'NJOMBE', 'PWANI', 'RUKWA', 'RUVUMA', 'SHINYANGA', 'SIMIYU', 'SINGIDA', 'SONGWE', 'TABORA', 'TANGA']
+
+    locations = conn.execute("SELECT * FROM school_locations WHERE school_id=? ORDER BY village ASC, sub_village ASC", (sid,)).fetchall()
+    streams = conn.execute("SELECT * FROM school_settings WHERE school_id=? AND setting_type='STREAM' ORDER BY value ASC", (sid,)).fetchall()
+    combinations = conn.execute("SELECT * FROM school_settings WHERE school_id=? AND setting_type='COMBINATION' ORDER BY value ASC", (sid,)).fetchall()
+    teachers = conn.execute("SELECT id, full_name FROM users WHERE school_id=? AND role NOT IN ('SUPER_ADMIN', 'PARENT') ORDER BY full_name ASC", (sid,)).fetchall()
+    c_teachers = conn.execute("SELECT ct.*, u.full_name FROM class_teachers ct JOIN users u ON ct.teacher_id=u.id WHERE ct.school_id=? ORDER BY ct.form_level ASC, ct.stream ASC", (sid,)).fetchall()
+    t_subjects = conn.execute("SELECT ts.*, u.full_name, s.name AS subject_name FROM teacher_subjects ts JOIN users u ON ts.teacher_id=u.id JOIN subjects s ON ts.subject_id=s.id WHERE ts.school_id=? ORDER BY u.full_name ASC", (sid,)).fetchall()
+    students = conn.execute("SELECT id, reg_no, full_name, form_level, stream, combination FROM students WHERE school_id=? AND status='ACTIVE' ORDER BY form_level ASC, full_name ASC", (sid,)).fetchall()
+
+    stu_subs_rows = conn.execute("SELECT ss.student_id, s.id AS sub_id, s.code, s.name FROM student_subjects ss JOIN subjects s ON ss.subject_id=s.id WHERE s.school_id=?", (sid,)).fetchall()
+    stu_subs_map = {}
+    for r in stu_subs_rows:
+        k = str(r['student_id'])
+        stu_subs_map.setdefault(k, []).append({'id': r['sub_id'], 'code': r['code'], 'name': r['name']})
+
     conn.close()
-    return render_template('school_setup.html', school=school, subjects=subjects, locations=locations, streams=streams,
-                           combinations=combinations, teachers=teachers, students=students, c_teachers=c_teachers,
-                           t_subjects=t_subjects, all_regions=all_regions, master_subjects=master_subjects,
-                           active_tab=active_tab, stu_subs_map=stu_subs_map, st_filter=st_filter,
-                           sub_view=sub_view, msg=msg)
+    return render_template('school_setup.html', school=school, active_tab=active_tab,
+                           master_subjects=master_subjects, subjects=subjects,
+                           all_regions=all_regions, locations=locations,
+                           streams=streams, combinations=combinations,
+                           teachers=teachers, c_teachers=c_teachers,
+                           t_subjects=t_subjects, students=students,
+                           stu_subs_map=stu_subs_map, msg=msg)
     
 # ==============================================================================
 # SEHEMU YA 5: WANAFUNZI (STUDENTS)
@@ -1607,45 +2238,562 @@ def students():
 def sajili_shule_redirect():
     return redirect(url_for('school_setup'))
 
-@app.route('/admitted_students', methods=['GET', 'POST'])
-def admitted_students():
-    if 'user_id' not in session:
-        return redirect(url_for('login'))
-    conn = get_db()
-    sid = session['school_id']
-    ensure_admission_columns(conn)
-    school = conn.execute("SELECT * FROM schools WHERE id=?", (sid,)).fetchone()
+    # ==========================================================================
+    # SECTION 1: SAFU MPYA ZA DATABASE (UZITO, UREFU, UMBALI, CHETI, NIDA, PICHA)
+    # ==========================================================================
+    for col_ddl in [
+        "ALTER TABLE students ADD COLUMN weight_kg TEXT DEFAULT ''",
+        "ALTER TABLE students ADD COLUMN height_cm TEXT DEFAULT ''",
+        "ALTER TABLE students ADD COLUMN distance_km TEXT DEFAULT ''",
+        "ALTER TABLE students ADD COLUMN birth_cert_no TEXT DEFAULT ''",
+        "ALTER TABLE students ADD COLUMN parent_nida TEXT DEFAULT ''",
+        "ALTER TABLE students ADD COLUMN photo_url TEXT DEFAULT ''"
+    ]:
+        try:
+            conn.execute(col_ddl)
+            conn.commit()
+        except Exception:
+            try:
+                conn._conn.rollback()
+            except Exception:
+                pass
 
-    sel_year = request.args.get('year', 'ALL').strip() or 'ALL'
-    sel_form = request.args.get('form_filter', 'ALL').strip() or 'ALL'
+    # ==========================================================================
+    # SECTION 2: LEBO ZA HALI (STATUS LABELS) ZINAZOWEZA KUHAKIKIWA NA MKUU
+    # ==========================================================================
+    import json
+    default_labels = {
+        'ATTENDED': 'ATTENDED',
+        'ACTIVE': 'ACTIVE',
+        'TRANSFERRED': 'TRANSFERRED',
+        'DROPPED': 'DROPPED',
+        'DECEASED': 'DECEASED',
+        'COMPLETED': 'COMPLETED',
+        'AMEHAMIA': 'AMEHAMIA'
+    }
+    lbl_row = conn.execute(
+        "SELECT value FROM school_settings WHERE school_id=? AND setting_type='ADM_STATUS_LABELS'",
+        (sid,)
+    ).fetchone()
+    status_labels = default_labels.copy()
+    if lbl_row and lbl_row['value']:
+        try:
+            status_labels.update(json.loads(lbl_row['value']))
+        except Exception:
+            pass
 
+    def lookup_location_distance(vil_txt, sub_txt):
+        v_clean = str(vil_txt or '').strip().upper()
+        s_clean = str(sub_txt or '').strip().upper()
+        if s_clean:
+            row_l = conn.execute(
+                "SELECT distance_km FROM school_locations WHERE school_id=? AND UPPER(TRIM(sub_village))=? LIMIT 1",
+                (sid, s_clean)
+            ).fetchone()
+            if row_l and row_l['distance_km'] is not None:
+                return str(row_l['distance_km'])
+        if v_clean:
+            row_l = conn.execute(
+                "SELECT distance_km FROM school_locations WHERE school_id=? AND UPPER(TRIM(village))=? LIMIT 1",
+                (sid, v_clean)
+            ).fetchone()
+            if row_l and row_l['distance_km'] is not None:
+                return str(row_l['distance_km'])
+        return ''
+
+    def normalize_form_lvl(raw_f):
+        s = str(raw_f or '').strip().upper().replace('.', '').replace('-', ' ')
+        if any(k in s for k in ('FOUR', 'F4', 'FORM 4', 'IV')) or s == '4':
+            return 'Form Four'
+        if any(k in s for k in ('THREE', 'F3', 'FORM 3', 'III')) or s == '3':
+            return 'Form Three'
+        if any(k in s for k in ('TWO', 'F2', 'FORM 2', 'II')) or s == '2':
+            return 'Form Two'
+        if 'COMPLET' in s:
+            return 'COMPLETED'
+        return 'Form One'
+
+    # ==========================================================================
+    # SECTION 3: SHERIA YA VIDATO F1-F4 (FORM 4 IKIMALIZA -> F4=ATTENDED & ACTIVE)
+    # ==========================================================================
+    def compute_f1_f4_statuses(form_lvl, main_status='ACTIVE'):
+        st = (main_status or 'ACTIVE').upper()
+        if form_lvl == 'Form One':
+            return st, '', '', ''
+        if form_lvl == 'Form Two':
+            return 'ATTENDED', st, '', ''
+        if form_lvl == 'Form Three':
+            return 'ATTENDED', 'ATTENDED', st, ''
+        if form_lvl == 'Form Four':
+            return 'ATTENDED', 'ATTENDED', 'ATTENDED', st
+        if form_lvl == 'COMPLETED':
+            return 'ATTENDED', 'ATTENDED', 'ATTENDED', 'ATTENDED'
+        return st, '', '', ''
+
+
+    def verify_head_password(pwd_input):
+        if not pwd_input:
+            return False
+        from werkzeug.security import check_password_hash
+        admins = conn.execute("SELECT * FROM users WHERE school_id=?", (sid,)).fetchall()
+        for u in admins:
+            r_list = [r.strip().upper() for r in str(u['role'] or '').split(',')]
+            if any(r in ('HEAD', 'ADMIN', 'SUPER_ADMIN') for r in r_list):
+                p_hash = u['password_hash'] if 'password_hash' in u.keys() else (u['password'] if 'password' in u.keys() else '')
+                if not p_hash:
+                    continue
+                try:
+                    if check_password_hash(p_hash, pwd_input):
+                        return True
+                except Exception:
+                    pass
+                if str(p_hash) == str(pwd_input):
+                    return True
+        return False
+
+
+    if request.method == 'POST':
+        act = request.form.get('action', '')
+        if act == 'add_admission':
+            reg_no = request.form.get('reg_no', '').strip().upper()
+            prems_no = request.form.get('prems_number', '').strip().upper()
+            date_adm = request.form.get('date_admitted', '').strip()
+            full_name = request.form.get('full_name', '').strip().upper()
+            gender = request.form.get('gender', 'ME').strip().upper()
+            dob = request.form.get('dob', '').strip()
+            pob = request.form.get('place_of_birth', '').strip().upper()
+            pri_sch = request.form.get('primary_school', '').strip().upper()
+            form_lvl = normalize_form_lvl(request.form.get('form_level', 'Form One'))
+            stream = request.form.get('stream', 'A').strip().upper()
+            transfer_from = request.form.get('transfer_from', '').strip().upper()
+            parent_name = request.form.get('parent_name', '').strip().upper()
+            parent_phone = request.form.get('parent_phone', '').strip()
+            parent_edu = request.form.get('parent_education', '').strip()
+            parent_occ = request.form.get('parent_occupation', '').strip().upper()
+            village = request.form.get('village', '').strip().upper()
+            sub_village = request.form.get('sub_village', '').strip().upper()
+            w_kg = request.form.get('weight_kg', '').strip()
+            h_cm = request.form.get('height_cm', '').strip()
+            dist_km = request.form.get('distance_km', '').strip() or lookup_location_distance(village, sub_village)
+            orphan_st = request.form.get('orphan_status', 'HAPANA').strip()
+            disab_st = request.form.get('disability_status', 'HAPANA').strip()
+            sponsor = request.form.get('sponsor_org', '').strip().upper()
+            adm_year = int(request.form.get('admission_year') or datetime.now().year)
+            f1, f2, f3, f4 = compute_f1_f4_statuses(form_lvl, 'ACTIVE')
+            custom_rem = request.form.get('admission_remarks', '').strip()
+            rem = custom_rem if custom_rem else (f"Amehamia kutoka {transfer_from} mwaka {adm_year} ({form_lvl})" if transfer_from else f"Amesajiliwa {form_lvl} ({adm_year})")
+            try:
+                conn.execute("""
+                    INSERT INTO students (
+                        school_id, reg_no, prems_number, full_name, gender, form_level, stream,
+                        dob, place_of_birth, primary_school, parent_name, parent_phone, parent_education,
+                        parent_occupation, village, sub_village, weight_kg, height_cm, distance_km,
+                        orphan_status, disability_status, sponsor_org, transfer_from, date_admitted,
+                        admission_year, f1_status, f2_status, f3_status, f4_status, admission_remarks, status
+                    ) VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,'ACTIVE')
+                """, (sid, reg_no, prems_no, full_name, gender, form_lvl, stream, dob, pob, pri_sch, parent_name, parent_phone, parent_edu, parent_occ, village, sub_village, w_kg, h_cm, dist_km, orphan_st, disab_st, sponsor, transfer_from, date_adm, adm_year, f1, f2, f3, f4, rem))
+                conn.commit()
+                msg = f"✅ Mwanafunzi {full_name} ({reg_no}) amesajiliwa kwenye {form_lvl}!"
+            except Exception as e:
+                msg = f"⚠️ Hitilafu: {str(e)}"
+
+        elif act == 'delete_selected':
+            head_pwd = request.form.get('head_password', '').strip()
+            ids = [x for x in request.form.getlist('selected_ids') if str(x).strip()]
+            if not verify_head_password(head_pwd):
+                msg = "🔒 KOSA: Password ya Mkuu wa Shule si sahihi! Kufuta wanafunzi kumesitishwa."
+            elif not ids:
+                msg = "⚠️ Weka tiki kwenye checkbox za wanafunzi unaotaka kuwafuta kwanza."
+            else:
+                ph = ','.join(['?'] * len(ids))
+                stu_tables = ['marks', 'results', 'student_marks', 'assessment_marks', 'student_subjects', 'attendance', 'fee_payments']
+                for tbl in stu_tables:
+                    try:
+                        conn.execute(f"DELETE FROM {tbl} WHERE student_id IN ({ph})", ids)
+                    except Exception:
+                        try:
+                            conn._conn.rollback()
+                        except Exception:
+                            pass
+
+                conn.execute(f"DELETE FROM students WHERE school_id=? AND id IN ({ph})", [sid] + ids)
+
+                # Safisha mabaki yote yatima ya wanafunzi na walimu waliofutwa kwenye database
+                for tbl in stu_tables:
+                    try:
+                        conn.execute(f"DELETE FROM {tbl} WHERE student_id NOT IN (SELECT id FROM students)")
+                    except Exception:
+                        try:
+                            conn._conn.rollback()
+                        except Exception:
+                            pass
+
+                for t_tbl, col_n in [('teacher_subjects', 'teacher_id'), ('teacher_subjects', 'user_id'), ('class_teachers', 'teacher_id'), ('class_teachers', 'user_id')]:
+                    try:
+                        conn.execute(f"DELETE FROM {t_tbl} WHERE {col_n} NOT IN (SELECT id FROM users)")
+                    except Exception:
+                        try:
+                            conn._conn.rollback()
+                        except Exception:
+                            pass
+
+                conn.commit()
+                msg = f"🗑️ Wanafunzi {len(ids)} wamefutwa kabisa kwenye database pamoja na mabaki yote yatima!"
+       
+
+        elif act == 'bulk_status_update':
+            ids = request.form.getlist('selected_ids')
+            new_st = request.form.get('bulk_new_status', '').strip().upper()
+            rem_note = request.form.get('bulk_status_remark', '').strip()
+            if not ids:
+                msg = "⚠️ Weka tiki kwenye checkbox za wanafunzi unaotaka kuwabadilishia Status."
+            elif new_st in ('ACTIVE', 'DROPPED', 'TRANSFERRED', 'DECEASED', 'COMPLETED'):
+                ph = ','.join(['?'] * len(ids))
+                for rw in conn.execute(f"SELECT id, form_level, admission_remarks FROM students WHERE school_id=? AND id IN ({ph})", [sid] + ids).fetchall():
+                    f1, f2, f3, f4 = compute_f1_f4_statuses(rw['form_level'], new_st)
+                    conn.execute("UPDATE students SET status=?, f1_status=?, f2_status=?, f3_status=?, f4_status=?, admission_remarks=? WHERE id=? AND school_id=?",
+                                 (new_st, f1, f2, f3, f4, rem_note or rw['admission_remarks'] or new_st, rw['id'], sid))
+                conn.commit()
+                msg = f"✅ Status ya wanafunzi {len(ids)} imebadilishwa kuwa {new_st}!"
+        elif act == 'update_full_student':
+            stu_id = request.form.get('student_id')
+            old = conn.execute("SELECT * FROM students WHERE id=? AND school_id=?", (stu_id, sid)).fetchone()
+            if old:
+                def keep_or_new(field_name, upper_case=False, default_fallback=''):
+                    val = request.form.get(field_name, '').strip()
+                    if not val:
+                        old_v = old[field_name] if field_name in old.keys() and old[field_name] is not None else default_fallback
+                        return str(old_v).strip()
+                    return val.upper() if upper_case else val
+
+                n_reg = keep_or_new('reg_no', True)
+                n_prems = keep_or_new('prems_number', True)
+                n_date = keep_or_new('date_admitted', False)
+                n_name = keep_or_new('full_name', True)
+                n_sex = keep_or_new('gender', True, 'ME')
+                n_dob = keep_or_new('dob', False)
+                n_pob = keep_or_new('place_of_birth', True)
+                n_pri = keep_or_new('primary_school', True)
+                raw_f = request.form.get('form_level', '').strip()
+                n_form = normalize_form_lvl(raw_f) if raw_f else old['form_level']
+                n_str = keep_or_new('stream', True, 'A')
+                n_pname = keep_or_new('parent_name', True)
+                n_pphone = keep_or_new('parent_phone', False)
+                n_pedu = keep_or_new('parent_education', False)
+                n_pocc = keep_or_new('parent_occupation', True)
+                n_vil = keep_or_new('village', True)
+                n_sub = keep_or_new('sub_village', True)
+                n_w = keep_or_new('weight_kg', False)
+                n_h = keep_or_new('height_cm', False)
+                n_dist = keep_or_new('distance_km', False) or lookup_location_distance(n_vil, n_sub)
+                n_orp = keep_or_new('orphan_status', False, 'HAPANA')
+                n_dis = keep_or_new('disability_status', False, 'HAPANA')
+                n_spo = keep_or_new('sponsor_org', True)
+                n_st = keep_or_new('status', True, 'ACTIVE')
+                n_rem = keep_or_new('admission_remarks', False)
+                f1, f2, f3, f4 = compute_f1_f4_statuses(n_form, n_st)
+
+                conn.execute("""
+                    UPDATE students SET
+                        reg_no=?, prems_number=?, date_admitted=?, full_name=?, gender=?,
+                        dob=?, place_of_birth=?, primary_school=?, form_level=?, stream=?,
+                        parent_name=?, parent_phone=?, parent_education=?, parent_occupation=?,
+                        village=?, sub_village=?, weight_kg=?, height_cm=?, distance_km=?,
+                        orphan_status=?, disability_status=?, sponsor_org=?, status=?,
+                        f1_status=?, f2_status=?, f3_status=?, f4_status=?, admission_remarks=?
+                    WHERE id=? AND school_id=?
+                """, (
+                    n_reg, n_prems, n_date, n_name, n_sex, n_dob, n_pob, n_pri, n_form, n_str,
+                    n_pname, n_pphone, n_pedu, n_pocc, n_vil, n_sub, n_w, n_h, n_dist,
+                    n_orp, n_dis, n_spo, n_st, f1, f2, f3, f4, n_rem, stu_id, sid
+                ))
+                conn.commit()
+                msg = f"✅ Taarifa za {n_name} zimesasishwa!"
+ 
+        elif act in ('bulk_upload_admission', 'confirm_bulk_duplicates'):
+            import pandas as pd, json
+            pending_rows = []
+            decision = request.form.get('dup_decision', 'SKIP').strip().upper()
+
+            if act == 'bulk_upload_admission':
+                f = request.files.get('excel_file')
+                if f and f.filename:
+                    df = pd.read_excel(f).fillna('')
+                    df.columns = [str(c).strip().upper() for c in df.columns]
+                    for _, r in df.iterrows():
+                        r_no = str(r.get('ADM NO', '')).strip().upper()
+                        fname = str(r.get('JINA LA MWANAFUNZI', '')).strip().upper()
+                        if not r_no or not fname:
+                            continue
+                        vil_v = str(r.get('KIJIJI', '')).strip().upper()
+                        sub_v = str(r.get('KITONGOJI', '')).strip().upper()
+                        pending_rows.append({
+                            'reg_no': r_no,
+                            'prems_number': str(r.get('PREMS NO', '')).strip().upper(),
+                            'date_admitted': str(r.get('TAREHE YA KUPOKELEWA', '')).strip(),
+                            'full_name': fname,
+                            'gender': str(r.get('JINSI', 'ME')).strip().upper(),
+                            'dob': str(r.get('TAREHE YA KUZALIWA', '')).strip(),
+                            'place_of_birth': str(r.get('MAHALI ALIPOZALIWA', '')).strip().upper(),
+                            'primary_school': str(r.get('SHULE YA MSINGI', '')).strip().upper(),
+                            'form_level': normalize_form_lvl(r.get('KIDATO', 'Form One')),
+                            'stream': str(r.get('MKONDO', 'A')).strip().upper(),
+                            'admission_year': int(r.get('MWAKA') or datetime.now().year),
+                            'transfer_from': str(r.get('SHULE ALIYOTOKA', '')).strip().upper(),
+                            'parent_name': str(r.get('JINA LA MZAZI', '')).strip().upper(),
+                            'parent_phone': str(r.get('SIMU YA MZAZI', '')).strip(),
+                            'parent_education': str(r.get('ELIMU YA MZAZI', '')).strip(),
+                            'parent_occupation': str(r.get('KAZI YA MZAZI', '')).strip().upper(),
+                            'village': vil_v,
+                            'sub_village': sub_v,
+                            'weight_kg': str(r.get('UZITO (KG)', r.get('UZITO', r.get('WEIGHT', '')))).strip(),
+                            'height_cm': str(r.get('UREFU (CM)', r.get('UREFU', r.get('HEIGHT', '')))).strip(),
+                            'distance_km': str(r.get('UMBALI (KM)', r.get('UMBALI', r.get('DISTANCE', '')))).strip() or lookup_location_distance(vil_v, sub_v),
+                            'orphan_status': str(r.get('YATIMA', 'HAPANA')).strip(),
+                            'disability_status': str(r.get('ULEMAVU', 'HAPANA')).strip(),
+                            'sponsor_org': str(r.get('SHIRIKA', '')).strip().upper(),
+                            'admission_remarks': str(r.get('REMARKS', '')).strip()
+                        })
+            else:
+                raw_json = request.form.get('staged_duplicates_json', '[]')
+                try:
+                    pending_rows = json.loads(raw_json)
+                except Exception:
+                    pending_rows = []
+            existing_stus = conn.execute("SELECT id, reg_no, prems_number, full_name FROM students WHERE school_id=?", (sid,)).fetchall()
+            exact_3_blocked = []
+            partial_dups = []
+            added_cnt = 0
+
+            for item in pending_rows:
+                i_reg = item['reg_no']
+                i_prems = item['prems_number']
+                i_name = ' '.join(item['full_name'].split())
+
+                match_type = ''
+                for ex in existing_stus:
+                    e_reg = str(ex['reg_no'] or '').strip().upper()
+                    e_prems = str(ex['prems_number'] or '').strip().upper()
+                    e_name = ' '.join(str(ex['full_name'] or '').strip().upper().split())
+
+                    same_reg = bool(i_reg and e_reg and i_reg == e_reg)
+                    same_prems = bool(i_prems and e_prems and i_prems == e_prems)
+                    same_name = bool(i_name and e_name and i_name == e_name)
+
+                    if same_reg and same_prems and same_name:
+                        match_type = 'EXACT_3'
+                        break
+                    elif same_reg or same_prems or same_name:
+                        reasons = []
+                        if same_name: reasons.append("Majina Matatu")
+                        if same_prems: reasons.append("PREMS NO")
+                        if same_reg: reasons.append("ADM NO")
+                        match_type = 'PARTIAL:' + ', '.join(reasons)
+
+                if match_type == 'EXACT_3':
+                    exact_3_blocked.append(f"{i_name} ({i_reg})")
+                    continue
+
+                if match_type.startswith('PARTIAL:') and act == 'bulk_upload_admission':
+                    item['dup_reason'] = match_type.replace('PARTIAL:', '')
+                    partial_dups.append(item)
+                    continue
+
+                if match_type.startswith('PARTIAL:') and act == 'confirm_bulk_duplicates' and decision == 'SKIP':
+                    continue
+
+                flvl = item['form_level']
+                ayr = item['admission_year']
+                tfrom = item['transfer_from']
+                rem = item['admission_remarks'] or (f"Amehamia kutoka {tfrom} ({ayr})" if tfrom else f"Amesajiliwa {flvl} ({ayr})")
+                f1, f2, f3, f4 = compute_f1_f4_statuses(flvl, 'ACTIVE')
+                conn.execute("""
+                    INSERT INTO students (
+                        school_id, reg_no, prems_number, date_admitted, full_name, gender, dob,
+                        place_of_birth, primary_school, form_level, stream, transfer_from,
+                        parent_name, parent_phone, parent_education, parent_occupation,
+                        village, sub_village, weight_kg, height_cm, distance_km,
+                        orphan_status, disability_status, sponsor_org,
+                        admission_year, f1_status, f2_status, f3_status, f4_status, admission_remarks, status
+                    ) VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,'ACTIVE')
+                """, (
+                    sid, i_reg, i_prems, item['date_admitted'], i_name, item['gender'], item['dob'],
+                    item['place_of_birth'], item['primary_school'], flvl, item['stream'], tfrom,
+                    item['parent_name'], item['parent_phone'], item['parent_education'], item['parent_occupation'],
+                    item['village'], item['sub_village'], item['weight_kg'], item['height_cm'], item['distance_km'],
+                    item['orphan_status'], item['disability_status'], item['sponsor_org'], ayr, f1, f2, f3, f4, rem
+                ))
+                added_cnt += 1
+
+            conn.commit()
+            if partial_dups:
+                session['pending_bulk_dups'] = partial_dups
+            else:
+                session.pop('pending_bulk_dups', None)
+
+            parts_msg = [f"📤 Wanafunzi {added_cnt} wamepakiwa."]
+            if exact_3_blocked:
+                parts_msg.append(f"⛔ WAMEKATALIWA (ADM NO, PREMS NO na Majina vyote 3 vinafanana — hakiki taarifa zao): {', '.join(exact_3_blocked[:5])}.")
+            if partial_dups:
+                parts_msg.append(f"⚠️ Wanafunzi {len(partial_dups)} wana baadhi ya taarifa zinazofanana — tafadhali amua chini kama upakie au uruke!")
+            msg = " ".join(parts_msg)
+
+        elif act == 'upload_sis_pool':
+            f = request.files.get('sis_file')
+            if f and f.filename:
+                import pandas as pd
+                df = pd.read_excel(f).fillna('')
+                cnt = 0
+                for _, r in df.iterrows():
+                    p_no = str(r.get('PREMS NO', '')).strip().upper()
+                    fname = str(r.get('JINA LA MWANAFUNZI', '')).strip().upper()
+                    if not fname:
+                        continue
+                    conn.execute("""
+                        INSERT INTO sis_form_one_pool (
+                            school_id, prems_number, full_name, gender, dob, primary_school,
+                            parent_name, parent_phone, village, sub_village, admission_year, is_admitted
+                        ) VALUES (?,?,?,?,?,?,?,?,?,?,?,0)
+                    """, (
+                        sid, p_no, fname, str(r.get('JINSI', 'ME')).strip().upper(),
+                        str(r.get('TAREHE YA KUZALIWA', '')).strip(),
+                        str(r.get('SHULE YA MSINGI ALIYOHITIMU', '')).strip().upper(),
+                        str(r.get('JINA LA MZAZI', '')).strip().upper(),
+                        str(r.get('SIMU YA MZAZI', '')).strip(),
+                        str(r.get('KIJIJI', '')).strip().upper(),
+                        str(r.get('KITONGOJI', '')).strip().upper(),
+                        int(r.get('MWAKA') or datetime.now().year)
+                    ))
+                    cnt += 1
+                conn.commit()
+                msg = f"🎓 Wanafunzi {cnt} wa SIS Form One wamepakiwa!"
+
+        elif act == 'admit_from_sis':
+            pool_id = request.form.get('pool_id')
+            p_row = conn.execute("SELECT * FROM sis_form_one_pool WHERE id=? AND school_id=?", (pool_id, sid)).fetchone()
+            if p_row and not p_row['is_admitted']:
+                yr = p_row['admission_year'] or datetime.now().year
+                tot_cnt = conn.execute("SELECT COUNT(*) AS c FROM students WHERE school_id=?", (sid,)).fetchone()['c'] + 1
+                reg_code = (school['reg_number'] or 'S2878').replace('.', '').upper()
+                auto_adm = f"{reg_code}/{tot_cnt:04d}/{yr}"
+                today_str = datetime.now().strftime('%Y-%m-%d')
+                dist_v = lookup_location_distance(p_row['village'], p_row['sub_village'])
+                rem = f"Amesajiliwa Form One ({yr}) kutoka {p_row['primary_school'] or 'Shule ya Msingi'}"
+                conn.execute("""
+                    INSERT INTO students (
+                        school_id, reg_no, prems_number, date_admitted, full_name, gender, dob,
+                        primary_school, form_level, stream, parent_name, parent_phone,
+                        village, sub_village, distance_km, admission_year, f1_status, admission_remarks, status
+                    ) VALUES (?,?,?,?,?,?,?,?,'Form One','A',?,?,?,?,?,?,?,'ACTIVE',?,'ACTIVE')
+                """, (
+                    sid, auto_adm, p_row['prems_number'], today_str, p_row['full_name'],
+                    p_row['gender'], p_row['dob'], p_row['primary_school'],
+                    p_row['parent_name'], p_row['parent_phone'], p_row['village'],
+                    p_row['sub_village'], dist_v, yr, rem
+                ))
+                conn.execute("UPDATE sis_form_one_pool SET is_admitted=1 WHERE id=?", (pool_id,))
+                conn.commit()
+                msg = f"✅ {p_row['full_name']} amekubaliwa (ADMITTED) kwa Namba {auto_adm}!"
+
+        elif act == 'promote_smart':
+            head_pwd = request.form.get('head_password', '').strip()
+            if not verify_head_password(head_pwd):
+                msg = "🔒 KOSA: Password ya Mkuu wa Shule si sahihi! Kupandisha vidato kumesitishwa."
+            else:
+                ids = [x for x in request.form.getlist('selected_ids') if str(x).strip()]
+                f_filter = request.form.get('filter_form', 'ALL').strip()
+                y_filter = request.form.get('filter_year', 'ALL').strip()
+                next_map = {'Form One': 'Form Two', 'Form Two': 'Form Three', 'Form Three': 'Form Four', 'Form Four': 'COMPLETED'}
+                if ids:
+                    ph = ','.join(['?'] * len(ids))
+                    targets = conn.execute(f"SELECT id, form_level FROM students WHERE school_id=? AND status='ACTIVE' AND id IN ({ph})", [sid] + ids).fetchall()
+                elif f_filter and f_filter != 'ALL':
+                    q_p = "SELECT id, form_level FROM students WHERE school_id=? AND status='ACTIVE' AND form_level=?"
+                    p_list = [sid, f_filter]
+                    if y_filter and y_filter != 'ALL':
+                        q_p += " AND CAST(COALESCE(admission_year, 2026) AS TEXT)=?"
+                        p_list.append(y_filter)
+                    targets = conn.execute(q_p, tuple(p_list)).fetchall()
+                else:
+                    targets = []
+                    msg = "⚠️ Chagua Kidato kwenye kichujio au weka tiki kwenye checkbox kwanza kabla ya kupandisha!"
+
+                if targets:
+                    p_cnt = 0
+                    for t in targets:
+                        if t['form_level'] == 'Form Four':
+                            conn.execute(
+                                "UPDATE students SET f1_status='ATTENDED', f2_status='ATTENDED', f3_status='ATTENDED', f4_status='ATTENDED', admission_remarks='ACTIVE', status='ACTIVE' WHERE id=? AND school_id=?",
+                                (t['id'], sid)
+                            )
+                            p_cnt += 1
+                        else:
+                            nxt = next_map.get(t['form_level'])
+                            if nxt:
+                                f1, f2, f3, f4 = compute_f1_f4_statuses(nxt, 'ACTIVE')
+                                conn.execute(
+                                    "UPDATE students SET form_level=?, status='ACTIVE', f1_status=?, f2_status=?, f3_status=?, f4_status=?, admission_remarks='ACTIVE' WHERE id=? AND school_id=?",
+                                    (nxt, f1, f2, f3, f4, t['id'], sid)
+                                )
+                                p_cnt += 1
+                    conn.commit()
+                    
+                    msg = f"🎓 Wanafunzi {p_cnt} wamepandishwa kidato kikamilifu kwa idhini ya Mkuu wa Shule!"
+
+        elif act == 'demote_smart':
+            head_pwd = request.form.get('head_password', '').strip()
+            if not verify_head_password(head_pwd):
+                msg = "🔒 KOSA: Password ya Mkuu wa Shule si sahihi! Kurudisha nyuma kumesitishwa."
+            else:
+                ids = [x for x in request.form.getlist('selected_ids') if str(x).strip()]
+                single_id = request.form.get('single_student_id', '').strip()
+                if single_id and single_id not in ids:
+                    ids.append(single_id)
+                demote_mode = request.form.get('demote_mode', 'REPEATER').strip().upper()
+                prev_map = {'Form Two': 'Form One', 'Form Three': 'Form Two', 'Form Four': 'Form Three', 'COMPLETED': 'Form Four'}
+                if not ids:
+                    msg = "⚠️ Chagua mwanafunzi au weka tiki kwenye checkbox za wanaorudishwa nyuma."
+                else:
+                    ph = ','.join(['?'] * len(ids))
+                    targets = conn.execute(f"SELECT id, form_level FROM students WHERE school_id=? AND id IN ({ph})", [sid] + ids).fetchall()
+                    d_cnt = 0
+                    for t in targets:
+                        prv = prev_map.get(t['form_level'])
+                        if prv:
+                            f1, f2, f3, f4 = compute_f1_f4_statuses(prv, 'ACTIVE')
+                            rem_val = 'REPEATER' if demote_mode == 'REPEATER' else 'ACTIVE'
+                            conn.execute(
+                                "UPDATE students SET form_level=?, status='ACTIVE', f1_status=?, f2_status=?, f3_status=?, f4_status=?, admission_remarks=? WHERE id=? AND school_id=?",
+                                (prv, f1, f2, f3, f4, rem_val, t['id'], sid)
+                            )
+                            d_cnt += 1
+                    conn.commit()
+                    msg = f"🔄 Wanafunzi {d_cnt} wamerudishwa kidato cha nyuma (Remarks: {'REPEATER' if demote_mode=='REPEATER' else 'ACTIVE'})!"
+
+    sel_year = request.args.get('year', 'ALL')
+    sel_form = request.args.get('form', 'ALL')
     query = "SELECT * FROM students WHERE school_id=?"
     params = [sid]
-    if sel_year != 'ALL':
+    if sel_year and sel_year != 'ALL':
         query += " AND CAST(COALESCE(admission_year, 2026) AS TEXT)=?"
         params.append(sel_year)
-    if sel_form != 'ALL':
+    if sel_form and sel_form != 'ALL':
         query += " AND form_level=?"
         params.append(sel_form)
-    query += " ORDER BY admission_year DESC, form_level ASC, reg_no ASC"
+    query += " ORDER BY reg_no ASC"
 
     students_list = conn.execute(query, tuple(params)).fetchall()
+    sis_pool = conn.execute("SELECT * FROM sis_form_one_pool WHERE school_id=? AND is_admitted=0 ORDER BY full_name ASC", (sid,)).fetchall()
     years_rows = conn.execute("SELECT DISTINCT COALESCE(admission_year, 2026) AS y FROM students WHERE school_id=? ORDER BY y DESC", (sid,)).fetchall()
     conn.close()
 
-    return render_template(
-        'admitted_students.html',
-        school=school,
-        students=students_list,
-        sel_year=sel_year,
-        sel_form=sel_form,
-        years=[str(r['y']) for r in years_rows] or [str(datetime.now().year)]
-    )
+    return render_template('admission_book.html', school=school, students=students_list, sis_pool=sis_pool, sel_year=sel_year, sel_form=sel_form, years=[str(r['y']) for r in years_rows] or [str(datetime.now().year)], msg=msg)
+
 
 def build_styled_excel(headers, rows, sheet_name="Sheet1", unlock_from_col=None):
     import io
     from openpyxl import Workbook
-    from openpyxl.styles import Font, PatternFill, Alignment, Border, Side
+    from openpyxl.styles import Font, PatternFill, Alignment, Border, Side, Protection
     from openpyxl.utils import get_column_letter
 
     wb = Workbook()
@@ -1658,7 +2806,7 @@ def build_styled_excel(headers, rows, sheet_name="Sheet1", unlock_from_col=None)
     hdr_font = Font(bold=True, color='FFFFFF', size=11)
     body_font = Font(color='0F172A', size=10.5)
 
-    # 1. Andika Vichwa (Headers)
+    # 1. Andika Vichwa (Headers) - Vimefungwa (Locked) visiharibiwe
     ws.append(headers)
     for col_idx, h_val in enumerate(headers, start=1):
         c = ws.cell(row=1, column=col_idx)
@@ -1666,9 +2814,9 @@ def build_styled_excel(headers, rows, sheet_name="Sheet1", unlock_from_col=None)
         c.font = hdr_font
         c.alignment = Alignment(horizontal='center', vertical='center', wrap_text=True)
         c.border = cell_border
-        c.protection = c.protection.copy(locked=True)
+        c.protection = Protection(locked=True)
 
-    # 2. Andika Data & Weka Borders + Lock
+    # 2. Andika Data & Weka Borders + Fungua Seli Zinazoruhusiwa
     for r_idx, r_data in enumerate(rows, start=2):
         ws.append(list(r_data))
         for col_idx in range(1, len(headers) + 1):
@@ -1677,9 +2825,16 @@ def build_styled_excel(headers, rows, sheet_name="Sheet1", unlock_from_col=None)
             c.border = cell_border
             c.alignment = Alignment(vertical='center', wrap_text=True)
             is_unlocked = (unlock_from_col is not None and col_idx >= unlock_from_col)
-            c.protection = c.protection.copy(locked=not is_unlocked)
+            c.protection = Protection(locked=not is_unlocked)
 
-    # 3. Tanua Kila Safu (Auto-Fit Column Width) Kulingana na Urefu wa Header / Data
+    # Fungua mistari 200 ya ziada chini ikiwa karatasi imeruhusiwa kujazwa
+    if unlock_from_col is not None:
+        start_extra = len(rows) + 2
+        for r_idx in range(start_extra, start_extra + 200):
+            for col_idx in range(unlock_from_col, len(headers) + 1):
+                ws.cell(row=r_idx, column=col_idx).protection = Protection(locked=False)
+
+    # 3. Tanua Kila Safu (Auto-Fit Column Width)
     for col_idx, h_val in enumerate(headers, start=1):
         max_len = len(str(h_val or ''))
         for r_idx in range(2, len(rows) + 2):
@@ -1696,6 +2851,7 @@ def build_styled_excel(headers, rows, sheet_name="Sheet1", unlock_from_col=None)
     wb.save(out)
     out.seek(0)
     return out
+
 
 @app.route('/students/download_excel')
 def download_students_excel():
@@ -2963,7 +4119,15 @@ def send_tz_sms(conn, sid, phone, message_text, sms_type='GENERAL'):
             req.add_header('Authorization', auth_header)
             with urllib.request.urlopen(req, timeout=15) as resp:
                 resp_txt = resp.read().decode('utf-8', errors='ignore')
-                status_res = f"SENT ({resp.status}): {resp_txt[:55]}"
+                try:
+                    j_res = json.loads(resp_txt)
+                    msg_id = ''
+                    if isinstance(j_res.get('messages'), list) and j_res['messages']:
+                        msg_id = j_res['messages'][0].get('messageId', '')
+                    status_res = f"SENT: ✅ Ujumbe umetumwa kikamilifu kwenda {fmt_phone} (Inasubiri kupokelewa kwenye simu | ID: {msg_id})"
+                except Exception:
+                    status_res = f"SENT: ✅ Ujumbe umetumwa kikamilifu kwenda {fmt_phone}"
+
         except urllib.error.HTTPError as he:
             err_body = he.read().decode('utf-8', errors='ignore')
             status_res = f"FAILED ({he.code}) [{url}]: {err_body[:75]}"
@@ -2977,73 +4141,50 @@ def send_tz_sms(conn, sid, phone, message_text, sms_type='GENERAL'):
 @app.route('/api/sms_balance')
 def api_sms_balance():
     if 'user_id' not in session:
-        return jsonify({'ok': False, 'error': 'Hujaridhishwa'})
+        return jsonify({'ok': False, 'error': 'Hujaingia kwenye mfumo'})
     conn = get_db()
-    sid = session['school_id']
-    cfg = conn.execute("SELECT * FROM sms_settings WHERE school_id=?", (sid,)).fetchone()
+    cfg = conn.execute("SELECT * FROM sms_settings WHERE school_id=?", (session['school_id'],)).fetchone()
     conn.close()
 
-    if not cfg or not cfg['api_url'] or not cfg['api_key']:
-        return jsonify({'ok': False, 'error': 'Weka API URL na API Key kwenye Mipangilio ya SMS kwanza.'})
+    if not cfg or not cfg['api_key']:
+        return jsonify({'ok': False, 'error': 'Weka API URL na API Key kwenye Mipangilio ya SMS (Panga Shule Tab 6)'})
 
     try:
         import urllib.request, urllib.error, json, base64
-        raw_url = cfg['api_url'].strip().lower()
-        raw_key = cfg['api_key'].strip()
-
-        if ':' in raw_key and not raw_key.startswith('Basic ') and not raw_key.startswith('Bearer '):
-            b64 = base64.b64encode(raw_key.encode('utf-8')).decode('utf-8')
-            auth_header = f"Basic {b64}"
-        elif raw_key.startswith('Basic ') or raw_key.startswith('Bearer '):
-            auth_header = raw_key
-        else:
-            auth_header = f"Basic {raw_key}"
-
+        raw_url = (cfg['api_url'] or 'https://messaging-service.co.tz').strip().lower()
         if 'beem.africa' in raw_url:
             bal_url = 'https://beem.africa'
         else:
             bal_url = 'https://messaging-service.co.tz'
 
+        raw_key = cfg['api_key'].strip()
+        if ':' in raw_key and not raw_key.startswith('Basic '):
+            auth_header = 'Basic ' + base64.b64encode(raw_key.encode('utf-8')).decode('utf-8')
+        elif raw_key.startswith('Basic '):
+            auth_header = raw_key
+        else:
+            auth_header = 'Basic ' + raw_key
+
         req = urllib.request.Request(bal_url, method='GET')
         req.add_header('Accept', 'application/json')
-        req.add_header('Content-Type', 'application/json')
         req.add_header('User-Agent', 'Mozilla/5.0')
         req.add_header('Authorization', auth_header)
+
         with urllib.request.urlopen(req, timeout=12) as resp:
             raw_txt = resp.read().decode('utf-8', errors='ignore').strip()
             if not raw_txt:
-                return jsonify({'ok': False, 'error': 'Seva imerudisha jibu tupu'})
-            
-            try:
-                data = json.loads(raw_txt)
-            except Exception:
-                return jsonify({'ok': True, 'balance': raw_txt[:80]})
-
-            bal = None
-            if isinstance(data, dict):
-                if data.get('display'):
-                    bal = data['display']
-                    if data.get('default_balance') is not None and 'SMS' not in str(bal).upper():
-                        bal = f"{bal} (~{data['default_balance']} SMS)"
-                elif data.get('default_balance') is not None:
-                    bal = f"{data['default_balance']} SMS"
-                elif data.get('sms_balance') is not None:
-                    bal = f"{data['sms_balance']}"
-                elif 'data' in data and isinstance(data['data'], dict):
-                    bal = data['data'].get('credit_balance') or data['data'].get('sms_balance')
-                
-                if not bal:
-                    bal = json.dumps(data)
-            else:
-                bal = str(data)
-
-            return jsonify({'ok': True, 'balance': bal})
+                return jsonify({'ok': False, 'error': 'Seva ya SMS imerudisha jibu tupu (hakiki API Key yako)'})
+            data = json.loads(raw_txt)
+            if 'display' in data or 'sms_balance' in data:
+                bal_txt = data.get('display') or f"{data.get('sms_balance')} SMS"
+                return jsonify({'ok': True, 'balance': bal_txt})
+            if 'data' in data and isinstance(data['data'], dict) and 'credit_balance' in data['data']:
+                return jsonify({'ok': True, 'balance': f"{data['data']['credit_balance']} SMS"})
+            return jsonify({'ok': False, 'error': str(data.get('message', 'Salio halikupatikana'))})
     except urllib.error.HTTPError as he:
-        err_b = he.read().decode('utf-8', errors='ignore')
-        return jsonify({'ok': False, 'error': f'HTTP {he.code}: {err_b[:65]}'})
+        return jsonify({'ok': False, 'error': f'Kosa la API ({he.code}): Hakiki Username:Password au API Key'})
     except Exception as e:
-        return jsonify({'ok': False, 'error': f'Tatizo: {str(e)[:65]}'})
-    
+        return jsonify({'ok': False, 'error': f'Tatizo la salio: {str(e)[:65]}'})
 
 def get_necta_division(best7_pts, sub_count):
     if sub_count < 7: return 'INCOMPLETE'
@@ -3059,12 +4200,14 @@ def reports():
         return redirect(url_for('login'))
     conn = get_db()
     sid = session['school_id']
+
     school = conn.execute("SELECT * FROM schools WHERE id=?", (sid,)).fetchone()
     u_role = session.get('role', '')
     cur_yr = datetime.now().year
 
     msg = request.args.get('msg', '')
-    rtab = request.args.get('rtab', 'monthly')  # monthly, midterm, term_exam, overall, other
+    rtab = request.args.get('rtab', 'home')  # home, monthly, test, midterm, term_exam, overall, other, ct_remarks, char_tab, ht_remarks, sms_tab
+    sms_page = max(1, int(request.args.get('sms_page', 1) or 1))
     r_year = request.args.get('r_year', '')
     r_term = request.args.get('r_term', '')
     r_form = request.args.get('r_form', '')
@@ -3084,6 +4227,126 @@ def reports():
 
     if request.method == 'POST':
         act = request.form.get('action', '')
+        if act == 'save_sms_settings':
+            a_url = request.form.get('api_url', '').strip()
+            a_key = request.form.get('api_key', '').strip()
+            s_id = request.form.get('sender_id', 'NEXTSMS').strip().upper()
+            ex_cfg = conn.execute("SELECT school_id FROM sms_settings WHERE school_id=?", (sid,)).fetchone()
+            if ex_cfg:
+                conn.execute("UPDATE sms_settings SET api_url=?, api_key=?, sender_id=? WHERE school_id=?", (a_url, a_key, s_id, sid))
+            else:
+                conn.execute("INSERT INTO sms_settings (school_id, api_url, api_key, sender_id) VALUES (?,?,?,?)", (sid, a_url, a_key, s_id))
+            conn.commit()
+            return redirect(url_for('reports', rtab='sms_tab', msg="✅ Mipangilio ya SMS imehifadhiwa kikamilifu!"))
+
+        elif act == 'send_bulk_sms':
+            t_grp = request.form.get('target_group', 'SINGLE')
+            s_ph = request.form.get('single_phone', '').strip()
+            m_txt = request.form.get('sms_message', '').strip()
+            if m_txt:
+                if t_grp == 'SINGLE':
+                    ok, st_msg = send_tz_sms(conn, sid, s_ph, m_txt, 'DIRECT')
+                    conn.commit()
+                    clean_msg = st_msg.replace("SENT: ", "")
+                    return redirect(url_for('reports', rtab='sms_tab', msg=clean_msg))
+
+                else:
+                    q_s = "SELECT parent_phone FROM students WHERE school_id=? AND status='ACTIVE' AND parent_phone IS NOT NULL AND parent_phone!=''"
+                    p_s = [sid]
+                    if t_grp != 'ALL':
+                        q_s += " AND form_level=?"
+                        p_s.append(t_grp)
+                    rows_p = conn.execute(q_s, tuple(p_s)).fetchall()
+                    sent_c = 0
+                    for rp in rows_p:
+                        ok, _ = send_tz_sms(conn, sid, rp['parent_phone'], m_txt, t_grp.upper())
+                        if ok:
+                            sent_c += 1
+                    conn.commit()
+                    return redirect(url_for('reports', rtab='sms_tab', msg=f"✅ SMS zimetumwa kwa wazazi {sent_c} kati ya {len(rows_p)}!"))
+  
+        elif act == 'send_result_sms_batch':
+            if not can_view_ht:
+                return redirect(url_for('reports', rtab=rtab, r_year=r_year, r_term=r_term, r_form=r_form, r_stream=r_stream, msg="⛔ Mkuu wa Shule na Admin pekee ndio wanaoruhusiwa kutuma SMS!"))
+            selected_items = request.form.getlist('res_sms_item')
+            sent_c = 0
+            for item_str in selected_items:
+                if '||' in item_str:
+                    ph_val, msg_val = item_str.split('||', 1)
+                    ok, _ = send_tz_sms(conn, sid, ph_val.strip(), msg_val.strip(), 'MATOKEO')
+                    if ok:
+                        sent_c += 1
+            conn.commit()
+            ret_tab = request.form.get('return_rtab', 'overall')
+            return redirect(url_for('reports', rtab=ret_tab, r_year=r_year, r_term=r_term, r_form=r_form, r_stream=r_stream, exam_id=sel_exam_id, msg=f"✅ Ujumbe wa matokeo umetumwa kwa wazazi {sent_c} kati ya {len(selected_items)} walioteuliwa!"))
+ 
+        elif act == 'check_sms_delivery':
+            cfg = conn.execute("SELECT * FROM sms_settings WHERE school_id=?", (sid,)).fetchone()
+            if cfg and cfg['api_key']:
+                import urllib.request, json, base64, re
+                raw_key = cfg['api_key'].strip()
+                if ':' in raw_key and not raw_key.startswith('Basic '):
+                    auth_header = 'Basic ' + base64.b64encode(raw_key.encode('utf-8')).decode('utf-8')
+                elif raw_key.startswith('Basic '):
+                    auth_header = raw_key
+                else:
+                    auth_header = 'Basic ' + raw_key
+
+                # Vuta ripoti zote za hivi karibuni kutoka NextSMS kwa ombi moja
+                reps_by_id = {}
+                reps_by_phone = {}
+                for ep in (
+                    "https://messaging-service.co.tz",
+                    "https://messaging-service.co.tz"
+                ):
+                    try:
+                        req = urllib.request.Request(ep, method='GET')
+                        req.add_header('Accept', 'application/json')
+                        req.add_header('User-Agent', 'Mozilla/5.0')
+                        req.add_header('Authorization', auth_header)
+                        with urllib.request.urlopen(req, timeout=10) as resp:
+                            d = json.loads(resp.read().decode('utf-8', errors='ignore'))
+                            items = d.get('results') or d.get('reports') or d.get('data') or []
+                            if isinstance(items, list) and items:
+                                for it in items:
+                                    mid_v = str(it.get('messageId') or it.get('id') or '').strip()
+                                    to_v = str(it.get('to') or '').strip()
+                                    st_obj = it.get('status') if isinstance(it.get('status'), dict) else {}
+                                    g_name = str(st_obj.get('groupName') or st_obj.get('name') or it.get('status') or '').upper()
+                                    desc = str(st_obj.get('description') or g_name)
+                                    if mid_v:
+                                        reps_by_id[mid_v] = (g_name, desc)
+                                    if to_v and to_v not in reps_by_phone:
+                                        reps_by_phone[to_v] = (g_name, desc)
+                                break
+                    except Exception:
+                        continue
+
+                recent_logs = conn.execute(
+                    "SELECT id, phone, status FROM sms_logs WHERE school_id=? ORDER BY id DESC LIMIT 30",
+                    (sid,)
+                ).fetchall()
+                deliv_cnt = 0
+                for lg in recent_logs:
+                    m = re.search(r'ID:\s*([A-Za-z0-9_-]+)', lg['status'] or '')
+                    mid = m.group(1) if m else ''
+                    info = reps_by_id.get(mid) or reps_by_phone.get(str(lg['phone'] or '').strip())
+                    if info:
+                        g_name, desc = info
+                        id_tag = f" | ID: {mid}" if mid else ""
+                        if 'DELIVER' in g_name:
+                            new_st = f"SENT: ✅ UMEPOKELEWA Kwenye Simu ({desc}){id_tag}"
+                            deliv_cnt += 1
+                        elif any(x in g_name for x in ('UNDELIVER', 'EXPIRE', 'REJECT', 'FAIL')):
+                            new_st = f"FAILED: ❌ HAUJAPOKELEWA / Simu Imezimwa ({desc}){id_tag}"
+                        else:
+                            new_st = f"SENT: ⏳ Bado Unatumwa ({desc}){id_tag}"
+                        conn.execute("UPDATE sms_logs SET status=? WHERE id=?", (new_st, lg['id']))
+                conn.commit()
+                return redirect(url_for('reports', rtab='sms_tab', msg=f"🔄 Ukaguzi umekamilika: Jumbe {deliv_cnt} zimethibitishwa kupokelewa kwenye simu za wazazi!"))
+            return redirect(url_for('reports', rtab='sms_tab', msg="⚠️ Weka kwanza mipangilio ya SMS."))
+
+               
         ex_id_p = int(request.form.get('exam_id', 0) or 0)
         fm_p = request.form.get('form_level', r_form)
 
@@ -3491,8 +4754,26 @@ def reports():
         centre_stats = {'reg': {'M': 0, 'F': 0, 'T': 0}, 'sat': {'M': 0, 'F': 0, 'T': 0}, 'abs': {'M': 0, 'F': 0, 'T': 0}, 'passed': 0, 'failed': 0, 'pass_pct': 0, 'i_iii_pct': 0, 'gpa': '0.0000'}
         sub_analysis, best_10, poor_10 = [], [], []
         closing_date, opening_date = '', ''
+    
+    # Futa kiotomatiki historia ya SMS iliyozidi siku 30 (mwezi mmoja)
+    try:
+        conn.execute("DELETE FROM sms_logs WHERE school_id=? AND sent_at < datetime('now', '-30 days')", (sid,))
+        conn.commit()
+    except Exception:
+        pass
+
+    sms_page = max(1, int(request.args.get('sms_page', 1) or 1))
+    sms_cfg = conn.execute("SELECT * FROM sms_settings WHERE school_id=?", (sid,)).fetchone()
+    total_sms_row = conn.execute("SELECT COUNT(*) AS cnt FROM sms_logs WHERE school_id=?", (sid,)).fetchone()
+    total_sms_logs = total_sms_row['cnt'] if total_sms_row else 0
+    sms_offset = (sms_page - 1) * 30
+    sms_logs = conn.execute("SELECT * FROM sms_logs WHERE school_id=? ORDER BY id DESC LIMIT 30 OFFSET ?", (sid, sms_offset)).fetchall()
+    has_next_sms = (sms_offset + 30) < total_sms_logs
+
     conn.close()
-    return render_template('assessment_results.html', school=school, rtab=rtab, r_year=r_year, r_term=r_term,
+    return render_template('assessment_results.html', school=school, sms_cfg=sms_cfg,
+                           sms_logs=sms_logs, sms_page=sms_page, has_next_sms=has_next_sms,
+                           total_sms_logs=total_sms_logs, rtab=rtab, r_year=r_year, r_term=r_term,
                            r_form=r_form, r_stream=r_stream, r_gender=r_gender, sort_mode=sort_mode,
                            avail_years=avail_years, avail_forms=avail_forms, avail_terms=avail_terms,
                            streams_list=streams_list, matching_exams=matching_exams, active_exam=active_exam,

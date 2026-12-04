@@ -3,3 +3,5 @@ gunicorn==22.0.0
 werkzeug==3.0.3
 psycopg2-binary
 openpyxl
+requests
+beautifulsoup4
