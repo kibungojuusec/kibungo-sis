@@ -31,34 +31,44 @@
 {% if msg %}
 <div style="background:#dcfce7; border:1.5px solid #16a34a; color:#14532d; padding:11px 14px; border-radius:8px; margin-bottom:12px; font-weight:bold;">{{ msg }}</div>
 {% endif %}
-
+<!-- =========================================================================
+     SECTION 1: BANGO LA WANAFUNZI WANAOSOMA (LINALOONYESHA ME, KE & JUMLA)
+     ========================================================================= -->
+{% set me_cnt = students | selectattr('gender', 'in', ['ME', 'M']) | list | length %}
+{% set ke_cnt = students | selectattr('gender', 'in', ['KE', 'F']) | list | length %}
 <div class="stu-banner">
     <div style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:10px;">
         <div>
             <h2 style="margin:0; font-size:18px;">👨‍🎓 {{ school['name'] }} — {{ 'ACTIVE STUDENTS LIST' if is_en else 'ORODHA YA WANAFUNZI WANAOSOMA (ACTIVE)' }}</h2>
-            <p style="margin:3px 0 0 0; font-size:12px; color:#cbd5e1;">
-                Kidato: <strong style="color:#fde047;">{{ f_form }}</strong> | Jumla: <strong style="color:#86efac;">{{ students|length }}</strong>
+            <p style="margin:5px 0 0 0; font-size:12.5px; color:#cbd5e1; display:flex; gap:12px; flex-wrap:wrap;">
+                <span>Kidato: <strong style="color:#fde047;">{{ f_form }}</strong></span>
+                <span>|</span>
+                <span>👦 Wavulana (ME): <strong style="color:#7dd3fc;">{{ me_cnt }}</strong></span>
+                <span>|</span>
+                <span>👧 Wasichana (KE): <strong style="color:#f9a8d4;">{{ ke_cnt }}</strong></span>
+                <span>|</span>
+                <span>📊 Jumla: <strong style="color:#86efac;">{{ students|length }}</strong></span>
             </p>
         </div>
-        {% set u_roles = session.get('role', '').upper() %}
-        {% if 'ADMIN' in u_roles or 'HEAD' in u_roles %}
-        <div style="display:flex; gap:8px; flex-wrap:wrap;">
-            <a href="/students/download_excel?form_filter={{ '' if f_form=='ALL' else f_form }}" class="btn" style="background:#10b981; color:white; font-weight:bold; text-decoration:none; padding:7px 12px; border-radius:6px;">📥 Download Excel</a>
-            <a href="/admission_book" class="btn" style="background:#f59e0b; color:#0f172a; font-weight:bold; text-decoration:none; padding:7px 12px; border-radius:6px;">📘 Fungua Admission Book</a>
-        </div>
-        {% endif %}
-
     </div>
 </div>
 
-<!-- VITUFE VYA KUCHAGUA KIDATO VYENYE MVUTO -->
-<div class="form-pills">
-    <a href="/students?form_level=ALL&stream={{ f_stream }}&gender={{ f_gender }}&sort_mode={{ sort_mode }}" class="form-pill {{ 'active' if f_form=='ALL' else '' }}">🏫 Vidato Vyote</a>
-    <a href="/students?form_level=Form One&stream={{ f_stream }}&gender={{ f_gender }}&sort_mode={{ sort_mode }}" class="form-pill {{ 'active' if f_form=='Form One' else '' }}">1️⃣ Form One</a>
-    <a href="/students?form_level=Form Two&stream={{ f_stream }}&gender={{ f_gender }}&sort_mode={{ sort_mode }}" class="form-pill {{ 'active' if f_form=='Form Two' else '' }}">2️⃣ Form Two</a>
-    <a href="/students?form_level=Form Three&stream={{ f_stream }}&gender={{ f_gender }}&sort_mode={{ sort_mode }}" class="form-pill {{ 'active' if f_form=='Form Three' else '' }}">3️⃣ Form Three</a>
-    <a href="/students?form_level=Form Four&stream={{ f_stream }}&gender={{ f_gender }}&sort_mode={{ sort_mode }}" class="form-pill {{ 'active' if f_form=='Form Four' else '' }}">4️⃣ Form Four</a>
+<!-- =========================================================================
+     SECTION 2: VITUFE VYA VIDATO KUSHOTO + ADMITTED STUDENTS KULIA KABISA
+     ========================================================================= -->
+<div style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:10px; margin-bottom:12px;">
+    <div class="form-pills" style="margin-bottom:0;">
+        <a href="/students?form_level=ALL&stream={{ f_stream }}&gender={{ f_gender }}&sort_mode={{ sort_mode }}" class="form-pill {{ 'active' if f_form=='ALL' else '' }}">🏫 Vidato Vyote</a>
+        <a href="/students?form_level=Form One&stream={{ f_stream }}&gender={{ f_gender }}&sort_mode={{ sort_mode }}" class="form-pill {{ 'active' if f_form=='Form One' else '' }}">1️⃣ Form One</a>
+        <a href="/students?form_level=Form Two&stream={{ f_stream }}&gender={{ f_gender }}&sort_mode={{ sort_mode }}" class="form-pill {{ 'active' if f_form=='Form Two' else '' }}">2️⃣ Form Two</a>
+        <a href="/students?form_level=Form Three&stream={{ f_stream }}&gender={{ f_gender }}&sort_mode={{ sort_mode }}" class="form-pill {{ 'active' if f_form=='Form Three' else '' }}">3️⃣ Form Three</a>
+        <a href="/students?form_level=Form Four&stream={{ f_stream }}&gender={{ f_gender }}&sort_mode={{ sort_mode }}" class="form-pill {{ 'active' if f_form=='Form Four' else '' }}">4️⃣ Form Four</a>
+    </div>
+    <a href="/admitted_students" class="btn" style="background:#0f766e; color:white; font-weight:bold; text-decoration:none; padding:9px 15px; border-radius:8px; box-shadow:0 3px 8px rgba(15,118,110,0.28); white-space:nowrap;">
+        📋 Admitted Students (Miaka Yote)
+    </a>
 </div>
+
 <div class="card" style="margin-bottom:12px; border:1px solid #cbd5e1; border-radius:10px;">
     <form method="GET" action="/students" style="display:flex; gap:10px; flex-wrap:wrap; align-items:end;">
         <input type="hidden" name="form_level" value="{{ f_form }}">

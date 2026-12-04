@@ -1,0 +1,181 @@
+{% extends "base_layout.html" %}
+{% set is_en = (session.get('lang') == 'en') %}
+{% block title %}Student Profile — {{ s['full_name'] }}{% endblock %}
+
+{% block content %}
+<style>
+    .prof-banner {
+        background: linear-gradient(135deg, #0f172a 0%, #1e3a8a 60%, #0f766e 100%);
+        color: white; padding: 18px 22px; border-radius: 12px;
+        box-shadow: 0 6px 18px rgba(15, 23, 42, 0.22); margin-bottom: 16px;
+        display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 12px;
+    }
+    .prof-grid { display: grid; grid-template-columns: 280px 1fr; gap: 16px; align-items: start; }
+    @media (max-width: 820px) { .prof-grid { grid-template-columns: 1fr; } }
+    .prof-card {
+        background: white; border-radius: 12px; border: 1px solid #cbd5e1;
+        padding: 16px; box-shadow: 0 4px 12px rgba(15, 23, 42, 0.05); margin-bottom: 14px;
+    }
+    .prof-card h3 {
+        margin: 0 0 12px 0; font-size: 14.5px; color: #1e3a8a;
+        border-bottom: 1.5px solid #e2e8f0; padding-bottom: 7px;
+    }
+    .avatar-box {
+        width: 150px; height: 150px; border-radius: 50%; margin: 0 auto 12px auto;
+        border: 4px solid #0284c7; overflow: hidden; background: #f1f5f9;
+        display: flex; align-items: center; justify-content: center;
+        font-size: 54px; color: #64748b; box-shadow: 0 4px 12px rgba(2, 132, 199, 0.2);
+    }
+    .avatar-box img { width: 100%; height: 100%; object-fit: cover; }
+    .info-table { width: 100%; border-collapse: collapse; font-size: 12.5px; }
+    .info-table td { padding: 7px 10px; border-bottom: 1px solid #f1f5f9; }
+    .info-table td.lbl { font-weight: 700; color: #475569; width: 34%; background: #f8fafc; }
+    .locked-pill {
+        background: #fef2f2; color: #991b1b; border: 1px solid #fecaca;
+        padding: 2px 7px; border-radius: 5px; font-size: 10.5px; font-weight: 700;
+    }
+</style>
+
+{% if msg %}
+<div style="background:#dcfce7; border:1.5px solid #16a34a; color:#14532d; padding:12px 16px; border-radius:8px; margin-bottom:14px; font-weight:bold;">
+    🔔 {{ msg }}
+</div>
+{% endif %}
+
+<!-- =========================================================================
+     SECTION 1: BANGO LA PROFILE YA MWANAFUNZI
+     ========================================================================= -->
+<div class="prof-banner">
+        {% set u_roles = session.get('role', '').upper() %}
+    <div style="display:flex; gap:8px; flex-wrap:wrap;">
+        {% if 'ADMIN' in u_roles or 'HEAD' in u_roles or 'SUPER_ADMIN' in u_roles %}
+        <button type="button" onclick="document.getElementById('editProfileBox').style.display='block'; window.scrollTo({top: document.getElementById('editProfileBox').offsetTop - 20, behavior:'smooth'});" class="btn" style="background:#f59e0b; color:#0f172a; font-weight:bold; border:none; padding:8px 14px; border-radius:7px; cursor:pointer;">
+            ✏️ Hariri Taarifa za Profile
+        </button>
+        <a href="/admission_book" class="btn" style="background:#ffffff; color:#0f172a; font-weight:bold; text-decoration:none; padding:8px 14px; border-radius:7px;">
+            ⬅️ Rudi Admission Book
+        </a>
+        {% else %}
+        <a href="/admitted_students" class="btn" style="background:#ffffff; color:#0f172a; font-weight:bold; text-decoration:none; padding:8px 14px; border-radius:7px;">
+            ⬅️ Rudi Admitted Students
+        </a>
+        {% endif %}
+    </div>
+
+</div>
+
+<!-- =========================================================================
+     SECTION 2: PICHA YA MWANAFUNZI & MUHTASARI WA VIDATO (KUSHOTO)
+     ========================================================================= -->
+<div class="prof-grid">
+    <div>
+        <div class="prof-card" style="text-align:center; border-top:4px solid #0284c7;">
+            <div class="avatar-box">
+                {% if s['photo_url'] %}
+                <img src="{{ s['photo_url'] }}" alt="{{ s['full_name'] }}">
+                {% else %}
+                <span>{{ '👧' if (s['gender'] or 'ME')=='KE' else '👦' }}</span>
+                {% endif %}
+            </div>
+            <h3 style="border:none; margin:0; padding:0; font-size:15px; color:#0f172a;">{{ s['full_name'] }}</h3>
+            <p style="margin:4px 0 10px 0; font-size:12px; color:#0369a1; font-weight:bold;">{{ s['reg_no'] }}</p>
+            <div style="display:flex; justify-content:center; gap:6px; flex-wrap:wrap; margin-bottom:10px;">
+                <span style="background:#dcfce7; color:#14532d; padding:4px 10px; border-radius:999px; font-size:11px; font-weight:800;">{{ (s['status'] or 'ACTIVE').upper() }}</span>
+                <span style="background:#e0f2fe; color:#075985; padding:4px 10px; border-radius:999px; font-size:11px; font-weight:800;">{{ s['gender'] }}</span>
+            </div>
+            <table class="info-table" style="text-align:left; margin-top:8px;">
+                <tr><td class="lbl">Form One</td><td><strong>{{ s['f1_status'] or '-' }}</strong></td></tr>
+                <tr><td class="lbl">Form Two</td><td><strong>{{ s['f2_status'] or '-' }}</strong></td></tr>
+                <tr><td class="lbl">Form Three</td><td><strong>{{ s['f3_status'] or '-' }}</strong></td></tr>
+                <tr><td class="lbl">Form Four</td><td><strong>{{ s['f4_status'] or '-' }}</strong></td></tr>
+                <tr><td class="lbl">Remarks</td><td><strong>{{ s['admission_remarks'] or 'ACTIVE' }}</strong></td></tr>
+            </table>
+        </div>
+    </div>
+    <!-- =====================================================================
+         SECTION 3: TAARIFA ZOTE ZA ADMISSION BOOK (KULIA)
+         ===================================================================== -->
+    <div>
+        <div class="prof-card" style="border-top:4px solid #1e3a8a;">
+            <h3>📋 1. Taarifa Binafsi, Afya &amp; Makazi ya Mwanafunzi</h3>
+            <table class="info-table">
+                <tr><td class="lbl">Majina Kamili</td><td><strong>{{ s['full_name'] }}</strong> <span class="locked-pill">🔒 Locked</span></td></tr>
+                <tr><td class="lbl">Admission No (ADM NO)</td><td><strong>{{ s['reg_no'] }}</strong> <span class="locked-pill">🔒 Locked</span></td></tr>
+                <tr><td class="lbl">PREMS Number</td><td><strong>{{ s['prems_number'] or '-' }}</strong> <span class="locked-pill">🔒 Locked</span></td></tr>
+                <tr><td class="lbl">Tarehe ya Kupokelewa</td><td>{{ s['date_admitted'] or s['admission_year'] or '-' }}</td></tr>
+                <tr><td class="lbl">Jinsi (Gender)</td><td>{{ s['gender'] }}</td></tr>
+                <tr><td class="lbl">Tarehe &amp; Mahali pa Kuzaliwa</td><td>{{ s['dob'] or '-' }} — {{ s['place_of_birth'] or '-' }}</td></tr>
+                <tr><td class="lbl">Namba ya Cheti cha Kuzaliwa</td><td><strong>{{ s['birth_cert_no'] or '-' }}</strong></td></tr>
+                <tr><td class="lbl">Shule ya Msingi Aliyohitimu</td><td>{{ s['primary_school'] or '-' }}</td></tr>
+                <tr><td class="lbl">Shule Aliyotoka (Uhamisho)</td><td>{{ s['transfer_from'] or 'Mpya (Hakuhamia)' }}</td></tr>
+                <tr><td class="lbl">Kidato &amp; Mkondo wa Sasa</td><td><strong>{{ s['form_level'] }} ({{ s['stream'] or 'A' }})</strong></td></tr>
+                <tr><td class="lbl">Makazi (Kijiji / Kitongoji)</td><td><strong>{{ s['village'] or '-' }} / {{ s['sub_village'] or '-' }}</strong></td></tr>
+                <tr><td class="lbl">Umbali Kutoka Nyumbani</td><td><strong>{{ s['distance_km'] or '-' }} Km</strong></td></tr>
+                <tr><td class="lbl">Afya (Uzito &amp; Urefu)</td><td>Uzito: <strong>{{ s['weight_kg'] or '-' }} Kg</strong> | Urefu: <strong>{{ s['height_cm'] or '-' }} Cm</strong></td></tr>
+                <tr><td class="lbl">Hali ya Ulemavu</td><td><strong>{{ s['disability_status'] or 'HAPANA' }}</strong></td></tr>
+                <tr><td class="lbl">Hali ya Uyatima &amp; Shirika</td><td>Yatima: <strong>{{ s['orphan_status'] or 'HAPANA' }}</strong> | Shirika: <strong>{{ s['sponsor_org'] or '-' }}</strong></td></tr>
+            </table>
+        </div>
+
+        <div class="prof-card" style="border-top:4px solid #0f766e;">
+            <h3>👨‍👩‍👧 2. Taarifa za Mzazi / Mlezi</h3>
+            <table class="info-table">
+                <tr><td class="lbl">Jina la Mzazi / Mlezi</td><td><strong>{{ s['parent_name'] or '-' }}</strong></td></tr>
+                <tr><td class="lbl">Namba ya NIDA ya Mzazi</td><td><strong>{{ s['parent_nida'] or '-' }}</strong></td></tr>
+                <tr><td class="lbl">Namba ya Simu ya Mzazi</td><td><strong>{{ s['parent_phone'] or '-' }}</strong></td></tr>
+                <tr><td class="lbl">Elimu ya Mzazi</td><td>{{ s['parent_education'] or '-' }}</td></tr>
+                <tr><td class="lbl">Kazi ya Mzazi</td><td>{{ s['parent_occupation'] or '-' }}</td></tr>
+            </table>
+        </div>
+
+        <!-- =================================================================
+             SECTION 4: FOMU YA KUHARIRI TAARIFA (BILA JINA, ADM NO & PREMS NO)
+             ================================================================= -->
+        <div id="editProfileBox" class="prof-card" style="display:none; border-top:4px solid #f59e0b; background:#fffbeb;">
+            <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:10px;">
+                <h3 style="margin:0; border:none; color:#b45309;">✏️ Hariri Taarifa za Profile (Jina, ADM NO &amp; PREMS NO Vimefungwa)</h3>
+                <button type="button" onclick="document.getElementById('editProfileBox').style.display='none'" class="btn btn-danger">✖ Funga</button>
+            </div>
+            <form method="POST" enctype="multipart/form-data" style="display:grid; grid-template-columns:repeat(auto-fit, minmax(195px, 1fr)); gap:10px; font-size:12px;">
+                <input type="hidden" name="action" value="update_student_profile">
+
+                <!-- SEHEMU ZILIZOFUNGWA (READONLY) -->
+                <div><label>Majina Kamili 🔒</label><input type="text" value="{{ s['full_name'] }}" readonly style="width:100%; padding:6px; background:#e2e8f0; color:#475569; font-weight:bold;"></div>
+                <div><label>ADM NO 🔒</label><input type="text" value="{{ s['reg_no'] }}" readonly style="width:100%; padding:6px; background:#e2e8f0; color:#475569; font-weight:bold;"></div>
+                <div><label>PREMS NO 🔒</label><input type="text" value="{{ s['prems_number'] or '-' }}" readonly style="width:100%; padding:6px; background:#e2e8f0; color:#475569; font-weight:bold;"></div>
+
+                <!-- PICHA YA MWANAFUNZI -->
+                <div><label>📸 Pakia Picha Mpya (Kutoka Kompyuta/Simu)</label><input type="file" name="photo_file" accept="image/*" style="width:100%; padding:5px; background:white;"></div>
+                <div><label>🔗 Au Kiungo cha Picha (Photo URL / SIS)</label><input type="text" name="photo_url_input" value="{{ s['photo_url'] or '' }}" placeholder="https://..." style="width:100%; padding:6px;"></div>
+
+                <!-- TAARIFA ZINAZOWEZA KUHARIRIWA -->
+                <div><label>Tarehe ya Kupokelewa</label><input type="date" name="date_admitted" value="{{ s['date_admitted'] or '' }}" style="width:100%; padding:6px;"></div>
+                <div><label>Jinsi</label><select name="gender" style="width:100%; padding:6px;"><option value="ME" {{ 'selected' if s['gender']=='ME' else '' }}>ME</option><option value="KE" {{ 'selected' if s['gender']=='KE' else '' }}>KE</option></select></div>
+                <div><label>Tarehe ya Kuzaliwa</label><input type="date" name="dob" value="{{ s['dob'] or '' }}" style="width:100%; padding:6px;"></div>
+                <div><label>Mahali Alipozaliwa</label><input type="text" name="place_of_birth" value="{{ s['place_of_birth'] or '' }}" style="width:100%; padding:6px;"></div>
+                <div><label>Cheti cha Kuzaliwa No</label><input type="text" name="birth_cert_no" value="{{ s['birth_cert_no'] or '' }}" style="width:100%; padding:6px;"></div>
+                <div><label>Shule ya Msingi</label><input type="text" name="primary_school" value="{{ s['primary_school'] or '' }}" style="width:100%; padding:6px;"></div>
+                <div><label>Kidato</label><select name="form_level" style="width:100%; padding:6px;"><option value="Form One" {{ 'selected' if s['form_level']=='Form One' else '' }}>Form One</option><option value="Form Two" {{ 'selected' if s['form_level']=='Form Two' else '' }}>Form Two</option><option value="Form Three" {{ 'selected' if s['form_level']=='Form Three' else '' }}>Form Three</option><option value="Form Four" {{ 'selected' if s['form_level']=='Form Four' else '' }}>Form Four</option><option value="COMPLETED" {{ 'selected' if s['form_level']=='COMPLETED' else '' }}>COMPLETED</option></select></div>
+                <div><label>Mkondo</label><input type="text" name="stream" value="{{ s['stream'] or 'A' }}" style="width:100%; padding:6px;"></div>
+                <div><label>Jina la Mzazi</label><input type="text" name="parent_name" value="{{ s['parent_name'] or '' }}" style="width:100%; padding:6px;"></div>
+                <div><label>NIDA ya Mzazi</label><input type="text" name="parent_nida" value="{{ s['parent_nida'] or '' }}" style="width:100%; padding:6px;"></div>
+                <div><label>Simu ya Mzazi</label><input type="text" name="parent_phone" value="{{ s['parent_phone'] or '' }}" style="width:100%; padding:6px;"></div>
+                <div><label>Elimu ya Mzazi</label><input type="text" name="parent_education" value="{{ s['parent_education'] or '' }}" style="width:100%; padding:6px;"></div>
+                <div><label>Kazi ya Mzazi</label><input type="text" name="parent_occupation" value="{{ s['parent_occupation'] or '' }}" style="width:100%; padding:6px;"></div>
+                <div><label>Kijiji</label><input type="text" name="village" value="{{ s['village'] or '' }}" style="width:100%; padding:6px;"></div>
+                <div><label>Kitongoji</label><input type="text" name="sub_village" value="{{ s['sub_village'] or '' }}" style="width:100%; padding:6px;"></div>
+                <div><label>Uzito (Kg)</label><input type="text" name="weight_kg" value="{{ s['weight_kg'] or '' }}" style="width:100%; padding:6px;"></div>
+                <div><label>Urefu (Cm)</label><input type="text" name="height_cm" value="{{ s['height_cm'] or '' }}" style="width:100%; padding:6px;"></div>
+                <div><label>Umbali (Km)</label><input type="text" name="distance_km" value="{{ s['distance_km'] or '' }}" style="width:100%; padding:6px;"></div>
+                <div><label>Hali ya Uyatima</label><input type="text" name="orphan_status" value="{{ s['orphan_status'] or 'HAPANA' }}" style="width:100%; padding:6px;"></div>
+                <div><label>Hali ya Ulemavu</label><input type="text" name="disability_status" value="{{ s['disability_status'] or 'HAPANA' }}" style="width:100%; padding:6px;"></div>
+                <div><label>Shirika Linalofadhili</label><input type="text" name="sponsor_org" value="{{ s['sponsor_org'] or '' }}" style="width:100%; padding:6px;"></div>
+                <div><label>Shule Aliyotoka</label><input type="text" name="transfer_from" value="{{ s['transfer_from'] or '' }}" style="width:100%; padding:6px;"></div>
+                <div><label>Hali (Status)</label><select name="status" style="width:100%; padding:6px;"><option value="ACTIVE" {{ 'selected' if s['status']=='ACTIVE' else '' }}>ACTIVE</option><option value="TRANSFERRED" {{ 'selected' if s['status']=='TRANSFERRED' else '' }}>TRANSFERRED</option><option value="DROPPED" {{ 'selected' if s['status']=='DROPPED' else '' }}>DROPPED</option><option value="DECEASED" {{ 'selected' if s['status']=='DECEASED' else '' }}>DECEASED</option><option value="COMPLETED" {{ 'selected' if s['status']=='COMPLETED' else '' }}>COMPLETED</option></select></div>
+                <div style="grid-column:1 / -1;"><label>Remarks</label><input type="text" name="admission_remarks" value="{{ s['admission_remarks'] or '' }}" style="width:100%; padding:6px;"></div>
+                <div style="grid-column:1 / -1;"><button type="submit" class="btn btn-success" style="font-weight:bold; padding:9px 16px;">💾 Hifadhi Mabadiliko ya Profile</button></div>
+            </form>
+        </div>
+    </div>
+</div>
+{% endblock %}
