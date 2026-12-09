@@ -4221,6 +4221,7 @@ def restore_db():
             shutil.copy2(db_file, db_file + ".bak")
         f.save(db_file)
         return redirect(url_for('users_admin', msg="Database imerejeshwa kikamilifu kutoka kwenye Backup!"))
+
 @app.route('/migrate_sqlite_to_postgres', methods=['POST'])
 def migrate_sqlite_to_postgres():
     if 'user_id' not in session:
@@ -4260,8 +4261,8 @@ def migrate_sqlite_to_postgres():
             cols = list(rows[0].keys())
             col_names = ", ".join(cols)
             placeholders = ", ".join(["?"] * len(cols))
-            for r in rows:
-                dst_conn.execute(f"INSERT INTO {tbl} ({col_names}) VALUES ({placeholders})", tuple(r[c] for c in cols))
+            vals_list = [tuple(r[c] for c in cols) for r in rows]
+            dst_conn.executemany(f"INSERT INTO {tbl} ({col_names}) VALUES ({placeholders})", vals_list)
             copied_total += len(rows)
         except Exception:
             pass
@@ -4274,8 +4275,6 @@ def migrate_sqlite_to_postgres():
     except Exception:
         pass
     return redirect(url_for('users_admin', msg=f"✅ Mafanikio! Rekodi {copied_total} zimehamishiwa kwenye PostgreSQL kikamilifu!"))
-    
-    return redirect(url_for('users_admin', msg="Tafadhali chagua faili sahihi la .db!"))
 
 if __name__ == '__main__':
     port = int(os.environ.get('PORT', 5000))
