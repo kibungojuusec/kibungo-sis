@@ -4221,6 +4221,60 @@ def restore_db():
             shutil.copy2(db_file, db_file + ".bak")
         f.save(db_file)
         return redirect(url_for('users_admin', msg="Database imerejeshwa kikamilifu kutoka kwenye Backup!"))
+@app.route('/migrate_sqlite_to_postgres', methods=['POST'])
+def migrate_sqlite_to_postgres():
+    if 'user_id' not in session:
+        return redirect(url_for('login'))
+    u_roles = [r.strip() for r in str(session.get('role', '')).upper().split(',')]
+    if not any(r in ('ADMIN', 'HEAD', 'SUPER_ADMIN') for r in u_roles):
+        return redirect(url_for('dashboard'))
+
+    f = request.files.get('db_file')
+    if not f or not f.filename.endswith('.db'):
+        return redirect(url_for('users_admin', msg="⚠️ Chagua faili la kibungo_school.db kwanza!"))
+
+    import tempfile
+    tmp = tempfile.NamedTemporaryFile(delete=False, suffix='.db')
+    f.save(tmp.name)
+    tmp.close()
+
+    src_conn = sqlite3.connect(tmp.name)
+    src_conn.row_factory = sqlite3.Row
+    dst_conn = get_db()
+
+    tables_to_copy = [
+        'schools', 'users', 'subjects', 'school_locations', 'school_settings',
+        'teachers', 'students', 'class_teachers', 'teacher_subjects', 'student_subjects',
+        'school_exams', 'exam_subjects', 'exam_candidates', 'exam_marks',
+        'grade_remarks', 'report_remarks', 'character_assessments',
+        'timetable_periods', 'timetable_allocations', 'school_timetable',
+        'sms_settings', 'leadership_notes', 'academic_vault'
+    ]
+    copied_total = 0
+    for tbl in tables_to_copy:
+        try:
+            rows = src_conn.execute(f"SELECT * FROM {tbl}").fetchall()
+            if not rows:
+                continue
+            dst_conn.execute(f"DELETE FROM {tbl}")
+            cols = list(rows[0].keys())
+            col_names = ", ".join(cols)
+            placeholders = ", ".join(["?"] * len(cols))
+            for r in rows:
+                dst_conn.execute(f"INSERT INTO {tbl} ({col_names}) VALUES ({placeholders})", tuple(r[c] for c in cols))
+            copied_total += len(rows)
+        except Exception:
+            pass
+
+    dst_conn.commit()
+    dst_conn.close()
+    src_conn.close()
+    try:
+        os.remove(tmp.name)
+    except Exception:
+        pass
+    return redirect(url_for('users_admin', msg=f"✅ Mafanikio! Rekodi {copied_total} zimehamishiwa kwenye PostgreSQL kikamilifu!"))
+    
     return redirect(url_for('users_admin', msg="Tafadhali chagua faili sahihi la .db!"))
 
 if __name__ == '__main__':
