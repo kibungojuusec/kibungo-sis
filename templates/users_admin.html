@@ -119,4 +119,13 @@
 	</div>
 		
 </div>
+<div style="background:#eff6ff; border:1px solid #93c5fd; border-radius:12px; padding:16px; margin:16px 0;">
+    <h4 style="margin:0 0 6px; color:#1e3a8a;">☁️ Hamishia Database ya Kompyuta (SQLite .db) Kwenda PostgreSQL (Render)</h4>
+    <p style="margin:0 0 10px; font-size:12.5px; color:#334155;">Chagua faili lako la <strong>kibungo_school.db</strong> ili kuhamisha wanafunzi, walimu, masomo, na mitihani yote kwenda seva ya PostgreSQL moja kwa moja.</p>
+    <form method="POST" action="{{ url_for('migrate_sqlite_to_postgres') }}" enctype="multipart/form-data" style="display:flex; flex-wrap:wrap; gap:10px; align-items:center;">
+        <input type="file" name="db_file" accept=".db" required style="padding:7px; border:1px solid #94a3b8; border-radius:7px; background:white;">
+        <button type="submit" style="background:#1e3a8a; color:white; border:none; padding:9px 18px; border-radius:8px; font-weight:bold; cursor:pointer;">🚀 Hamisha Data Zote Kwenda PostgreSQL</button>
+    </form>
+</div>
+
 {% endblock %}
