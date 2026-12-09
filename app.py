@@ -4234,47 +4234,71 @@ def migrate_sqlite_to_postgres():
     if not f or not f.filename.endswith('.db'):
         return redirect(url_for('users_admin', msg="⚠️ Chagua faili la kibungo_school.db kwanza!"))
 
-    import tempfile
+    import tempfile, threading
     tmp = tempfile.NamedTemporaryFile(delete=False, suffix='.db')
     f.save(tmp.name)
     tmp.close()
+    tmp_path = tmp.name
 
-    src_conn = sqlite3.connect(tmp.name)
-    src_conn.row_factory = sqlite3.Row
-    dst_conn = get_db()
-
-    tables_to_copy = [
-        'schools', 'users', 'subjects', 'school_locations', 'school_settings',
-        'teachers', 'students', 'class_teachers', 'teacher_subjects', 'student_subjects',
-        'school_exams', 'exam_subjects', 'exam_candidates', 'exam_marks',
-        'grade_remarks', 'report_remarks', 'character_assessments',
-        'timetable_periods', 'timetable_allocations', 'school_timetable',
-        'sms_settings', 'leadership_notes', 'academic_vault'
-    ]
-    copied_total = 0
-    for tbl in tables_to_copy:
+    def _bg_migrate(db_file_path):
         try:
-            rows = src_conn.execute(f"SELECT * FROM {tbl}").fetchall()
-            if not rows:
-                continue
-            dst_conn.execute(f"DELETE FROM {tbl}")
-            cols = list(rows[0].keys())
-            col_names = ", ".join(cols)
-            placeholders = ", ".join(["?"] * len(cols))
-            vals_list = [tuple(r[c] for c in cols) for r in rows]
-            dst_conn.executemany(f"INSERT INTO {tbl} ({col_names}) VALUES ({placeholders})", vals_list)
-            copied_total += len(rows)
-        except Exception:
-            pass
+            src_conn = sqlite3.connect(db_file_path)
+            src_conn.row_factory = sqlite3.Row
+            dst_conn = get_db()
+            is_pg = hasattr(dst_conn, '_conn')
+            if is_pg:
+                from psycopg2.extras import execute_values
 
-    dst_conn.commit()
-    dst_conn.close()
-    src_conn.close()
-    try:
-        os.remove(tmp.name)
-    except Exception:
-        pass
-    return redirect(url_for('users_admin', msg=f"✅ Mafanikio! Rekodi {copied_total} zimehamishiwa kwenye PostgreSQL kikamilifu!"))
+            tables_to_copy = [
+                'schools', 'users', 'subjects', 'school_locations', 'school_settings',
+                'teachers', 'students', 'class_teachers', 'teacher_subjects', 'student_subjects',
+                'school_exams', 'exam_subjects', 'exam_candidates', 'exam_marks',
+                'grade_remarks', 'report_remarks', 'character_assessments',
+                'timetable_periods', 'timetable_allocations', 'school_timetable',
+                'sms_settings', 'leadership_notes', 'academic_vault'
+            ]
+            for tbl in tables_to_copy:
+                try:
+                    rows = src_conn.execute(f"SELECT * FROM {tbl}").fetchall()
+                    if not rows:
+                        continue
+                    cols = list(rows[0].keys())
+                    if is_pg:
+                        pg_cur = dst_conn._conn.cursor()
+                        pg_cur.execute("SET statement_timeout = 15000")
+                        pg_cur.execute(f"SELECT column_name FROM information_schema.columns WHERE table_name='{tbl}'")
+                        valid_cols = {r[0] for r in pg_cur.fetchall()}
+                        cols = [c for c in cols if c in valid_cols]
+                        if not cols:
+                            continue
+                        pg_cur.execute(f"DELETE FROM {tbl}")
+                        vals_list = [tuple(None if r[c] == '' and c in ('admission_year','umri','teacher_id','school_id','student_id','subject_id','exam_id','sn') else r[c] for c in cols) for r in rows]
+                        execute_values(pg_cur, f"INSERT INTO {tbl} ({','.join(cols)}) VALUES %s", vals_list, page_size=500)
+                        if 'id' in cols:
+                            pg_cur.execute(f"SELECT setval(pg_get_serial_sequence('{tbl}', 'id'), COALESCE((SELECT MAX(id) FROM {tbl}), 1), true)")
+                        dst_conn._conn.commit()
+                    else:
+                        dst_conn.execute(f"DELETE FROM {tbl}")
+                        col_names = ", ".join(cols)
+                        placeholders = ", ".join(["?"] * len(cols))
+                        dst_conn.executemany(f"INSERT INTO {tbl} ({col_names}) VALUES ({placeholders})", [tuple(r[c] for c in cols) for r in rows])
+                        dst_conn.commit()
+                except Exception as ex:
+                    print(f"Migrate skip {tbl}: {ex}")
+                    if is_pg:
+                        dst_conn._conn.rollback()
+            dst_conn.close()
+            src_conn.close()
+        except Exception as e_all:
+            print(f"Migrate error: {e_all}")
+        finally:
+            try:
+                os.remove(db_file_path)
+            except Exception:
+                pass
+
+    threading.Thread(target=_bg_migrate, args=(tmp_path,), daemon=True).start()
+    return redirect(url_for('users_admin', msg="🚀 Uhamishaji wa data umeanza! Subiri sekunde 10 kisha ufungue Dashboard kuona wanafunzi wako wote."))
 
 if __name__ == '__main__':
     port = int(os.environ.get('PORT', 5000))
