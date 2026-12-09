@@ -4252,7 +4252,6 @@ def migrate_sqlite_to_postgres():
             pg_cur = dst_conn._conn.cursor()
             pg_cur.execute("SET statement_timeout = 25000")
 
-            # 1. Safisha meza za zamani kwa mpangilio sahihi bila kukwama
             for t_del in ['exam_marks', 'exam_candidates', 'student_subjects', 'teacher_subjects', 'class_teachers', 'students', 'teachers', 'subjects', 'school_locations', 'school_settings', 'school_exams', 'leadership_notes']:
                 try:
                     pg_cur.execute(f"DELETE FROM {t_del}")
@@ -4260,7 +4259,6 @@ def migrate_sqlite_to_postgres():
                     dst_conn._conn.rollback()
             dst_conn._conn.commit()
 
-            # 2. Hamisha meza kuu kwa kasi ya execute_values na kuunganisha na school_id=sid
             tables_to_copy = [
                 'subjects', 'school_locations', 'school_settings',
                 'teachers', 'students', 'class_teachers', 'teacher_subjects', 'student_subjects',
@@ -4270,6 +4268,7 @@ def migrate_sqlite_to_postgres():
                 'leadership_notes', 'academic_vault'
             ]
             int_cols = {'id', 'school_id', 'teacher_id', 'student_id', 'subject_id', 'exam_id', 'sn', 'admission_year', 'umri', 'points', 'period_no', 'periods_per_week', 'is_locked', 'is_absent', 'must_change_password'}
+            float_cols = {'distance_km', 'latitude', 'longitude', 'score'}
             for tbl in tables_to_copy:
                 try:
                     rows = src_conn.execute(f"SELECT * FROM {tbl}").fetchall()
@@ -4292,6 +4291,11 @@ def migrate_sqlite_to_postgres():
                                     v = int(float(v)) if v not in (None, '') else None
                                 except Exception:
                                     v = None
+                            elif c in float_cols:
+                                try:
+                                    v = float(v) if v not in (None, '') else 0.0
+                                except Exception:
+                                    v = 0.0
                             row_t.append(v)
                         vals_list.append(tuple(row_t))
                     execute_values(pg_cur, f"INSERT INTO {tbl} ({','.join(cols)}) VALUES %s ON CONFLICT DO NOTHING", vals_list, page_size=500)
@@ -4304,7 +4308,6 @@ def migrate_sqlite_to_postgres():
                     dst_conn._conn.rollback()
                     report_logs.append(f"{tbl} ERR: {str(ex_t)[:45]}")
         else:
-            # SQLite local fallback
             for tbl in ['subjects', 'teachers', 'students', 'class_teachers', 'teacher_subjects', 'student_subjects']:
                 rows = src_conn.execute(f"SELECT * FROM {tbl}").fetchall()
                 if rows:
@@ -4323,6 +4326,7 @@ def migrate_sqlite_to_postgres():
 
     summary = " | ".join(report_logs) if report_logs else "Hakuna rekodi"
     return redirect(url_for('users_admin', msg=f"✅ Matokeo ya Uhamishaji (School ID={sid}): {summary}"))
+
 
 if __name__ == '__main__':
     port = int(os.environ.get('PORT', 5000))
