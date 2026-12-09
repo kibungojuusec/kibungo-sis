@@ -1,589 +1,903 @@
-{% extends "base_layout.html" %}
-{% set is_en = (session.get('lang') == 'en') %}
-{% block title %}{{ 'School Setup' if is_en else 'Panga Shule (School Setup)' }}{% endblock %}
+<!DOCTYPE html>
+<html lang="sw">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Sajili & Panga Shule - {{ school['name'] }}</title>
+</head>
+<body style="margin:0; padding:16px; background:#f1f5f9; font-family:'Segoe UI', Tahoma, sans-serif;">
 
-{% block extra_css %}
 <style>
-    .setup-banner {
-        background: linear-gradient(135deg, #0f172a 0%, #1e3a8a 60%, #0f766e 100%);
-        color: white; padding: 16px 20px; border-radius: 12px;
-        box-shadow: 0 6px 18px rgba(15, 23, 42, 0.22); margin-bottom: 14px;
+    .setup-wrap { position: relative; min-height: 82vh; }
+    .floating-overlay {
+        position: fixed; inset: 0; background: rgba(15, 23, 42, 0.72);
+        backdrop-filter: blur(6px); z-index: 950;
+        display: flex; align-items: center; justify-content: center; padding: 16px;
     }
-    .tabs {
-        display: flex; flex-wrap: wrap; gap: 7px; margin-bottom: 14px;
-        background: #ffffff; padding: 10px 12px; border-radius: 10px;
-        border: 1px solid #cbd5e1; box-shadow: 0 2px 8px rgba(15, 23, 42, 0.05);
+    .floating-card {
+        background: #ffffff; border-radius: 16px; max-width: 820px; width: 100%;
+        padding: 24px; box-shadow: 0 25px 50px -12px rgba(0, 0, 0, 0.45);
+        border: 1px solid #e2e8f0; max-height: 90vh; overflow-y: auto;
     }
-    .tab-btn {
-        padding: 8px 14px; border: 1.5px solid #cbd5e1; background: #f8fafc;
-        border-radius: 7px; cursor: pointer; font-size: 12px; font-weight: 700;
-        color: #1e293b; text-decoration: none; transition: all 0.2s ease;
+    .tab-grid-4 { display: grid; grid-template-columns: repeat(auto-fit, minmax(240px, 1fr)); gap: 14px; margin-top: 16px; }
+    .launch-tile {
+        display: flex; flex-direction: column; align-items: flex-start; gap: 8px;
+        padding: 18px; border-radius: 14px; text-decoration: none; color: white;
+        transition: transform 0.18s ease, box-shadow 0.18s ease; box-shadow: 0 6px 15px rgba(0,0,0,0.12);
     }
-    .tab-btn:hover { border-color: #2563eb; color: #1d4ed8; background: #eff6ff; transform: translateY(-1px); }
-    .tab-btn.active {
-        background: linear-gradient(135deg, #1e3a8a, #0284c7); color: #ffffff;
-        border-color: #1e3a8a; box-shadow: 0 4px 10px rgba(2, 132, 199, 0.28);
+    .launch-tile:hover { transform: translateY(-3px); box-shadow: 0 12px 24px rgba(0,0,0,0.2); color: white; }
+    .top-nav-strip {
+        display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between;
+        gap: 10px; background: #0f172a; color: white; padding: 12px 18px;
+        border-radius: 12px; margin-bottom: 16px;
     }
-    .card { background: white; border-radius: 10px; border: 1px solid #cbd5e1; padding: 16px; margin-bottom: 14px; overflow-x: auto; box-shadow: 0 3px 10px rgba(15,23,42,0.04); }
-    .card h3 { margin: 0 0 12px 0; font-size: 15px; border-bottom: 1.5px solid #e2e8f0; padding-bottom: 8px; color: #0f172a; }
-    .grid-2 { display: grid; grid-template-columns: 1fr 1fr; gap: 14px; }
-    .grid-3 { display: grid; grid-template-columns: 1fr 1fr 1fr; gap: 10px; }
-    label { display: block; font-size: 11.5px; font-weight: 700; margin-bottom: 3px; color: #334155; }
-    input, select { width: 100%; padding: 7px 9px; border: 1.5px solid #cbd5e1; border-radius: 6px; font-size: 12.5px; margin-bottom: 8px; }
-    input:focus, select:focus { outline: none; border-color: #0284c7; box-shadow: 0 0 0 3px rgba(2, 132, 199, 0.12); }
-    .btn { padding: 7px 13px; border: none; border-radius: 6px; font-size: 12px; font-weight: 700; cursor: pointer; color: white; }
-    .btn-primary { background: #0284c7; } .btn-success { background: #16a34a; } .btn-danger { background: #dc2626; padding: 4px 8px; font-size: 11px; }
-    table { width: 100%; border-collapse: collapse; font-size: 12px; }
-    th { background: #0f172a; color: #ffffff; padding: 8px; text-align: left; }
-    td { padding: 7px 8px; border-bottom: 1px solid #e2e8f0; }
-    .alert-msg { background: #dcfce7; border: 1.5px solid #16a34a; color: #166534; padding: 11px 14px; border-radius: 8px; margin-bottom: 12px; font-size: 13px; font-weight: 700; }
+    .nav-pill {
+        padding: 7px 13px; border-radius: 8px; font-size: 12px; font-weight: bold;
+        text-decoration: none; color: #e2e8f0; background: #1e293b; border: 1px solid #334155;
+    }
+    .nav-pill.active, .nav-pill:hover { background: #38bdf8; color: #0f172a; border-color: #38bdf8; }
+    .section-box {
+        background: #ffffff; border: 1px solid #cbd5e1; border-radius: 12px;
+        padding: 18px; margin-bottom: 18px; box-shadow: 0 2px 8px rgba(15,23,42,0.05);
+    }
+    .grid-3 { display: grid; grid-template-columns: repeat(auto-fit, minmax(210px, 1fr)); gap: 12px; }
+    .lbl-sm { display: block; font-size: 11.5px; font-weight: bold; color: #334155; margin-bottom: 4px; }
+    .inp-sm { width: 100%; padding: 8px 10px; border: 1px solid #94a3b8; border-radius: 7px; font-size: 12.5px; box-sizing: border-box; }
+    .chk-box-list { max-height: 185px; overflow-y: auto; border: 1px solid #cbd5e1; border-radius: 8px; padding: 8px; background: #f8fafc; }
+    .chk-item { display: flex; align-items: center; gap: 7px; padding: 4px 6px; font-size: 12px; border-bottom: 1px dashed #e2e8f0; cursor: pointer; }
+    .floating-overlay { z-index: 800; }
+
 </style>
-{% endblock %}
 
-{% block content %}
-{% if msg %}<div class="alert-msg">🔔 {{ msg }}</div>{% endif %}
+<div class="setup-wrap">
+    {% if msg %}
+    <div style="background:#dcfce7; border:1px solid #16a34a; color:#14532d; padding:11px 16px; border-radius:10px; font-weight:bold; margin-bottom:14px; font-size:13px;">
+        {{ msg }}
+    </div>
+    {% endif %}
 
-<div class="setup-banner">
-    <h2 style="margin:0; font-size:18px;">⚙️ {{ school['name'] or 'SHULE' }} — PANGA SHULE (SCHOOL SETUP)</h2>
-    <p style="margin:4px 0 0 0; font-size:12px; color:#cbd5e1;">Dhibiti taarifa za usajili, masomo, vijiji &amp; vitongoji, mikondo na walimu wa madarasa.</p>
-</div>
-
-<div class="tabs">
-    <a href="/school_setup?tab=tab1" class="tab-btn {{ 'active' if active_tab=='tab1' else '' }}">1. Taarifa za Muhimu za Shule</a>
-    <a href="/school_setup?tab=tab2" class="tab-btn {{ 'active' if active_tab=='tab2' else '' }}">2. Usajili wa Masomo</a>
-    <a href="/school_setup?tab=tab3" class="tab-btn {{ 'active' if active_tab=='tab3' else '' }}">3. Vijiji na Vitongoji</a>
-    <a href="/school_setup?tab=tab4" class="tab-btn {{ 'active' if active_tab=='tab4' else '' }}">4. Mikondo &amp; Michepuo</a>
-    <a href="/school_setup?tab=tab5" class="tab-btn {{ 'active' if active_tab=='tab5' else '' }}">5. Walimu &amp; Masomo ya Wanafunzi</a>
-</div>
-
-{% if active_tab == 'tab1' %}
-<div class="card" style="border-top:4px solid #1e3a8a;">
-    <h3 style="margin-top:0; color:#1e3a8a;">🏫 1. Taarifa za Shule, Usajili Rasmi &amp; Majira ya Nukta (GPS)</h3>
-    <form method="POST">
-        <input type="hidden" name="action" value="update_school_gps">
-        <input type="hidden" name="current_tab" value="tab1">
-        <div class="grid-3">
-            <div><label>School Name (Jina la Shule) *</label><input type="text" name="name" value="{{ school['name'] or 'KIBUNGO JUU SECONDARY SCHOOL' }}" required></div>
-            <div><label>Reg No (Namba ya Usajili) *</label><input type="text" name="reg_number" value="{{ school['reg_number'] or 'S2878' }}" required></div>
-            <div><label>Reg Date (Tarehe ya Usajili)</label><input type="text" name="reg_date" value="{{ school['reg_date'] or '15/03/2007' }}"></div>
-            <div><label>NECTA Reg No</label><input type="text" name="necta_reg_no" value="{{ school['necta_reg_no'] or 'S3218' }}"></div>
-            <div><label>Mkoa (Region) *</label><input type="text" name="region" value="{{ school['region'] or 'MOROGORO' }}" required></div>
-            <div><label>Wilaya (District) *</label><input type="text" name="district" value="{{ school['district'] or 'MOROGORO' }}" required></div>
-            <div><label>Halmashauri (Council)</label><input type="text" name="council" value="{{ school['council'] or 'MOROGORO DC' }}"></div>
-            <div><label>Tarafa (Division)</label><input type="text" name="division" value="{{ school['division'] or 'MATOMBO' }}"></div>
-            <div><label>Kata (Ward) *</label><input type="text" name="ward" value="{{ school['ward'] or 'KIBUNGO' }}" required></div>
-            <div><label>Kijiji (Village)</label><input type="text" name="village" value="{{ school['village'] or 'KIBUNGO' }}"></div>
-            <div><label>Kitongoji (Sub-Village)</label><input type="text" name="sub_village" value="{{ school['sub_village'] or 'KIZABI' }}"></div>
-            <div><label>Mahali (Location Type)</label>
-                <select name="location_type">
-                    <option value="KIJIJINI" {{ 'selected' if (school['location_type'] or 'KIJIJINI')=='KIJIJINI' else '' }}>KIJIJINI</option>
-                    <option value="MJINI" {{ 'selected' if school['location_type']=='MJINI' else '' }}>MJINI</option>
-                </select>
-            </div>
-            <div><label>Aina ya Shule (Gender)</label>
-                <select name="school_gender_type">
-                    <option value="MCHANGANYIKO (ME & KE)" {{ 'selected' if 'MCHANGANYIKO' in (school['school_gender_type'] or 'MCHANGANYIKO') else '' }}>MCHANGANYIKO (ME &amp; KE)</option>
-                    <option value="WAVULANA PEKEE (ME)" {{ 'selected' if school['school_gender_type']=='WAVULANA PEKEE (ME)' else '' }}>WAVULANA PEKEE (ME)</option>
-                    <option value="WASICHANA PEKEE (KE)" {{ 'selected' if school['school_gender_type']=='WASICHANA PEKEE (KE)' else '' }}>WASICHANA PEKEE (KE)</option>
-                </select>
-            </div>
-            <div><label>Malazi (Accommodation)</label>
-                <select name="boarding_type">
-                    <option value="DAY SCHOOL" {{ 'selected' if (school['boarding_type'] or 'DAY SCHOOL')=='DAY SCHOOL' else '' }}>DAY SCHOOL</option>
-                    <option value="BOARDING SCHOOL" {{ 'selected' if school['boarding_type']=='BOARDING SCHOOL' else '' }}>BOARDING SCHOOL</option>
-                    <option value="DAY & BOARDING" {{ 'selected' if school['boarding_type']=='DAY & BOARDING' else '' }}>DAY &amp; BOARDING</option>
-                </select>
-            </div>
-            <div><label>Mmiliki (Owner)</label>
-                <select name="owner_name">
-                    <option value="SERIKALI" {{ 'selected' if (school['owner_name'] or 'SERIKALI')=='SERIKALI' else '' }}>SERIKALI</option>
-                    <option value="BINAFSI" {{ 'selected' if school['owner_name']=='BINAFSI' else '' }}>BINAFSI</option>
-                    <option value="SHIRIKA LA DINI" {{ 'selected' if school['owner_name']=='SHIRIKA LA DINI' else '' }}>SHIRIKA LA DINI</option>
-                </select>
-            </div>
-            <div><label>Latitude (GPS)</label><input type="text" name="latitude" value="{{ school['latitude'] }}"></div>
-            <div><label>Longitude (GPS)</label><input type="text" name="longitude" value="{{ school['longitude'] }}"></div>
+    <!-- UPAU WA JUU WA UELEKEZAJI -->
+    <div class="top-nav-strip">
+        <div style="display:flex; align-items:center; gap:10px;">
+            <span style="font-size:16px; font-weight:bold;">🏛️ SAJILI & PANGA SHULE</span>
+            {% if not can_edit_setup %}
+            <span style="background:#f59e0b; color:#0f172a; padding:3px 9px; border-radius:6px; font-size:11px; font-weight:bold;">👁️ HALI YA KUONA TU (VIEW ONLY)</span>
+            {% endif %}
         </div>
-        <div class="grid-2" style="margin-top:6px;">
-            <div><label>Wizara (Ministry)</label><input type="text" name="ministry_name" value="{{ school['ministry_name'] or 'PRIME MINISTERS OFFICE, REGIONAL ADMINISTRATION AND LOCAL GOVERNMENT' }}"></div>
-            <div><label>Academic Report Title (Kichwa cha Ripoti ya Matokeo)</label><input type="text" name="report_title" value="{{ school['report_title'] or 'STUDENT ACADEMIC REPORT' }}" style="font-weight:bold; border-color:#2563eb;"></div>
+        <div style="display:flex; flex-wrap:wrap; gap:6px;">
+            <a href="{{ url_for('school_setup', tab='launcher') }}" class="nav-pill {% if active_tab == 'launcher' %}active{% endif %}">🏠 Mwanzo (Tab 4)</a>
+            <a href="{{ url_for('school_setup', tab='tab1') }}" class="nav-pill {% if active_tab == 'tab1' %}active{% endif %}">1. Taarifa & Media</a>
+            <a href="{{ url_for('school_setup', tab='tab2') }}" class="nav-pill {% if active_tab == 'tab2' %}active{% endif %}">2. Masomo & Mikondo</a>
+            <a href="{{ url_for('school_setup', tab='tab3') }}" class="nav-pill {% if active_tab == 'tab3' %}active{% endif %}">3. Makazi (GPS)</a>
+            <a href="{{ url_for('school_setup', tab='tab4') }}" class="nav-pill {% if active_tab == 'tab4' %}active{% endif %}">4. Panga Walimu & Wanafunzi</a>
+            <a href="{{ url_for('dashboard') }}" class="nav-pill" style="background:#dc2626; border-color:#dc2626; color:white;">⬅️ Dashboard</a>
         </div>
-        <button type="submit" class="btn btn-primary" style="margin-top:6px;">💾 Hifadhi Taarifa za Shule</button>
-    </form>
-</div>
-{% elif active_tab == 'tab2' %}
-<div class="grid-2">
-    <div class="card" style="border-top:4px solid #0284c7;">
-        <h3 style="color:#0369a1;">📚 2A. Sajili Masomo ya Shule</h3>
-        <form method="POST">
-            <input type="hidden" name="action" value="save_selected_subjects">
+    </div>
+
+    <!-- FLOATING LAUNCHPAD YA TAB 4 -->
+    {% if active_tab == 'launcher' %}
+    <div class="floating-overlay">
+        <div class="floating-card">
+            <div style="display:flex; justify-content:space-between; align-items:center; border-bottom:2px solid #e2e8f0; padding-bottom:12px;">
+                <div>
+                    <h2 style="margin:0; color:#0f172a; font-size:20px;">🏛️ Kituo Kikuu cha Kupanga Shule ({{ school['name'] }})</h2>
+                    <p style="margin:4px 0 0; color:#64748b; font-size:12.5px;">Chagua sehemu unayotaka kufanyia kazi kati ya sehemu kuu 4 zifuatazo:</p>
+                </div>
+                <a href="{{ url_for('dashboard') }}" style="background:#e2e8f0; color:#0f172a; padding:7px 12px; border-radius:8px; text-decoration:none; font-weight:bold; font-size:12px;">✖ Funga</a>
+            </div>
+            <div class="tab-grid-4">
+                <a href="{{ url_for('school_setup', tab='tab1') }}" class="launch-tile" style="background:linear-gradient(135deg,#1e3a8a,#2563eb);">
+                    <span style="font-size:28px;">🏫</span>
+                    <strong style="font-size:15px;">1. Taarifa Muhimu za Shule</strong>
+                    <span style="font-size:12px; opacity:0.9;">Majina, NECTA No, GPS Coordinates, Muhuri, Nembo, Saini, Picha & Video za Matukio.</span>
+                </a>
+                <a href="{{ url_for('school_setup', tab='tab2') }}" class="launch-tile" style="background:linear-gradient(135deg,#065f46,#059669);">
+                    <span style="font-size:28px;">📚</span>
+                    <strong style="font-size:15px;">2. Masomo, Mikondo & Michepuo</strong>
+                    <span style="font-size:12px; opacity:0.9;">Sajili masomo ya shule, mikondo (A, B, C...) na michepuo (Combinations).</span>
+                </a>
+                <a href="{{ url_for('school_setup', tab='tab3') }}" class="launch-tile" style="background:linear-gradient(135deg,#7c2d12,#ea580c);">
+                    <span style="font-size:28px;">📍</span>
+                    <strong style="font-size:15px;">3. Makazi (Vijiji & Vitongoji)</strong>
+                    <span style="font-size:12px; opacity:0.9;">Sajili vijiji, vitongoji, GPS ya makazi na umbali (Km) kutoka shuleni.</span>
+                </a>
+                <a href="{{ url_for('school_setup', tab='tab4') }}" class="launch-tile" style="background:linear-gradient(135deg,#4c1d95,#7c3aed);">
+                    <span style="font-size:28px;">👩‍🏫</span>
+                    <strong style="font-size:15px;">4. Panga Walimu, Wanafunzi & Masomo</strong>
+                    <span style="font-size:12px; opacity:0.9;">Pangia walimu madarasa na masomo, na pangia wanafunzi masomo na mikondo.</span>
+                </a>
+            </div>
+        </div>
+    </div>
+    {% endif %}
+    <!-- TAB 1: TAARIFA MUHIMU ZA SHULE (SEHEMU A: GPS) -->
+    {% if active_tab == 'tab1' %}
+    <div class="section-box">
+        <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:12px; border-bottom:1px solid #e2e8f0; padding-bottom:8px;">
+            <h3 style="margin:0; color:#1e3a8a;">📋 SEHEMU A: Taarifa Muhimu za Shule & GPS Coordinates</h3>
+            <div style="display:flex; gap:8px;">
+                <a href="{{ url_for('school_setup', tab='launcher') }}" class="nav-pill">⬅️ Rudi Nyuma</a>
+                <a href="{{ url_for('dashboard') }}" class="nav-pill" style="background:#0f172a;">🏠 Rudi Mwanzo</a>
+            </div>
+        </div>
+        <form method="POST" action="{{ url_for('school_setup', tab='tab1') }}">
+            <input type="hidden" name="action" value="update_school_gps">
+            <input type="hidden" name="current_tab" value="tab1">
+            <div class="grid-3">
+                <div><label class="lbl-sm">Jina la Shule *</label><input type="text" name="name" value="{{ school['name'] or '' }}" class="inp-sm" {% if not can_edit_setup %}readonly{% endif %}></div>
+                <div><label class="lbl-sm">Namba ya Usajili (Wizara)</label><input type="text" name="reg_number" value="{{ school['reg_number'] or '' }}" class="inp-sm" {% if not can_edit_setup %}readonly{% endif %}></div>
+                <div><label class="lbl-sm">Namba ya Kituo (NECTA)</label><input type="text" name="necta_reg_no" value="{{ school['necta_reg_no'] or '' }}" class="inp-sm" {% if not can_edit_setup %}readonly{% endif %}></div>
+                <div><label class="lbl-sm">Tarehe ya Usajili</label><input type="text" name="reg_date" value="{{ school['reg_date'] or '' }}" class="inp-sm" {% if not can_edit_setup %}readonly{% endif %}></div>
+                <div><label class="lbl-sm">Ngazi ya Shule</label><input type="text" name="level" value="{{ school['level'] or 'O-Level' }}" class="inp-sm" {% if not can_edit_setup %}readonly{% endif %}></div>
+                <div><label class="lbl-sm">Mmiliki wa Shule</label><input type="text" name="owner_name" value="{{ school['owner_name'] or 'SERIKALI' }}" class="inp-sm" {% if not can_edit_setup %}readonly{% endif %}></div>
+                <div><label class="lbl-sm">Mkoa (Region)</label><input type="text" name="region" value="{{ school['region'] or '' }}" class="inp-sm" {% if not can_edit_setup %}readonly{% endif %}></div>
+                <div><label class="lbl-sm">Wilaya (District)</label><input type="text" name="district" value="{{ school['district'] or '' }}" class="inp-sm" {% if not can_edit_setup %}readonly{% endif %}></div>
+                <div><label class="lbl-sm">Halmashauri (Council)</label><input type="text" name="council" value="{{ school['council'] or '' }}" class="inp-sm" {% if not can_edit_setup %}readonly{% endif %}></div>
+                <div><label class="lbl-sm">Tarafa (Division)</label><input type="text" name="division" value="{{ school['division'] or '' }}" class="inp-sm" {% if not can_edit_setup %}readonly{% endif %}></div>
+                <div><label class="lbl-sm">Kata (Ward)</label><input type="text" name="ward" value="{{ school['ward'] or '' }}" class="inp-sm" {% if not can_edit_setup %}readonly{% endif %}></div>
+                <div><label class="lbl-sm">Kijiji / Mtaa</label><input type="text" name="village" value="{{ school['village'] or '' }}" class="inp-sm" {% if not can_edit_setup %}readonly{% endif %}></div>
+                <div><label class="lbl-sm">Kitongoji</label><input type="text" name="sub_village" value="{{ school['sub_village'] or '' }}" class="inp-sm" {% if not can_edit_setup %}readonly{% endif %}></div>
+                <div><label class="lbl-sm">Eneo (Mjini/Kijijini)</label><input type="text" name="location_type" value="{{ school['location_type'] or 'KIJIJINI' }}" class="inp-sm" {% if not can_edit_setup %}readonly{% endif %}></div>
+                <div><label class="lbl-sm">Aina ya Wanafunzi</label><input type="text" name="school_gender_type" value="{{ school['school_gender_type'] or 'MCHANGANYIKO (ME & KE)' }}" class="inp-sm" {% if not can_edit_setup %}readonly{% endif %}></div>
+                <div><label class="lbl-sm">Malazi (Day/Boarding)</label><input type="text" name="boarding_type" value="{{ school['boarding_type'] or 'DAY SCHOOL' }}" class="inp-sm" {% if not can_edit_setup %}readonly{% endif %}></div>
+                <div><label class="lbl-sm">Latitude (GPS)</label><input type="text" id="schLat" name="latitude" value="{{ school['latitude'] or '-6.8235' }}" class="inp-sm" {% if not can_edit_setup %}readonly{% endif %}></div>
+                <div><label class="lbl-sm">Longitude (GPS)</label><input type="text" id="schLon" name="longitude" value="{{ school['longitude'] or '37.6612' }}" class="inp-sm" {% if not can_edit_setup %}readonly{% endif %}></div>
+            </div>
+            <div style="margin-top:10px;">
+                <label class="lbl-sm">Jina la Wizara (Kichwa cha Juu Kwenye Ripoti)</label>
+                <input type="text" name="ministry_name" value="{{ school['ministry_name'] or '' }}" class="inp-sm" {% if not can_edit_setup %}readonly{% endif %}>
+            </div>
+            {% if can_edit_setup %}
+            <div style="margin-top:14px; display:flex; flex-wrap:wrap; gap:10px; align-items:center;">
+                <button type="button" onclick="captureSchoolGPS()" style="background:#0284c7; color:white; border:none; padding:9px 14px; border-radius:8px; font-weight:bold; cursor:pointer; font-size:12.5px;">📡 Chukua GPS ya Shule Sasa Hivi</button>
+                <button type="submit" style="background:#16a34a; color:white; border:none; padding:9px 20px; border-radius:8px; font-weight:bold; cursor:pointer; font-size:13px;">💾 Hifadhi Taarifa za Shule</button>
+            </div>
+            {% endif %}
+        </form>
+    </div>
+    <!-- TAB 1 — SEHEMU B: MUHURI, NEMBO, SAINI & PICHA / VIDEO ZA SHULE -->
+    <div class="section-box">
+        <h3 style="margin:0 0 12px; color:#7c3aed; border-bottom:1px solid #e2e8f0; padding-bottom:8px;">🖼️ SEHEMU B: Muhuri, Nembo, Saini & Picha / Video za Matukio ya Shule</h3>
+        {% if can_edit_setup %}
+        <form method="POST" action="{{ url_for('school_setup', tab='tab1') }}" enctype="multipart/form-data">
+            <input type="hidden" name="action" value="upload_school_assets_media">
+            <input type="hidden" name="current_tab" value="tab1">
+            <div class="grid-3">
+                <div style="background:#f8fafc; padding:10px; border-radius:8px; border:1px solid #cbd5e1;">
+                    <label class="lbl-sm">🛡️ Nembo ya Shule (Logo)</label>
+                    <input type="file" name="school_logo" accept="image/*" class="inp-sm">
+                </div>
+                <div style="background:#f8fafc; padding:10px; border-radius:8px; border:1px solid #cbd5e1;">
+                    <label class="lbl-sm">✍️ Saini ya Mkuu wa Shule</label>
+                    <input type="file" name="head_sign" accept="image/*" class="inp-sm">
+                </div>
+                <div style="background:#f8fafc; padding:10px; border-radius:8px; border:1px solid #cbd5e1;">
+                    <label class="lbl-sm">💮 Muhuri wa Shule (Stamp)</label>
+                    <input type="file" name="school_stamp" accept="image/*" class="inp-sm">
+                </div>
+            </div>
+            <div style="margin-top:12px; background:#eff6ff; padding:12px; border-radius:8px; border:1px solid #93c5fd;">
+                <label class="lbl-sm" style="color:#1e3a8a;">📸 Pakia Picha za Majengo, Mazingira, Matukio ya Wanafunzi au Video za Shule</label>
+                <div style="display:flex; flex-wrap:wrap; gap:10px; margin-top:6px;">
+                    <input type="text" name="gallery_title" placeholder="Kichwa cha Tukio (mf. Mahafali ya Kidato cha 4 / Majengo)" class="inp-sm" style="flex:1; min-width:220px;">
+                    <input type="file" name="gallery_files" accept="image/*,video/*" multiple class="inp-sm" style="flex:1; min-width:220px;">
+                    <button type="submit" style="background:#7c3aed; color:white; border:none; padding:9px 18px; border-radius:8px; font-weight:bold; cursor:pointer;">📤 Pakia Faili Zote</button>
+                </div>
+            </div>
+        </form>
+        {% endif %}
+
+        {% if media_list %}
+        <div style="display:grid; grid-template-columns:repeat(auto-fill, minmax(180px, 1fr)); gap:12px; margin-top:16px;">
+            {% for m in media_list %}
+            <div style="border:1px solid #cbd5e1; border-radius:10px; overflow:hidden; background:#f8fafc;">
+                {% if m['media_type'] == 'VIDEO' %}
+                    <video src="{{ m['file_path'] }}" controls style="width:100%; height:130px; object-fit:cover; background:black;"></video>
+                {% else %}
+                    <img src="{{ m['file_path'] }}" alt="{{ m['title'] }}" style="width:100%; height:130px; object-fit:cover;">
+                {% endif %}
+                <div style="padding:8px; font-size:11.5px; display:flex; justify-content:space-between; align-items:center;">
+                    <strong style="color:#0f172a;">{{ m['title'] }}</strong>
+                    {% if can_edit_setup %}
+                    <form method="POST" action="{{ url_for('school_setup', tab='tab1') }}" style="margin:0;">
+                        <input type="hidden" name="action" value="delete_school_media">
+                        <input type="hidden" name="current_tab" value="tab1">
+                        <input type="hidden" name="media_id" value="{{ m['id'] }}">
+                        <button type="submit" style="background:#dc2626; color:white; border:none; border-radius:5px; padding:2px 6px; cursor:pointer; font-size:10px;">🗑️</button>
+                    </form>
+                    {% endif %}
+                </div>
+            </div>
+            {% endfor %}
+        </div>
+        {% endif %}
+    </div>
+    {% endif %}
+    <!-- ========================================================================= -->
+    <!-- TAB 2: MASOMO, MIKONDO & MICHEPUO (FLOATING SUB-TABS 3)                   -->
+    <!-- ========================================================================= -->
+    {% if active_tab == 'tab2' %}
+    {% if not sub_view %}
+    <div class="floating-overlay">
+        <div class="floating-card" style="max-width:720px;">
+            <div style="display:flex; justify-content:space-between; align-items:center; border-bottom:2px solid #e2e8f0; padding-bottom:10px;">
+                <h3 style="margin:0; color:#065f46;">📚 Chagua Sehemu ya Kusajili (Tab 2)</h3>
+                <div style="display:flex; gap:8px;">
+                    <a href="{{ url_for('school_setup', tab='launcher') }}" class="nav-pill">⬅️ Rudi Nyuma</a>
+                    <a href="{{ url_for('dashboard') }}" class="nav-pill" style="background:#dc2626; color:white;">🏠 Mwanzo</a>
+                </div>
+            </div>
+            <div class="tab-grid-4" style="grid-template-columns: repeat(auto-fit, minmax(195px, 1fr));">
+                <a href="{{ url_for('school_setup', tab='tab2', sub_view='combinations') }}" class="launch-tile" style="background:#1e40af;">
+                    <span style="font-size:24px;">🧬</span><strong>1. Michepuo (Combinations)</strong>
+                    <span style="font-size:11.5px;">PCM, PCB, HGL, HKL, EGM...</span>
+                </a>
+                <a href="{{ url_for('school_setup', tab='tab2', sub_view='streams') }}" class="launch-tile" style="background:#047857;">
+                    <span style="font-size:24px;">🏫</span><strong>2. Mikondo (Streams)</strong>
+                    <span style="font-size:11.5px;">Mikondo A, B, C, D...</span>
+                </a>
+                <a href="{{ url_for('school_setup', tab='tab2', sub_view='subjects') }}" class="launch-tile" style="background:#6d28d9;">
+                    <span style="font-size:24px;">📖</span><strong>3. Masomo ya Shule</strong>
+                    <span style="font-size:11.5px;">Chagua masomo yanayofundishwa shuleni.</span>
+                </a>
+            </div>
+        </div>
+    </div>
+    {% endif %}
+
+    {% if sub_view == 'combinations' %}
+    <div class="section-box">
+        <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:12px;">
+            <h3 style="margin:0; color:#1e40af;">🧬 1. Sajili Michepuo (Combinations)</h3>
+            <a href="{{ url_for('school_setup', tab='tab2') }}" class="nav-pill">⬅️ Rudi Kwenye Chaguo (Tab 2)</a>
+        </div>
+        {% if can_edit_setup %}
+		<form method="POST" action="{{ url_for('school_setup', tab='tab2', sub_view='combinations') }}" style="display:flex; gap:10px; margin-bottom:14px;">
+			<input type="hidden" name="action" value="add_setting">
+			<input type="hidden" name="current_tab" value="tab2">
+			<input type="hidden" name="current_sub_view" value="combinations">
+			<input type="hidden" name="setting_type" value="COMBINATION">
+			<input type="text" name="value" placeholder="Andika Mchepuo (mf. ARTS,SCIENCE)" required class="inp-sm" style="max-width:300px;">
+            <button type="submit" style="background:#1e40af; color:white; border:none; padding:8px 16px; border-radius:8px; font-weight:bold; cursor:pointer;">💾 Hifadhi Mchepuo</button>
+        </form>
+        {% endif %}
+        <div style="display:flex; flex-wrap:wrap; gap:8px;">
+            {% for c in combinations %}
+            <span style="background:#eff6ff; border:1px solid #93c5fd; padding:6px 12px; border-radius:8px; font-weight:bold; font-size:12.5px; display:inline-flex; align-items:center; gap:8px;">
+                {{ c['value'] }}
+                {% if can_edit_setup %}
+                <form method="POST" action="{{ url_for('school_setup', tab='tab2', sub_view='combinations') }}" style="margin:0;">
+                    <input type="hidden" name="action" value="delete_item"><input type="hidden" name="current_tab" value="tab2"><input type="hidden" name="current_sub_view" value="combinations">
+                    <input type="hidden" name="table" value="school_settings"><input type="hidden" name="item_id" value="{{ c['id'] }}">
+                    <button type="submit" style="background:#dc2626; color:white; border:none; border-radius:4px; padding:1px 5px; cursor:pointer; font-size:10px;">✖</button>
+                </form>
+                {% endif %}
+            </span>
+            {% endfor %}
+        </div>
+    </div>
+    {% endif %}
+
+    {% if sub_view == 'streams' %}
+    <div class="section-box">
+        <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:12px;">
+            <h3 style="margin:0; color:#047857;">🏫 2. Sajili Mikondo (Streams)</h3>
+            <a href="{{ url_for('school_setup', tab='tab2') }}" class="nav-pill">⬅️ Rudi Kwenye Chaguo (Tab 2)</a>
+        </div>
+        {% if can_edit_setup %}
+        <form method="POST" action="{{ url_for('school_setup', tab='tab2', sub_view='streams') }}" style="display:flex; gap:10px; margin-bottom:14px;">
+            <input type="hidden" name="action" value="add_setting">
             <input type="hidden" name="current_tab" value="tab2">
-            <div style="max-height:360px; overflow-y:auto; border:1px solid #cbd5e1; padding:8px; border-radius:6px; margin-bottom:10px;">
+            <input type="hidden" name="current_sub_view" value="streams">
+            <input type="hidden" name="setting_type" value="STREAM">
+            <input type="text" name="value" placeholder="Andika Mkondo (mf. A, B, C, D)" required class="inp-sm" style="max-width:260px;">
+            <button type="submit" style="background:#047857; color:white; border:none; padding:8px 16px; border-radius:8px; font-weight:bold; cursor:pointer;">💾 Hifadhi Mkondo</button>
+        </form>
+        {% endif %}
+        <div style="display:flex; flex-wrap:wrap; gap:8px;">
+            {% for st in streams %}
+            <span style="background:#ecfdf5; border:1px solid #6ee7b7; padding:6px 12px; border-radius:8px; font-weight:bold; font-size:12.5px; display:inline-flex; align-items:center; gap:8px;">
+                Mkondo {{ st['value'] }}
+                {% if can_edit_setup %}
+                <form method="POST" action="{{ url_for('school_setup', tab='tab2', sub_view='streams') }}" style="margin:0;">
+                    <input type="hidden" name="action" value="delete_item"><input type="hidden" name="current_tab" value="tab2"><input type="hidden" name="current_sub_view" value="streams">
+                    <input type="hidden" name="table" value="school_settings"><input type="hidden" name="item_id" value="{{ st['id'] }}">
+                    <button type="submit" style="background:#dc2626; color:white; border:none; border-radius:4px; padding:1px 5px; cursor:pointer; font-size:10px;">✖</button>
+                </form>
+                {% endif %}
+            </span>
+            {% endfor %}
+        </div>
+    </div>
+    {% endif %}
+    {% if sub_view == 'subjects' %}
+    <div class="section-box">
+        <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:12px;">
+            <h3 style="margin:0; color:#6d28d9;">📖 3. Sajili Masomo ya Shule</h3>
+            <a href="{{ url_for('school_setup', tab='tab2') }}" class="nav-pill">⬅️ Rudi Kwenye Chaguo (Tab 2)</a>
+        </div>
+        {% set reg_codes = subjects | map(attribute='code') | list %}
+        {% if can_edit_setup %}
+        <form method="POST" action="{{ url_for('school_setup', tab='tab2', sub_view='subjects') }}">
+            <input type="hidden" name="action" value="save_selected_subjects">
+            <input type="hidden" name="current_tab" value="tab2"> 
+	        <input type="hidden" name="current_sub_view" value="subjects">
+            <div style="display:grid; grid-template-columns:repeat(auto-fill, minmax(230px, 1fr)); gap:8px; max-height:260px; overflow-y:auto; padding:10px; border:1px solid #cbd5e1; border-radius:8px; background:#f8fafc;">
                 {% for code, name, cat in master_subjects %}
-                <label style="display:flex; align-items:center; gap:8px; cursor:pointer; padding:4px; border-bottom:1px solid #f1f5f9;">
-                    <input type="checkbox" name="chosen_subjects" value="{{ code }}|{{ name }}|{{ cat }}" style="width:auto; margin:0;">
-                    <span><strong>{{ code }}</strong> - {{ name }} <small style="color:#64748b;">({{ cat }})</small></span>
+                <label class="chk-item" style="background:white; border:1px solid #e2e8f0; border-radius:6px; padding:6px 8px;">
+                    <input type="checkbox" name="chosen_subjects" value="{{ code }}|{{ name }}|{{ cat }}" {% if code in reg_codes %}checked disabled{% endif %}>
+                    <span><strong>{{ code }}</strong> - {{ name }}</span>
                 </label>
                 {% endfor %}
             </div>
-            <button type="submit" class="btn btn-primary">+ Sajili Masomo Yaliyochaguliwa</button>
+            <button type="submit" style="margin-top:12px; background:#6d28d9; color:white; border:none; padding:9px 20px; border-radius:8px; font-weight:bold; cursor:pointer;">💾 Hifadhi Masomo Yaliyochaguliwa</button>
         </form>
-    </div>
-    <div class="card" style="border-top:4px solid #16a34a;">
-        <h3 style="color:#15803d;">✅ 2B. Masomo Yaliyosajiliwa Shuleni ({{ subjects|length }})</h3>
-        <form method="POST">
+        {% endif %}
+
+        <h4 style="margin:18px 0 8px; color:#0f172a;">Masomo Yaliyosajiliwa Shuleni ({{ subjects|length }})</h4>
+        <form method="POST" action="{{ url_for('school_setup', tab='tab2', sub_view='subjects') }}">
             <input type="hidden" name="action" value="delete_selected_subjects">
             <input type="hidden" name="current_tab" value="tab2">
-            <div style="max-height:360px; overflow-y:auto;">
-                <table>
-                    <thead><tr><th style="width:28px;">✔</th><th>Code</th><th>Jina la Somo</th><th>Kundi</th></tr></thead>
-                    <tbody>
-                        {% for s in subjects %}
-                        <tr>
-                            <td><input type="checkbox" name="remove_sub_ids" value="{{ s['id'] }}" style="width:auto; margin:0;"></td>
-                            <td><strong>{{ s['code'] }}</strong></td><td>{{ s['name'] }}</td><td>{{ s['category'] }}</td>
-                        </tr>
-                        {% endfor %}
-                    </tbody>
-                </table>
+            <input type="hidden" name="current_sub_view" value="subjects">
+            <div style="display:flex; flex-wrap:wrap; gap:8px;">
+                {% for s in subjects %}
+                <label style="background:#f3e8ff; border:1px solid #c084fc; padding:5px 10px; border-radius:7px; font-size:12px; font-weight:bold; display:inline-flex; align-items:center; gap:6px;">
+                    {% if can_edit_setup %}<input type="checkbox" name="remove_sub_ids" value="{{ s['id'] }}">{% endif %}
+                    {{ s['code'] }} - {{ s['name'] }}
+                </label>
+                {% endfor %}
             </div>
-            <button type="submit" class="btn btn-danger" style="margin-top:10px;">🗑️ Ondoa Yaliyochaguliwa</button>
+            {% if can_edit_setup and subjects %}
+            <button type="submit" style="margin-top:10px; background:#dc2626; color:white; border:none; padding:7px 14px; border-radius:7px; font-weight:bold; font-size:12px; cursor:pointer;">🗑️ Ondoa Masomo Yaliyowekewa Tiki</button>
+            {% endif %}
         </form>
     </div>
-</div>
+    {% endif %}
+    {% endif %}
 
-{% elif active_tab == 'tab3' %}
-<div class="card" style="border-top:4px solid #0f766e;">
-    <h3 style="color:#0f766e;">📍 3A. Sajili Kijiji &amp; Kitongoji (GPS au Umbali wa Kujaza)</h3>
-    <form method="POST">
-        <input type="hidden" name="action" value="add_location">
-        <input type="hidden" name="current_tab" value="tab3">
-        <div class="grid-2">
-            <div><label>Mkoa</label><input type="text" name="region" value="{{ school['region'] or 'MOROGORO' }}" required></div>
-            <div><label>Wilaya</label><input type="text" name="district" value="{{ school['district'] or 'MOROGORO' }}" required></div>
-            <div><label>Tarafa</label><input type="text" name="division" value="{{ school['division'] or 'MATOMBO' }}"></div>
-            <div>
-                <label>Chagua Kata (Ward) *</label>
-                <select id="selWard" name="ward" onchange="loadVillagesByWard()" style="font-weight:bold;">
-                    <option value="KIBUNGO">KIBUNGO (Vijiji 5)</option>
-                    <option value="MATOMBO">MATOMBO</option>
-                    <option value="TAWA">TAWA</option>
-                    <option value="KISAKI">KISAKI</option>
-                </select>
-            </div>
-            <div>
-                <label>Chagua Kijiji (Village) *</label>
-                <select id="selVillage" name="village" onchange="loadSubVillagesByVillage()" style="font-weight:bold;" required></select>
-            </div>
-            <div>
-                <label>Chagua Kitongoji (Sub-Village) *</label>
-                <select id="selSubVillage" name="sub_village" style="font-weight:bold;" required></select>
-            </div>
-            <div><label>Latitude (v_lat)</label><input type="text" id="loc_lat" name="v_lat" value="{{ school['latitude'] or '-6.8235' }}"></div>
-            <div><label>Longitude (v_lon)</label><input type="text" id="loc_lon" name="v_lon" value="{{ school['longitude'] or '37.6612' }}"></div>
-            <div><label>Umbali wa Kujaza (Km) — Hiari</label><input type="number" step="0.1" name="manual_distance_km" placeholder="Acha wazi ikokotoe kwa GPS"></div>
-            <div style="display:flex; align-items:end;">
-                <button type="button" onclick="readGPS('loc_lat','loc_lon')" class="btn" style="background:#0284c7; width:100%; padding:8px; margin-bottom:8px;">📍 Soma GPS ya Kitongoji Hiki</button>
+    <!-- ========================================================================= -->
+    <!-- TAB 3: MAKAZI (VIJIJI, VITONGOJI & GPS) - MAIN PAGE                       -->
+    <!-- ========================================================================= -->
+    {% if active_tab == 'tab3' %}
+    <div class="section-box">
+        <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:12px; border-bottom:1px solid #e2e8f0; padding-bottom:8px;">
+            <h3 style="margin:0; color:#ea580c;">📍 Sajili Makazi (Vijiji, Vitongoji & GPS Umbali)</h3>
+            <div style="display:flex; gap:8px;">
+                <a href="{{ url_for('school_setup', tab='launcher') }}" class="nav-pill">⬅️ Rudi Nyuma</a>
+                <a href="{{ url_for('dashboard') }}" class="nav-pill" style="background:#0f172a;">🏠 Rudi Mwanzo</a>
             </div>
         </div>
-        <button type="submit" class="btn btn-success" style="margin-top:6px;">💾 Hifadhi Eneo &amp; Umbali</button>
-    </form>
-</div>
-<!-- =========================================================
-     SECTION 3B: ORODHA YA VIJIJI & VITONGOJI VILIVYOSAJILIWA
-     Variables: locations
-     ========================================================= -->
-<div class="card" style="border-top:4px solid #1e3a8a;">
-    <h3 style="color:#1e3a8a;">🗺️ 3B. Orodha ya Vijiji &amp; Vitongoji ({{ locations|length }})</h3>
-    <table>
-        <thead><tr><th>Kijiji</th><th>Kitongoji</th><th>GPS (Lat, Lon)</th><th>Umbali (Km)</th><th>Hariri / Futa</th></tr></thead>
-        <tbody>
-            {% for loc in locations %}
-            <tr>
-                <td><strong>{{ loc['village'] }}</strong></td>
-                <td>{{ loc['sub_village'] }}</td>
-                <td style="font-size:11px;">{{ loc['latitude'] or '-' }}, {{ loc['longitude'] or '-' }}</td>
-                <td><strong>{{ loc['distance_km'] }} km</strong></td>
-                <td style="display:flex; gap:4px; flex-wrap:wrap;">
-                    <details>
-                        <summary style="cursor:pointer; background:#2563eb; color:white; padding:3px 7px; border-radius:4px; font-size:11px; font-weight:bold;">✏️ Edit</summary>
-                        <form method="POST" style="background:#f8fafc; border:1px solid #cbd5e1; padding:6px; border-radius:6px; margin-top:4px; display:flex; flex-direction:column; gap:4px; min-width:150px;">
-                            <input type="hidden" name="action" value="edit_location">
-                            <input type="hidden" name="current_tab" value="tab3">
-                            <input type="hidden" name="loc_id" value="{{ loc['id'] }}">
-                            <input type="text" name="village" value="{{ loc['village'] }}" placeholder="Kijiji" style="padding:3px; font-size:11px;">
-                            <input type="text" name="sub_village" value="{{ loc['sub_village'] }}" placeholder="Kitongoji" style="padding:3px; font-size:11px;">
-                            <input type="number" step="0.1" name="distance_km" value="{{ loc['distance_km'] }}" placeholder="Umbali (Km)" style="padding:3px; font-size:11px;">
-                            <button type="submit" class="btn btn-success" style="padding:3px; font-size:11px;">💾 Hifadhi</button>
-                        </form>
-                    </details>
-                    <form method="POST" style="margin:0;" onsubmit="return confirm('ONYO: Je, una uhakika unataka kufuta kitongoji hiki ({{ loc['sub_village'] }})? Umbali uliorekodiwa kwa wanafunzi waliopo hautafutika.');">
-                        <input type="hidden" name="action" value="delete_item">
-                        <input type="hidden" name="current_tab" value="tab3">
-                        <input type="hidden" name="table" value="school_locations">
-                        <input type="hidden" name="item_id" value="{{ loc['id'] }}">
-                        <button type="submit" class="btn btn-danger" style="padding:3px 7px; font-size:11px;">🗑️ Futa</button>
-                    </form>
-                </td>
-            </tr>
-            {% endfor %}
-        </tbody>
-    </table>
-</div>
+        {% if can_edit_setup %}
+        <form method="POST" action="{{ url_for('school_setup', tab='tab3') }}" style="background:#fff7ed; padding:12px; border-radius:10px; border:1px solid #fdba74; margin-bottom:14px;">
+            <input type="hidden" name="action" value="add_location">
+            <input type="hidden" name="current_tab" value="tab3">
+            <div class="grid-3">
+                <div><label class="lbl-sm">Kijiji / Mtaa *</label><input type="text" name="village" required placeholder="mf. KIBUNGO" class="inp-sm"></div>
+                <div><label class="lbl-sm">Kitongoji *</label><input type="text" name="sub_village" required placeholder="mf. KIZABI" class="inp-sm"></div>
+                <div><label class="lbl-sm">Umbali (Km) (Hiari - GPS inakokotoa)</label><input type="number" step="0.1" name="manual_distance_km" placeholder="mf. 2.5" class="inp-sm"></div>
+                <div><label class="lbl-sm">Latitude ya Kitongoji</label><input type="text" id="locLat" name="v_lat" value="{{ school['latitude'] or '-6.8235' }}" class="inp-sm"></div>
+                <div><label class="lbl-sm">Longitude ya Kitongoji</label><input type="text" id="locLon" name="v_lon" value="{{ school['longitude'] or '37.6612' }}" class="inp-sm"></div>
+            </div>
+            <div style="margin-top:10px; display:flex; gap:10px; flex-wrap:wrap;">
+                <button type="button" onclick="captureLocGPS()" style="background:#0284c7; color:white; border:none; padding:8px 14px; border-radius:7px; font-weight:bold; font-size:12px; cursor:pointer;">📡 Soma GPS ya Hapa Ulipo</button>
+                <button type="submit" style="background:#ea580c; color:white; border:none; padding:8px 18px; border-radius:7px; font-weight:bold; font-size:12.5px; cursor:pointer;">➕ Ongeza Eneo Kwenye Orodha</button>
+            </div>
+        </form>
+        {% endif %}
 
-<!-- =========================================================
-     SCRIPT YA KUSOMA GPS NA KUPAKIA VIJIJI / VITONGOJI
-     ========================================================= -->
+        <div style="overflow-x:auto;">
+            <table style="width:100%; border-collapse:collapse; font-size:12.5px;">
+                <thead>
+                    <tr style="background:#0f172a; color:white; text-align:left;">
+                        <th style="padding:8px;">#</th><th>Kijiji</th><th>Kitongoji</th><th>GPS (Lat, Lon)</th><th>Umbali (Km)</th>{% if can_edit_setup %}<th>Futa</th>{% endif %}
+                    </tr>
+                </thead>
+                <tbody>
+                    {% for loc in locations %}
+                    <tr style="border-bottom:1px solid #e2e8f0;">
+                        <td style="padding:8px;">{{ loop.index }}</td>
+                        <td style="padding:8px; font-weight:bold;">{{ loc['village'] }}</td>
+                        <td style="padding:8px;">{{ loc['sub_village'] }}</td>
+                        <td style="padding:8px; font-family:monospace;">{{ loc['latitude'] or '-' }}, {{ loc['longitude'] or '-' }}</td>
+                        <td style="padding:8px; font-weight:bold; color:#0284c7;">{{ loc['distance_km'] }} Km</td>
+                        {% if can_edit_setup %}
+                        <td style="padding:8px;">
+                            <form method="POST" action="{{ url_for('school_setup', tab='tab3') }}" style="margin:0;">
+                                <input type="hidden" name="action" value="delete_item"><input type="hidden" name="current_tab" value="tab3">
+                                <input type="hidden" name="table" value="school_locations"><input type="hidden" name="item_id" value="{{ loc['id'] }}">
+                                <button type="submit" style="background:#dc2626; color:white; border:none; border-radius:5px; padding:3px 8px; cursor:pointer; font-size:11px;">🗑️</button>
+                            </form>
+                        </td>
+                        {% endif %}
+                    </tr>
+                    {% endfor %}
+                </tbody>
+            </table>
+        </div>
+    </div>
+    {% endif %}
+    <!-- TAB 4: PANGA WALIMU, WANAFUNZI & MASOMO (FLOATING SUB-TABS 3) -->
+    {% if active_tab == 'tab4' %}
+    {% if not sub_view %}
+    <div class="floating-overlay">
+        <div class="floating-card" style="max-width:760px;">
+            <div style="display:flex; justify-content:space-between; align-items:center; border-bottom:2px solid #e2e8f0; padding-bottom:10px;">
+                <h3 style="margin:0; color:#4c1d95;">👩‍🏫 Chagua Sehemu ya Kupanga (Tab 4)</h3>
+                <div style="display:flex; gap:8px;">
+                    <a href="{{ url_for('school_setup', tab='launcher') }}" class="nav-pill">⬅️ Rudi Nyuma</a>
+                    <a href="{{ url_for('dashboard') }}" class="nav-pill" style="background:#dc2626; color:white;">🏠 Mwanzo</a>
+                </div>
+            </div>
+            <div class="tab-grid-4" style="grid-template-columns: repeat(auto-fit, minmax(210px, 1fr));">
+                <a href="{{ url_for('school_setup', tab='tab4', sub_view='class_teachers') }}" class="launch-tile" style="background:#1d4ed8;">
+                    <span style="font-size:24px;">🎓</span><strong>1. Pangia Walimu Madarasa</strong>
+                    <span style="font-size:11.5px;">Chagua walimu wa madarasa kwa kidato na mkondo.</span>
+                </a>
+                <a href="{{ url_for('school_setup', tab='tab4', sub_view='subject_teachers') }}" class="launch-tile" style="background:#047857;">
+                    <span style="font-size:24px;">📘</span><strong>2. Pangia Walimu Masomo</strong>
+                    <span style="font-size:11.5px;">Checked lists za walimu, masomo, vidato na mikondo.</span>
+                </a>
+                <a href="{{ url_for('school_setup', tab='tab4', sub_view='student_subjects') }}" class="launch-tile" style="background:#7c3aed;">
+                    <span style="font-size:24px;">🧑‍🎓</span><strong>3. Pangia Wanafunzi Masomo</strong>
+                    <span style="font-size:11.5px;">Chuja kidato/mkondo, vuta wanafunzi, ongeza/ondoa masomo.</span>
+                </a>
+            </div>
+        </div>
+    </div>
+    {% endif %}
+
+    <!-- SUB-TAB 1: WALIMU WA MADARASA -->
+    {% if sub_view == 'class_teachers' %}
+    <div class="section-box">
+        <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:12px;">
+            <h3 style="margin:0; color:#1d4ed8;">🎓 1. Pangia Walimu Madarasa (Class Teachers)</h3>
+            <div style="display:flex; gap:8px;">
+                <a href="{{ url_for('school_setup', tab='tab4') }}" class="nav-pill">⬅️ Rudi Nyuma</a>
+                <a href="{{ url_for('dashboard') }}" class="nav-pill" style="background:#0f172a;">🏠 Mwanzo</a>
+            </div>
+        </div>
+        {% if can_edit_setup %}
+        <form method="POST" action="{{ url_for('school_setup', tab='tab4', sub_view='class_teachers') }}" style="background:#eff6ff; padding:12px; border-radius:10px; border:1px solid #93c5fd; margin-bottom:14px;">
+            <input type="hidden" name="action" value="assign_class_teacher">
+            <input type="hidden" name="current_tab" value="tab4">
+            <input type="hidden" name="current_sub_view" value="class_teachers">
+            <div class="grid-3">
+                <div>
+                    <label class="lbl-sm">Chagua Mwalimu (Kutoka Orodha ya Walimu) *</label>
+                    <select name="teacher_id" required class="inp-sm">
+                        <option value="">-- Chagua Mwalimu --</option>
+                        {% for t in teachers %}<option value="{{ t['id'] }}">{{ t['full_name'] }}</option>{% endfor %}
+                    </select>
+                </div>
+                <div>
+                    <label class="lbl-sm">Chagua Kidato (Weka Tiki)</label>
+                    <div class="chk-box-list" style="max-height:110px;">
+                        {% for fl in ['Form One','Form Two','Form Three','Form Four'] %}
+                        <label class="chk-item"><input type="checkbox" name="form_levels" value="{{ fl }}"> {{ fl }}</label>
+                        {% endfor %}
+                    </div>
+                </div>
+                <div>
+                    <label class="lbl-sm">Chagua Mkondo (Weka Tiki)</label>
+                    <div class="chk-box-list" style="max-height:110px;">
+                        {% for st in streams %}
+                        <label class="chk-item"><input type="checkbox" name="streams" value="{{ st['value'] }}"> Mkondo {{ st['value'] }}</label>
+                        {% endfor %}
+                    </div>
+                </div>
+            </div>
+            <button type="submit" style="margin-top:10px; background:#1d4ed8; color:white; border:none; padding:9px 18px; border-radius:8px; font-weight:bold; cursor:pointer;">💾 Hifadhi Mwalimu wa Darasa</button>
+        </form>
+        {% endif %}
+
+        <table style="width:100%; border-collapse:collapse; font-size:12.5px;">
+            <thead><tr style="background:#0f172a; color:white; text-align:left;"><th style="padding:8px;">#</th><th>Kidato</th><th>Mkondo</th><th>Jina la Mwalimu</th>{% if can_edit_setup %}<th>Ondoa</th>{% endif %}</tr></thead>
+            <tbody>
+                {% for ct in c_teachers %}
+                <tr style="border-bottom:1px solid #e2e8f0;">
+                    <td style="padding:8px;">{{ loop.index }}</td>
+                    <td style="padding:8px; font-weight:bold;">{{ ct['form_level'] }}</td>
+                    <td style="padding:8px;">Mkondo {{ ct['stream'] }}</td>
+                    <td style="padding:8px; font-weight:bold; color:#1e3a8a;">{{ ct['full_name'] }}</td>
+                    {% if can_edit_setup %}
+                    <td style="padding:8px;">
+                        <form method="POST" action="{{ url_for('school_setup', tab='tab4', sub_view='class_teachers') }}" style="margin:0;">
+                            <input type="hidden" name="action" value="delete_item"><input type="hidden" name="current_tab" value="tab4"><input type="hidden" name="current_sub_view" value="class_teachers">
+                            <input type="hidden" name="table" value="class_teachers"><input type="hidden" name="item_id" value="{{ ct['id'] }}">
+                            <button type="submit" style="background:#dc2626; color:white; border:none; border-radius:5px; padding:3px 8px; cursor:pointer; font-size:11px;">🗑️</button>
+                        </form>
+                    </td>
+                    {% endif %}
+                </tr>
+                {% endfor %}
+            </tbody>
+        </table>
+    </div>
+    {% endif %}
+    <!-- SUB-TAB 2: WALIMU WA MASOMO (CHECKED LISTS) -->
+    {% if sub_view == 'subject_teachers' %}
+    <div class="section-box">
+        <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:12px;">
+            <h3 style="margin:0; color:#047857;">📘 2. Pangia Walimu Masomo (Subject Teachers)</h3>
+            <div style="display:flex; gap:8px;">
+                <a href="{{ url_for('school_setup', tab='tab4') }}" class="nav-pill">⬅️ Rudi Nyuma</a>
+                <a href="{{ url_for('dashboard') }}" class="nav-pill" style="background:#0f172a;">🏠 Mwanzo</a>
+            </div>
+        </div>
+        {% if can_edit_setup %}
+        <form method="POST" action="{{ url_for('school_setup', tab='tab4', sub_view='subject_teachers') }}" style="background:#ecfdf5; padding:12px; border-radius:10px; border:1px solid #6ee7b7; margin-bottom:14px;">
+            <input type="hidden" name="action" value="assign_teacher_subject">
+            <input type="hidden" name="current_tab" value="tab4">
+            <input type="hidden" name="current_sub_view" value="subject_teachers">
+            <div style="display:grid; grid-template-columns:repeat(auto-fit, minmax(190px, 1fr)); gap:10px;">
+                <div>
+                    <label class="lbl-sm">1. Chagua Mwalimu *</label>
+                    <select name="teacher_id" required class="inp-sm">
+                        <option value="">-- Chagua Mwalimu --</option>
+                        {% for t in teachers %}<option value="{{ t['id'] }}">{{ t['full_name'] }}</option>{% endfor %}
+                    </select>
+                </div>
+                <div>
+                    <label class="lbl-sm">2. Chagua Masomo (Checked List)</label>
+                    <div class="chk-box-list">
+                        {% for s in subjects %}
+                        <label class="chk-item"><input type="checkbox" name="subject_ids" value="{{ s['id'] }}"> {{ s['code'] }} - {{ s['name'] }}</label>
+                        {% endfor %}
+                    </div>
+                </div>
+                <div>
+                    <label class="lbl-sm">3. Chagua Vidato (Checked List)</label>
+                    <div class="chk-box-list">
+                        {% for fl in ['Form One','Form Two','Form Three','Form Four'] %}
+                        <label class="chk-item"><input type="checkbox" name="form_levels" value="{{ fl }}"> {{ fl }}</label>
+                        {% endfor %}
+                    </div>
+                </div>
+                <div>
+                    <label class="lbl-sm">4. Chagua Mikondo (Checked List)</label>
+                    <div class="chk-box-list">
+                        {% for st in streams %}
+                        <label class="chk-item"><input type="checkbox" name="streams" value="{{ st['value'] }}"> Mkondo {{ st['value'] }}</label>
+                        {% endfor %}
+                    </div>
+                </div>
+            </div>
+            <button type="submit" style="margin-top:10px; background:#047857; color:white; border:none; padding:9px 18px; border-radius:8px; font-weight:bold; cursor:pointer;">💾 Hifadhi Mwalimu wa Somo</button>
+        </form>
+        {% endif %}
+
+        <table style="width:100%; border-collapse:collapse; font-size:12.5px;">
+            <thead><tr style="background:#0f172a; color:white; text-align:left;"><th style="padding:8px;">#</th><th>Mwalimu</th><th>Somo</th><th>Kidato</th><th>Mkondo</th>{% if can_edit_setup %}<th>Ondoa</th>{% endif %}</tr></thead>
+            <tbody>
+                {% for ts in t_subjects %}
+                <tr style="border-bottom:1px solid #e2e8f0;">
+                    <td style="padding:8px;">{{ loop.index }}</td>
+                    <td style="padding:8px; font-weight:bold;">{{ ts['full_name'] }}</td>
+                    <td style="padding:8px; color:#047857; font-weight:bold;">{{ ts['subject_name'] }}</td>
+                    <td style="padding:8px;">{{ ts['form_level'] }}</td>
+                    <td style="padding:8px;">Mkondo {{ ts['stream'] }}</td>
+                    {% if can_edit_setup %}
+                    <td style="padding:8px;">
+                        <form method="POST" action="{{ url_for('school_setup', tab='tab4', sub_view='subject_teachers') }}" style="margin:0;">
+                            <input type="hidden" name="action" value="delete_item"><input type="hidden" name="current_tab" value="tab4"><input type="hidden" name="current_sub_view" value="subject_teachers">
+                            <input type="hidden" name="table" value="teacher_subjects"><input type="hidden" name="item_id" value="{{ ts['id'] }}">
+                            <button type="submit" style="background:#dc2626; color:white; border:none; border-radius:5px; padding:3px 8px; cursor:pointer; font-size:11px;">🗑️</button>
+                        </form>
+                    </td>
+                    {% endif %}
+                </tr>
+                {% endfor %}
+            </tbody>
+        </table>
+    </div>
+    {% endif %}
+    <!-- SUB-TAB 3: PANGIA WANAFUNZI MASOMO & MIKONDO -->
+    {% if sub_view == 'student_subjects' %}
+    <!-- FLOATING FILTER & BULK ASSIGN PANEL -->
+    {% if can_edit_setup %}
+    <div id="stuFilterOverlay" class="floating-overlay" style="display:{{ 'none' if stu_subs_map else 'flex' }};">
+        <div class="floating-card" style="max-width:780px;">
+            <div style="display:flex; justify-content:space-between; align-items:center; border-bottom:2px solid #e2e8f0; padding-bottom:10px;">
+                <h3 style="margin:0; color:#7c3aed;">🧑‍🎓 Chuja Wanafunzi & Chagua Masomo ya Kupanga</h3>
+                <div style="display:flex; gap:8px;">
+                    <button type="button" onclick="document.getElementById('stuFilterOverlay').style.display='none'" class="nav-pill" style="background:#0f172a; cursor:pointer;">📋 Angalia Orodha Moja kwa Moja</button>
+                    <a href="{{ url_for('school_setup', tab='tab4') }}" class="nav-pill">⬅️ Rudi Nyuma</a>
+                </div>
+            </div>
+            <div class="grid-3" style="margin-top:12px;">
+                <div>
+                    <label class="lbl-sm">1. Chagua Kidato (Checked List)</label>
+                    <div class="chk-box-list" style="max-height:115px;">
+                        {% for fl in ['Form One','Form Two','Form Three','Form Four'] %}
+                        <label class="chk-item"><input type="checkbox" class="flt-cls-chk" value="{{ fl }}"> {{ fl }}</label>
+                        {% endfor %}
+                    </div>
+                </div>
+                <div>
+                    <label class="lbl-sm">2. Chagua Mkondo (Checked List)</label>
+                    <div class="chk-box-list" style="max-height:115px;">
+                        {% for st in streams %}
+                        <label class="chk-item"><input type="checkbox" class="flt-str-chk" value="{{ st['value'] }}"> Mkondo {{ st['value'] }}</label>
+                        {% endfor %}
+                    </div>
+                </div>
+                <div>
+                    <label class="lbl-sm">3. Chagua Mchepuo (Checked List)</label>
+                    <div class="chk-box-list" style="max-height:115px;">
+                        {% for c in combinations %}
+                        <label class="chk-item"><input type="checkbox" class="flt-cmb-chk" value="{{ c['value'] }}"> {{ c['value'] }}</label>
+                        {% endfor %}
+                    </div>
+                </div>
+            </div>
+            <div style="margin-top:12px;">
+                <label class="lbl-sm">4. Chagua Masomo Yaliyosajiliwa (Weka Tiki Masomo Unayotaka Kuwapa)</label>
+                <div style="display:grid; grid-template-columns:repeat(auto-fill, minmax(210px, 1fr)); gap:6px; max-height:160px; overflow-y:auto; border:1px solid #cbd5e1; padding:8px; border-radius:8px; background:#f8fafc;">
+                    {% for s in subjects %}
+                    <label class="chk-item" style="background:white; border:1px solid #e2e8f0; border-radius:5px;">
+                        <input type="checkbox" class="pre-sub-chk" value="{{ s['id'] }}"> {{ s['code'] }} - {{ s['name'] }}
+                    </label>
+                    {% endfor %}
+                </div>
+            </div>
+            <div style="margin-top:14px; display:flex; justify-content:space-between; align-items:center;">
+                <a href="{{ url_for('dashboard') }}" class="nav-pill" style="background:#dc2626; color:white;">🏠 Rudi Mwanzo</a>
+                <button type="button" onclick="pullFilteredStudents()" style="background:#7c3aed; color:white; border:none; padding:10px 22px; border-radius:9px; font-weight:bold; font-size:13.5px; cursor:pointer;">📥 Vuta Wanafunzi Waliochaguliwa</button>
+            </div>
+        </div>
+    </div>
+    {% endif %}
+    <!-- MAIN PAGE: ORODHA YA WANAFUNZI ACTIVE & IDADI YA MASOMO -->
+    <div class="section-box">
+        <div style="display:flex; flex-wrap:wrap; justify-content:space-between; align-items:center; gap:10px; margin-bottom:12px; border-bottom:1px solid #e2e8f0; padding-bottom:10px;">
+            <div>
+                <h3 style="margin:0; color:#4c1d95;">🧑‍🎓 Orodha ya Wanafunzi (ACTIVE) & Masomo Yao (<span id="visStuCount">{{ students|length }}</span>)</h3>
+                <span style="font-size:11.5px; color:#64748b;">Bofya namba ya idadi ya masomo kuona au kufuta somo la mwanafunzi.</span>
+            </div>
+            <div style="display:flex; flex-wrap:wrap; gap:8px;">
+                {% if can_edit_setup %}
+                <button type="button" onclick="document.getElementById('stuFilterOverlay').style.display='flex'" style="background:#7c3aed; color:white; border:none; padding:8px 14px; border-radius:8px; font-weight:bold; font-size:12px; cursor:pointer;">🔄 Panga Wapya / Chuja</button>
+                <button type="button" onclick="openBulkSubModal('ADD')" style="background:#16a34a; color:white; border:none; padding:8px 14px; border-radius:8px; font-weight:bold; font-size:12px; cursor:pointer;">➕ Ongeza Masomo</button>
+                <button type="button" onclick="openBulkSubModal('REMOVE')" style="background:#dc2626; color:white; border:none; padding:8px 14px; border-radius:8px; font-weight:bold; font-size:12px; cursor:pointer;">➖ Ondoa Masomo</button>
+                {% endif %}
+                <a href="{{ url_for('school_setup', tab='tab4') }}" class="nav-pill">⬅️ Rudi Nyuma</a>
+                <a href="{{ url_for('dashboard') }}" class="nav-pill" style="background:#0f172a;">🏠 Mwanzo</a>
+            </div>
+        </div>
+
+        <form id="bulkAssignForm" method="POST" action="{{ url_for('school_setup', tab='tab4', sub_view='student_subjects') }}">
+            <input type="hidden" name="action" value="assign_student_bulk">
+            <input type="hidden" name="current_tab" value="tab4">
+            <input type="hidden" name="current_sub_view" value="student_subjects">
+            <input type="hidden" id="subActionMode" name="subject_action_mode" value="ADD">
+            <div id="preSelectedSubsSlot"></div>
+
+            {% if can_edit_setup %}
+            <div style="display:flex; flex-wrap:wrap; gap:10px; align-items:center; background:#f3e8ff; padding:10px; border-radius:8px; margin-bottom:10px;">
+				<select name="assign_form_level" class="inp-sm" style="max-width:160px;">
+					<option value="">-- Badili Kidato (Hiari) --</option>
+					<option value="Form One">Form One</option>
+					<option value="Form Two">Form Two</option>
+					<option value="Form Three">Form Three</option>
+					<option value="Form Four">Form Four</option>
+				</select>
+								
+				<select name="assign_stream" class="inp-sm" style="max-width:160px;">
+                    <option value="">-- Badili Mkondo (Hiari) --</option>
+                    {% for st in streams %}<option value="{{ st['value'] }}">Mkondo {{ st['value'] }}</option>{% endfor %}
+                </select>
+                <select name="assign_combination" class="inp-sm" style="max-width:180px;">
+                    <option value="">-- Badili Mchepuo (Hiari) --</option>
+                    {% for c in combinations %}<option value="{{ c['value'] }}">{{ c['value'] }}</option>{% endfor %}
+                </select>
+                <button type="submit" style="background:#4c1d95; color:white; border:none; padding:8px 18px; border-radius:8px; font-weight:bold; cursor:pointer;">💾 Hifadhi Mabadiliko Kwa Waliowekewa Tiki</button>
+            </div>
+            {% endif %}
+<div style="display:flex; flex-wrap:wrap; gap:8px; align-items:center; background:#f8fafc; padding:8px 12px; border-radius:8px; border:1px solid #cbd5e1; margin-bottom:10px;">
+    <strong style="font-size:12px;">🔍 Chuja Orodha:</strong>
+    <select id="tblFltCls" onchange="quickFilterTable()" class="inp-sm" style="max-width:150px;">
+        <option value="ALL">-- Kidato Chote --</option>
+        <option value="Form One">Form One</option>
+        <option value="Form Two">Form Two</option>
+        <option value="Form Three">Form Three</option>
+        <option value="Form Four">Form Four</option>
+    </select>
+    <select id="tblFltStr" onchange="quickFilterTable()" class="inp-sm" style="max-width:140px;">
+        <option value="ALL">-- Mikondo Yote --</option>
+        {% for st in streams %}<option value="{{ st['value'] }}">Mkondo {{ st['value'] }}</option>{% endfor %}
+    </select>
+    <input type="text" id="tblFltTxt" onkeyup="quickFilterTable()" placeholder="Tafuta jina au ADM NO..." class="inp-sm" style="max-width:210px;">
+</div>
 <script>
-function readGPS(latId, lonId) {
-    if (!navigator.geolocation) {
-        alert("Kivinjari (Browser) chako hakina uwezo wa kusoma GPS.");
-        return;
-    }
-    navigator.geolocation.getCurrentPosition(
-        function(pos) {
-            document.getElementById(latId).value = pos.coords.latitude.toFixed(6);
-            document.getElementById(lonId).value = pos.coords.longitude.toFixed(6);
-            alert("✅ Majira ya nukta (GPS) yamesomwa kikamilifu!");
-        },
-        function(err) {
-            alert("⚠️ Imeshindwa kusoma GPS (" + err.message + "). Hakikisha Location imewashwa au jaza kwa mkono.");
-        },
-        { enableHighAccuracy: true, timeout: 10000 }
-    );
-}
-const KIBUNGO_VILLAGES = {
-    "KIBUNGO": {
-        "KIBUNGO": ["NEGENENGWA", "KIKUMBURU", "KIZABI"],
-        "DIMILO": ["DIMILO", "WAGA", "MNZILADONGO"],
-        "LANZI": ["CHIZA A", "CHIZA B", "LUFUNE", "LANZI"],
-        "LUKENGE": ["KIKUNDI KATI", "DABWALA", "LUKENGE", "MWIMBI"],
-        "NYINGWA": ["KENGE", "NGOHOLA", "MSEWE", "LUFUNG'O", "KIHAMVI"]
-    }
-};
-function loadVillagesByWard() {
-    const w = document.getElementById('selWard').value;
-    const vSel = document.getElementById('selVillage');
-    if (!vSel) return;
-    vSel.innerHTML = '';
-    const vList = KIBUNGO_VILLAGES[w] ? Object.keys(KIBUNGO_VILLAGES[w]) : [w];
-    vList.forEach(v => {
-        const o = document.createElement('option');
-        o.value = v; o.textContent = v;
-        vSel.appendChild(o);
+function quickFilterTable() {
+    const c = document.getElementById('tblFltCls').value;
+    const s = document.getElementById('tblFltStr').value;
+    const q = document.getElementById('tblFltTxt').value.toUpperCase();
+    let vis = 0;
+    document.querySelectorAll('.stu-setup-row').forEach(tr => {
+        const ok = (c === 'ALL' || tr.dataset.cls === c) && (s === 'ALL' || tr.dataset.str === s) && (!q || tr.innerText.toUpperCase().includes(q));
+        tr.style.display = ok ? '' : 'none';
+        if (ok) vis++;
     });
-    loadSubVillagesByVillage();
+    const el = document.getElementById('visStuCount');
+    if (el) el.innerText = vis;
 }
-function loadSubVillagesByVillage() {
-    const w = document.getElementById('selWard').value;
-    const v = document.getElementById('selVillage').value;
-    const sSel = document.getElementById('selSubVillage');
-    if (!sSel) return;
-    sSel.innerHTML = '';
-    const sList = (KIBUNGO_VILLAGES[w] && KIBUNGO_VILLAGES[w][v]) ? KIBUNGO_VILLAGES[w][v] : [v];
-    sList.forEach(s => {
-        const o = document.createElement('option');
-        o.value = s; o.textContent = s;
-        sSel.appendChild(o);
-    });
-}
-document.addEventListener('DOMContentLoaded', loadVillagesByWard);
 </script>
 
-<!-- =========================================================
-     SECTION 4: MIKONDO (STREAMS) & MICHEPUO (COMBINATIONS)
-     Variables: streams, combinations
-     ========================================================= -->
-{% elif active_tab == 'tab4' %}
-<div class="grid-2">
-    <div class="card" style="border-top:4px solid #0284c7;">
-        <h3 style="color:#0369a1;">🔤 4A. Unda Mikondo ya Shule (Streams: A, B, C...)</h3>
-        <form method="POST" style="display:flex; gap:8px;">
-            <input type="hidden" name="action" value="add_setting">
-            <input type="hidden" name="current_tab" value="tab4">
-            <input type="hidden" name="setting_type" value="STREAM">
-            <input type="text" name="value" placeholder="Mfano: C" required style="margin:0;">
-            <button type="submit" class="btn btn-primary">+ Ongeza</button>
-        </form>
-        <table style="margin-top:10px;">
-            <thead><tr><th>Mkondo</th><th>Hatua</th></tr></thead>
-            <tbody>
-                {% for st in streams %}
-                <tr>
-                    <td><strong>Stream {{ st['value'] }}</strong></td>
-                    <td>
-                        <form method="POST" style="margin:0;">
-                            <input type="hidden" name="action" value="delete_item">
-                            <input type="hidden" name="current_tab" value="tab4">
-                            <input type="hidden" name="table" value="school_settings">
-                            <input type="hidden" name="item_id" value="{{ st['id'] }}">
-                            <button type="submit" class="btn btn-danger">✖</button>
-                        </form>
-                    </td>
-                </tr>
-                {% endfor %}
-            </tbody>
-        </table>
-    </div>
-    <div class="card" style="border-top:4px solid #7c3aed;">
-        <h3 style="color:#5b21b6;">🧬 4B. Unda Michepuo ya Shule (Combinations)</h3>
-        <form method="POST" style="display:flex; gap:8px;">
-            <input type="hidden" name="action" value="add_setting">
-            <input type="hidden" name="current_tab" value="tab4">
-            <input type="hidden" name="setting_type" value="COMBINATION">
-            <input type="text" name="value" placeholder="Mfano: SCIENCE / ARTS / BUSINESS" required style="margin:0;">
-            <button type="submit" class="btn btn-primary">+ Ongeza</button>
-        </form>
-        <table style="margin-top:10px;">
-            <thead><tr><th>Mchepuo</th><th>Hatua</th></tr></thead>
-            <tbody>
-                {% for cb in combinations %}
-                <tr>
-                    <td><strong>{{ cb['value'] }}</strong></td>
-                    <td>
-                        <form method="POST" style="margin:0;">
-                            <input type="hidden" name="action" value="delete_item">
-                            <input type="hidden" name="current_tab" value="tab4">
-                            <input type="hidden" name="table" value="school_settings">
-                            <input type="hidden" name="item_id" value="{{ cb['id'] }}">
-                            <button type="submit" class="btn btn-danger">✖</button>
-                        </form>
-                    </td>
-                </tr>
-                {% endfor %}
-            </tbody>
-        </table>
-    </div>
-</div>
-<!-- =========================================================
-     SECTION 5: WALIMU WA DARASA, WALIMU WA MASOMO & WANAFUNZI
-     Variables: teachers, c_teachers, t_subjects, subjects, streams, combinations, students, stu_subs_map
-     ========================================================= -->
-{% else %}
-<div class="grid-2">
-    <!-- SECTION 5A & 5B: WALIMU WA DARASA NA WALIMU WA MASOMO -->
-    <div class="card" style="border-top:4px solid #0284c7;">
-        <h3 style="color:#0369a1;">👨‍🏫 5A. Panga Walimu wa Darasa (Class Teachers)</h3>
-        <form method="POST" style="background:#f8fafc; padding:10px; border-radius:6px; border:1px solid #cbd5e1; margin-bottom:8px;">
-            <input type="hidden" name="action" value="assign_class_teacher">
-            <input type="hidden" name="current_tab" value="tab5">
-            <label>Chagua Mwalimu wa Darasa:</label>
-            <select name="teacher_id" required>{% for t in teachers %}<option value="{{ t['id'] }}">{{ t['full_name'] }}</option>{% endfor %}</select>
-            <div style="display:flex; flex-wrap:wrap; gap:8px; font-size:11.5px; margin-bottom:6px;">
-                {% for fl in ['Form One','Form Two','Form Three','Form Four'] %}<label style="display:inline-flex; gap:3px;"><input type="checkbox" name="form_levels" value="{{ fl }}" style="width:auto; margin:0;"> {{ fl }}</label>{% endfor %}
-            </div>
-            <div style="display:flex; flex-wrap:wrap; gap:8px; font-size:11.5px; margin-bottom:8px;">
-                {% for st in streams %}<label style="display:inline-flex; gap:3px;"><input type="checkbox" name="streams" value="{{ st['value'] }}" style="width:auto; margin:0;"> Stream {{ st['value'] }}</label>{% endfor %}
-            </div>
-            <button type="submit" class="btn btn-primary" style="width:100%;">+ Hifadhi Mwalimu wa Darasa</button>
-        </form>
-
-        <!-- ORODHA YA WALIMU WA DARASA -->
-        <div style="max-height:175px; overflow-y:auto; border:1px solid #e2e8f0; border-radius:6px; margin-bottom:16px;">
-            <table>
-                <thead>
-                    <tr><th style="width:28px;">#</th><th>Mwalimu wa Darasa</th><th>Kidato &amp; Mkondo</th><th style="width:65px;">Delete</th></tr>
-                </thead>
-                <tbody>
-                    {% for ct in c_teachers %}
-                    <tr>
-                        <td>{{ loop.index }}</td>
-                        <td><strong>{{ ct['full_name'] }}</strong></td>
-                        <td><span style="color:#0369a1; font-weight:bold;">{{ ct['form_level'] }} ({{ ct['stream'] }})</span></td>
-                        <td>
-                            <form method="POST" style="margin:0;" onsubmit="return confirm('Ondoa mwalimu huyu wa darasa?');">
-                                <input type="hidden" name="action" value="delete_item">
-                                <input type="hidden" name="current_tab" value="tab5">
-                                <input type="hidden" name="table" value="class_teachers">
-                                <input type="hidden" name="item_id" value="{{ ct['id'] }}">
-                                <button type="submit" class="btn btn-danger">🗑️ Delete</button>
-                            </form>
-                        </td>
-                    </tr>
-                    {% else %}
-                    <tr><td colspan="4" style="text-align:center; color:#64748b;">Hakuna mwalimu wa darasa aliyepangwa bado.</td></tr>
-                    {% endfor %}
-                </tbody>
-            </table>
-        </div>
-
-        <hr style="border:none; border-top:2px dashed #cbd5e1; margin:14px 0;">
-
-        <h3 style="color:#15803d;">📚 5B. Panga Walimu wa Masomo (Subject Teachers)</h3>
-        <form method="POST" style="background:#f0f9ff; padding:10px; border-radius:6px; border:1px solid #bae6fd; margin-bottom:8px;">
-            <input type="hidden" name="action" value="assign_teacher_subject">
-            <input type="hidden" name="current_tab" value="tab5">
-            <label>Chagua Mwalimu wa Somo:</label>
-            <select name="teacher_id" required>{% for t in teachers %}<option value="{{ t['id'] }}">{{ t['full_name'] }}</option>{% endfor %}</select>
-            <div style="max-height:110px; overflow-y:auto; background:white; border:1px solid #cbd5e1; padding:6px; margin-bottom:6px; border-radius:4px;">
-                {% for s in subjects %}<label style="display:inline-flex; gap:4px; width:48%; font-size:11px;"><input type="checkbox" name="subject_ids" value="{{ s['id'] }}" style="width:auto; margin:0;"> {{ s['code'] }}-{{ s['name'] }}</label>{% endfor %}
-            </div>
-            <div style="display:flex; flex-wrap:wrap; gap:8px; font-size:11.5px; margin-bottom:6px;">
-                {% for fl in ['Form One','Form Two','Form Three','Form Four'] %}<label style="display:inline-flex; gap:3px;"><input type="checkbox" name="form_levels" value="{{ fl }}" style="width:auto; margin:0;"> {{ fl }}</label>{% endfor %}
-            </div>
-            <div style="display:flex; flex-wrap:wrap; gap:8px; font-size:11.5px; margin-bottom:8px;">
-                {% for st in streams %}<label style="display:inline-flex; gap:3px;"><input type="checkbox" name="streams" value="{{ st['value'] }}" style="width:auto; margin:0;"> Stream {{ st['value'] }}</label>{% endfor %}
-            </div>
-            <button type="submit" class="btn btn-success" style="width:100%;">+ Hifadhi Mwalimu wa Somo</button>
-        </form>
-
-        <!-- ORODHA YA WALIMU WA MASOMO -->
-        <div style="max-height:220px; overflow-y:auto; border:1px solid #e2e8f0; border-radius:6px;">
-            <table>
-                <thead>
-                    <tr><th style="width:28px;">#</th><th>Mwalimu wa Somo</th><th>Somo</th><th>Darasa</th><th style="width:65px;">Delete</th></tr>
-                </thead>
-                <tbody>
-                    {% for ts in t_subjects %}
-                    <tr>
-                        <td>{{ loop.index }}</td>
-                        <td><strong>{{ ts['full_name'] }}</strong></td>
-                        <td>{{ ts['subject_name'] }}</td>
-                        <td>{{ ts['form_level'] }} ({{ ts['stream'] }})</td>
-                        <td>
-                            <form method="POST" style="margin:0;" onsubmit="return confirm('Ondoa mwalimu huyu wa somo?');">
-                                <input type="hidden" name="action" value="delete_item">
-                                <input type="hidden" name="current_tab" value="tab5">
-                                <input type="hidden" name="table" value="teacher_subjects">
-                                <input type="hidden" name="item_id" value="{{ ts['id'] }}">
-                                <button type="submit" class="btn btn-danger">🗑️ Delete</button>
-                            </form>
-                        </td>
-                    </tr>
-                    {% else %}
-                    <tr><td colspan="5" style="text-align:center; color:#64748b;">Hakuna mwalimu wa somo aliyepangwa bado.</td></tr>
-                    {% endfor %}
-                </tbody>
-            </table>
-        </div>
-    </div>
-    <!-- SECTION 5C: KUPANGA WANAFUNZI KWENYE MIKONDO & MASOMO -->
-    <div class="card" style="border-top:4px solid #16a34a;">
-        <h3 style="color:#15803d;">🎓 5C. Panga Wanafunzi Kwenye Mikondo &amp; Masomo ({{ students|length }})</h3>
-        <form method="POST">
-            <input type="hidden" name="action" value="assign_student_bulk">
-            <input type="hidden" name="current_tab" value="tab5">
-            <div class="grid-3">
-                <div><label>Kidato (Hiari)</label><select name="assign_form_level"><option value="">-- Usibadili --</option><option value="Form One">Form One</option><option value="Form Two">Form Two</option><option value="Form Three">Form Three</option><option value="Form Four">Form Four</option></select></div>
-                <div><label>Mkondo (Hiari)</label><select name="assign_stream"><option value="">-- Usibadili --</option>{% for st in streams %}<option value="{{ st['value'] }}">{{ st['value'] }}</option>{% endfor %}</select></div>
-                <div><label>Mchepuo (Hiari)</label><select name="assign_combination"><option value="">-- Usibadili --</option>{% for cb in combinations %}<option value="{{ cb['value'] }}">{{ cb['value'] }}</option>{% endfor %}</select></div>
-            </div>
-            <label>Chagua Masomo ya Kuwapa Wanafunzi Waliowekewa Tiki:</label>
-            <div style="max-height:110px; overflow-y:auto; background:#f8fafc; border:1px solid #cbd5e1; padding:6px; margin-bottom:8px; border-radius:4px;">
-                {% for s in subjects %}<label style="display:inline-flex; gap:4px; width:48%; font-size:11px;"><input type="checkbox" name="subject_ids" value="{{ s['id'] }}" style="width:auto; margin:0;"> {{ s['code'] }}-{{ s['name'] }}</label>{% endfor %}
-            </div>
-            <div style="display:flex; gap:6px; flex-wrap:wrap; margin-bottom:8px;">
-                <button type="submit" id="btnBulkAddSub" class="btn btn-primary" disabled>+ Wapa Masomo &amp; Mkondo (<span id="selStuCount">0</span>)</button>
-                <button type="submit" id="btnBulkRemSub" name="bulk_mode" value="REMOVE_SUBS" class="btn btn-danger" disabled>− Ondoa Masomo Yaliyochaguliwa</button>
-            </div>
-            <div style="max-height:360px; overflow-y:auto; border:1px solid #cbd5e1; border-radius:6px;">
-                <table>
+            <div style="overflow-x:auto;">
+                <table style="width:100%; border-collapse:collapse; font-size:12.5px;">
                     <thead>
-                        <tr>
-                            <th style="width:28px;"><input type="checkbox" onclick="document.querySelectorAll('.st-cb').forEach(c=>c.checked=this.checked); updateTab5Selection();" style="width:auto; margin:0;"></th>
-                            <th>ADM NO</th>
-                            <th>Jina la Mwanafunzi</th>
-                            <th>Kidato &amp; Mkondo</th>
-                            <th>Masomo</th>
+                        <tr style="background:#0f172a; color:white; text-align:left;">
+                            {% if can_edit_setup %}<th style="padding:8px;"><input type="checkbox" onclick="toggleVisibleStudents(this)"></th>{% endif %}
+                            <th style="padding:8px;">#</th><th>ADM NO</th><th>Jina Kamili</th><th>Jinsi</th><th>Kidato</th><th>Mkondo</th><th>Mchepuo</th><th>Idadi ya Masomo</th>
                         </tr>
                     </thead>
                     <tbody>
-                        {% for st_row in students %}
-                        {% set s_id_str = st_row['id']|string %}
-                        {% set s_subs = stu_subs_map.get(s_id_str, []) %}
-                        <tr>
-                            <td><input type="checkbox" class="st-cb" name="student_ids" value="{{ st_row['id'] }}" onchange="updateTab5Selection()" style="width:auto; margin:0;"></td>
-                            <td><strong>{{ st_row['reg_no'] }}</strong></td>
-                            <td><strong>{{ st_row['full_name'] }}</strong></td>
-                            <td>{{ st_row['form_level'] }} ({{ st_row['stream'] or 'A' }})</td>
-                            <td>
-                                <button type="button" id="btnViewSub_{{ st_row['id'] }}" disabled onclick="openStudentSubsModal('{{ st_row['id'] }}', '{{ st_row['full_name'] }}')" class="btn" style="background:#0284c7; opacity:0.55; padding:3px 8px; font-size:11px; cursor:not-allowed;">
-                                    📚 Masomo ({{ s_subs|length }})
+                        {% for st in students %}
+                        {% set s_list = stu_subs_map.get(st['id']|string, []) %}
+                        <tr class="stu-setup-row" data-cls="{{ st['form_level'] }}" data-str="{{ st['stream'] }}" data-cmb="{{ st['combination'] or 'GENERAL' }}" style="border-bottom:1px solid #e2e8f0;">
+                            {% if can_edit_setup %}<td style="padding:8px;"><input type="checkbox" class="stu-sub-chk" name="student_ids" value="{{ st['id'] }}"></td>{% endif %}
+                            <td style="padding:8px;">{{ loop.index }}</td>
+                            <td style="padding:8px; font-family:monospace;">{{ st['reg_no'] }}</td>
+                            <td style="padding:8px; font-weight:bold;">{{ st['full_name'] }}</td>
+                            <td style="padding:8px;">{{ st['gender'] }}</td>
+                            <td style="padding:8px;">{{ st['form_level'] }}</td>
+                            <td style="padding:8px;">Mkondo {{ st['stream'] }}</td>
+                            <td style="padding:8px;">{{ st['combination'] or 'GENERAL' }}</td>
+                            <td style="padding:8px;">
+                                <button type="button" onclick="viewStudentSubjects('{{ st['id'] }}', '{{ st['full_name'] }}')" style="background:#dbeafe; color:#1e3a8a; border:1px solid #93c5fd; padding:4px 10px; border-radius:999px; font-weight:bold; cursor:pointer; font-size:12px;">
+                                    📚 {{ s_list|length }} Masomo
                                 </button>
                             </td>
                         </tr>
-                        {% else %}
-                        <tr><td colspan="5" style="text-align:center; color:#64748b;">Hakuna wanafunzi wa kupanga.</td></tr>
                         {% endfor %}
                     </tbody>
                 </table>
             </div>
         </form>
     </div>
+    {% endif %}
+    {% endif %}
 </div>
 
-<!-- MODAL YA KUREKEBISHA MASOMO YA MWANAFUNZI MMOJA AU WENGI -->
-<div id="stuSubsModal" style="display:none; position:fixed; inset:0; background:rgba(15,23,42,0.7); z-index:3000; align-items:center; justify-content:center; padding:16px;">
-    <div style="background:white; border-radius:12px; max-width:540px; width:100%; padding:18px; border-top:5px solid #0284c7;">
-        <div style="display:flex; justify-content:space-between; align-items:center; border-bottom:1px solid #cbd5e1; padding-bottom:8px; margin-bottom:10px;">
-            <h3 id="ssmTitle" style="margin:0; font-size:14.5px; color:#1e3a8a;">📚 Rekebisha Masomo</h3>
-            <button type="button" onclick="document.getElementById('stuSubsModal').style.display='none'" class="btn btn-danger">✖</button>
+<!-- MODAL 1: ONA / FUTA MASOMO YA MWANAFUNZI MMOJA (UKIGUSA IDADI YA MASOMO) -->
+<div id="stuSubsViewModal" class="floating-overlay" style="display:none;">
+    <div class="floating-card" style="max-width:480px;">
+        <div style="display:flex; justify-content:space-between; align-items:center; border-bottom:1px solid #e2e8f0; padding-bottom:8px;">
+            <h4 id="stuSubsModalTitle" style="margin:0; color:#1e3a8a;">Masomo ya Mwanafunzi</h4>
+            <button type="button" onclick="document.getElementById('stuSubsViewModal').style.display='none'" style="background:#e2e8f0; border:none; border-radius:6px; padding:4px 10px; font-weight:bold; cursor:pointer;">✖</button>
         </div>
-        <form method="POST">
-            <input type="hidden" name="action" value="modal_update_student_subs">
-            <input type="hidden" name="current_tab" value="tab5">
-            <input type="hidden" id="ssmTargetIds" name="target_student_ids" value="">
-            <label>Ondoa Masomo Yaliyopo (Weka tiki unayotaka kuondoa):</label>
-            <div id="ssmCurrentList" style="max-height:110px; overflow-y:auto; background:#fef2f2; border:1px solid #fecaca; padding:8px; border-radius:6px; margin-bottom:10px;"></div>
-            <label>Ongeza Masomo Mapya:</label>
-            <div style="max-height:130px; overflow-y:auto; background:#f0fdf4; border:1px solid #bbf7d0; padding:8px; border-radius:6px; margin-bottom:12px;">
-                {% for s in subjects %}
-                <label style="display:inline-flex; gap:5px; width:48%; font-size:11px; margin-bottom:4px; cursor:pointer;">
-                    <input type="checkbox" name="modal_add_subject_ids" value="{{ s['id'] }}" style="width:auto; margin:0;"> {{ s['code'] }}-{{ s['name'] }}
-                </label>
-                {% endfor %}
-            </div>
-            <button type="submit" class="btn btn-success" style="width:100%; padding:9px;">💾 Hifadhi Mabadiliko Yote kwa Waliowekewa Tiki</button>
-        </form>
+        <div id="stuSubsModalBody" style="margin-top:12px;"></div>
     </div>
 </div>
 
-<!-- SCRIPT YA KUDHIBITI TIKI NA MODAL YA MASOMO (SECTION 5) -->
-<script>
-const ALL_STU_SUBS = {{ stu_subs_map | tojson }};
+<!-- MODAL 2: ONGEZA AU ONDOA MASOMO KWA MWANAFUNZI 1 AU WENGI -->
+{% if can_edit_setup %}
+<div id="bulkSubActionModal" class="floating-overlay" style="display:none;">
+    <div class="floating-card" style="max-width:540px;">
+        <div style="display:flex; justify-content:space-between; align-items:center; border-bottom:1px solid #e2e8f0; padding-bottom:8px;">
+            <h4 id="bulkSubModalTitle" style="margin:0; color:#0f172a;">Ongeza / Ondoa Masomo</h4>
+            <button type="button" onclick="document.getElementById('bulkSubActionModal').style.display='none'" style="background:#e2e8f0; border:none; border-radius:6px; padding:4px 10px; font-weight:bold; cursor:pointer;">✖</button>
+        </div>
+        <form method="POST" action="{{ url_for('school_setup', tab='tab4', sub_view='student_subjects') }}" style="margin-top:12px;">
+            <input type="hidden" name="action" value="bulk_modal_update_students">
+            <input type="hidden" name="current_tab" value="tab4">
+            <input type="hidden" name="current_sub_view" value="student_subjects">
+            <input type="hidden" id="modalTargetIds" name="target_student_ids" value="">
+            <div class="chk-box-list" style="max-height:240px;">
+                {% for s in subjects %}
+                <label class="chk-item">
+                    <input type="checkbox" id="modalSubChk_{{ s['id'] }}" name="modal_add_subject_ids" value="{{ s['id'] }}">
+                    <span><strong>{{ s['code'] }}</strong> - {{ s['name'] }}</span>
+                </label>
+                {% endfor %}
+            </div>
+            <button type="submit" id="bulkSubModalBtn" style="margin-top:12px; width:100%; background:#16a34a; color:white; border:none; padding:10px; border-radius:8px; font-weight:bold; cursor:pointer;">💾 Thibitisha</button>
+        </form>
+    </div>
+</div>
+{% endif %}
 
-function updateTab5Selection() {
-    const checkboxes = document.querySelectorAll('.st-cb');
-    let cnt = 0;
-    checkboxes.forEach(cb => {
-        const btn = document.getElementById('btnViewSub_' + cb.value);
-        if (cb.checked) {
-            cnt++;
-            if (btn) { btn.disabled = false; btn.style.background = '#16a34a'; btn.style.opacity = '1'; btn.style.cursor = 'pointer'; }
-        } else {
-            if (btn) { btn.disabled = true; btn.style.background = '#0284c7'; btn.style.opacity = '0.55'; btn.style.cursor = 'not-allowed'; }
+<script>
+const STU_SUBS_DATA = {{ stu_subs_map | tojson | safe }};
+const CAN_EDIT_SETUP = {{ 'true' if can_edit_setup else 'false' }};
+
+function captureSchoolGPS() {
+    if (!navigator.geolocation) { alert("Kivinjari hiki hakina GPS."); return; }
+    navigator.geolocation.getCurrentPosition(pos => {
+        document.getElementById('schLat').value = pos.coords.latitude.toFixed(6);
+        document.getElementById('schLon').value = pos.coords.longitude.toFixed(6);
+        alert("✅ GPS ya shule imesomwa kikamilifu!");
+    }, () => alert("⚠️ Imeshindwa kusoma GPS. Ruhusu Location kwenye kivinjari."));
+}
+
+function captureLocGPS() {
+    if (!navigator.geolocation) { alert("Kivinjari hiki hakina GPS."); return; }
+    navigator.geolocation.getCurrentPosition(pos => {
+        document.getElementById('locLat').value = pos.coords.latitude.toFixed(6);
+        document.getElementById('locLon').value = pos.coords.longitude.toFixed(6);
+        alert("✅ GPS ya kitongoji imesomwa kikamilifu!");
+    }, () => alert("⚠️ Imeshindwa kusoma GPS."));
+}
+
+function pullFilteredStudents() {
+    const clsList = Array.from(document.querySelectorAll('.flt-cls-chk:checked')).map(c => c.value);
+    const strList = Array.from(document.querySelectorAll('.flt-str-chk:checked')).map(c => c.value);
+    const cmbList = Array.from(document.querySelectorAll('.flt-cmb-chk:checked')).map(c => c.value);
+    const subIds = Array.from(document.querySelectorAll('.pre-sub-chk:checked')).map(c => c.value);
+
+    const slot = document.getElementById('preSelectedSubsSlot');
+    if (slot) {
+        slot.innerHTML = subIds.map(id => `<input type="hidden" name="subject_ids" value="${id}">`).join('') +
+        (subIds.length ? `<div style="background:#dcfce7; border:1px solid #16a34a; color:#14532d; padding:8px 12px; border-radius:8px; margin-bottom:8px; font-size:12.5px; font-weight:bold;">✅ Masomo ${subIds.length} yamechaguliwa kupangiwa! Weka tiki kwenye wanafunzi hapa chini kisha ubofye '💾 Hifadhi Mabadiliko'.</div>` : '');
+    }
+    let vis = 0;
+    document.querySelectorAll('.stu-setup-row').forEach(tr => {
+        const okC = (!clsList.length || clsList.includes(tr.dataset.cls));
+        const okS = (!strList.length || strList.includes(tr.dataset.str));
+        const okM = (!cmbList.length || cmbList.includes(tr.dataset.cmb));
+        if (okC && okS && okM) { tr.style.display = ''; vis++; }
+        else { tr.style.display = 'none'; }
+    });
+    const cntEl = document.getElementById('visStuCount');
+    if (cntEl) cntEl.innerText = vis;
+    document.getElementById('stuFilterOverlay').style.display = 'none';
+}
+
+function toggleVisibleStudents(masterCb) {
+    document.querySelectorAll('.stu-setup-row').forEach(tr => {
+        if (tr.style.display !== 'none') {
+            const cb = tr.querySelector('.stu-sub-chk');
+            if (cb) cb.checked = masterCb.checked;
         }
     });
-    if (document.getElementById('selStuCount')) document.getElementById('selStuCount').innerText = cnt;
-    if (document.getElementById('btnBulkAddSub')) document.getElementById('btnBulkAddSub').disabled = (cnt === 0);
-    if (document.getElementById('btnBulkRemSub')) document.getElementById('btnBulkRemSub').disabled = (cnt === 0);
 }
 
-function openStudentSubsModal(clickedStuId, clickedLabel) {
-    const checkedBoxes = Array.from(document.querySelectorAll('.st-cb:checked'));
-    const targetIds = checkedBoxes.length > 0 ? checkedBoxes.map(c => c.value) : [clickedStuId];
-    document.getElementById('ssmTargetIds').value = targetIds.join(',');
-    document.getElementById('ssmTitle').innerText = targetIds.length > 1
-        ? `📚 Rekebisha Masomo kwa Wanafunzi ${targetIds.length} Waliowekewa Tiki`
-        : `📚 Rekebisha Masomo: ${clickedLabel}`;
-
-    const mergedMap = {};
-    targetIds.forEach(id => { (ALL_STU_SUBS[id] || []).forEach(s => { mergedMap[s.id] = s; }); });
-    const uniqueSubs = Object.values(mergedMap).sort((a, b) => a.code.localeCompare(b.code));
-    const box = document.getElementById('ssmCurrentList');
-
-    if (uniqueSubs.length === 0) {
-        box.innerHTML = '<div style="text-align:center; color:#64748b; font-size:11.5px; padding:8px;">Hakuna somo lililosajiliwa kwa wanafunzi hawa bado.</div>';
+function viewStudentSubjects(stuId, stuName) {
+    document.getElementById('stuSubsModalTitle').innerText = "📚 Masomo ya " + stuName;
+    const list = STU_SUBS_DATA[String(stuId)] || [];
+    const body = document.getElementById('stuSubsModalBody');
+    if (!list.length) {
+        body.innerHTML = "<p style='color:#64748b; font-size:13px;'>Mwanafunzi huyu bado hajapangiwa somo lolote.</p>";
     } else {
-        box.innerHTML = uniqueSubs.map(s => `
-            <label style="display:inline-flex; gap:5px; width:48%; font-size:11px; margin-bottom:4px; color:#991b1b; cursor:pointer;">
-                <input type="checkbox" name="modal_rem_subject_ids" value="${s.id}" style="width:auto; margin:0;">
+        body.innerHTML = list.map(s => `
+            <div style="display:flex; justify-content:space-between; align-items:center; padding:7px 10px; border-bottom:1px solid #e2e8f0; font-size:12.5px;">
                 <span><strong>${s.code}</strong> - ${s.name}</span>
-            </label>
+                ${CAN_EDIT_SETUP ? `
+                <form method="POST" action="{{ url_for('school_setup', tab='tab4', sub_view='student_subjects') }}" style="margin:0;">
+                    <input type="hidden" name="action" value="remove_student_subject">
+                    <input type="hidden" name="current_tab" value="tab4">
+                    <input type="hidden" name="current_sub_view" value="student_subjects">
+                    <input type="hidden" name="student_id" value="${stuId}">
+                    <input type="hidden" name="subject_id" value="${s.id}">
+                    <button type="submit" style="background:#dc2626; color:white; border:none; border-radius:5px; padding:3px 8px; font-size:11px; cursor:pointer;">🗑️ Futa</button>
+                </form>` : ''}
+            </div>
         `).join('');
     }
-    document.getElementById('stuSubsModal').style.display = 'flex';
+    document.getElementById('stuSubsViewModal').style.display = 'flex';
+}
+
+function openBulkSubModal(mode) {
+    const ids = Array.from(document.querySelectorAll('.stu-sub-chk:checked')).map(c => c.value);
+    if (!ids.length) {
+        alert("⚠️ Tafadhali weka tiki kwa mwanafunzi 1 au wengi kwanza!");
+        return;
+    }
+    document.getElementById('modalTargetIds').value = ids.join(',');
+    const isRem = (mode === 'REMOVE');
+    document.getElementById('bulkSubModalTitle').innerText = isRem
+        ? `➖ Ondoa Masomo kwa Wanafunzi ${ids.length} Waliowekewa Tiki`
+        : `➕ Ongeza Masomo kwa Wanafunzi ${ids.length} Waliowekewa Tiki`;
+    const btn = document.getElementById('bulkSubModalBtn');
+    btn.style.background = isRem ? '#dc2626' : '#16a34a';
+    btn.innerText = isRem ? '🗑️ Ondoa Masomo Yaliyochaguliwa' : '➕ Ongeza Masomo Yaliyochaguliwa';
+    document.querySelectorAll('[id^="modalSubChk_"]').forEach(cb => {
+        cb.name = isRem ? 'modal_rem_subject_ids' : 'modal_add_subject_ids';
+        cb.checked = false;
+    });
+    document.getElementById('bulkSubActionModal').style.display = 'flex';
 }
 </script>
-{% endif %}
-{% endblock %}
+</body>
+</html>

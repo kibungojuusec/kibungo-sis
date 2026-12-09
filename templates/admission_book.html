@@ -137,25 +137,22 @@
             <button type="submit" class="btn btn-primary" style="padding:7px 14px; font-weight:bold;">Chuja Hapa</button>
         </form>
 
-        <div style="display:flex; gap:8px; flex-wrap:wrap; align-items:end; margin-left:auto;">
+  <div style="display:flex; gap:8px; flex-wrap:wrap; align-items:end; margin-left:auto;">
             <!-- BADILI STATUS KWA WALIOWEKEWA TIKI -->
-            <form id="bulkStatusForm" method="POST" action="/admission_book" style="display:flex; gap:6px; align-items:end; margin:0; background:#f1f5f9; padding:6px 8px; border-radius:6px; border:1px solid #cbd5e1;">
-                <input type="hidden" name="action" value="bulk_status_update">
-                <div class="hidden-ids-slot"></div>
-                <div>
-                    <label style="font-size:10px; font-weight:bold; display:block; color:#0f172a;">Badili Status (Walioteuliwa):</label>
-                    <select name="bulk_new_status" style="padding:5px 8px; border:1px solid #94a3b8; border-radius:5px; font-weight:bold; font-size:11px;">
-                        <option value="ACTIVE">{{ status_labels['ACTIVE'] }}</option>
-                        <option value="DROPPED">{{ status_labels['DROPPED'] }}</option>
-                        <option value="TRANSFERRED">{{ status_labels['TRANSFERRED'] }}</option>
-                        <option value="DECEASED">{{ status_labels['DECEASED'] }}</option>
-                        <option value="COMPLETED">{{ status_labels['COMPLETED'] }}</option>
-                    </select>
-                </div>
-                <input type="text" name="bulk_status_remark" placeholder="Sababu / Shule / Mkoa" style="padding:5px 8px; border:1px solid #94a3b8; border-radius:5px; font-size:11px; width:140px;">
-                <button type="submit" class="btn" style="background:#0284c7; color:white; padding:6px 10px; font-weight:bold; border:none; border-radius:5px; cursor:pointer; font-size:11px;">🔄 Badili</button>
-            </form>
-
+    <form method="POST" action="/admission_book" onsubmit="syncSelectedIds()" style="display:inline-flex; align-items:center; gap:6px; flex-wrap:wrap;">
+		<input type="hidden" name="action" value="bulk_status_update">
+		<div class="hidden-ids-slot"></div>
+		<select name="bulk_new_status" required style="padding:6px 8px; border:1px solid #cbd5e1; border-radius:6px; font-size:12px; font-weight:bold;">
+			<option value="ACTIVE">{{ status_labels.get('ACTIVE', 'ACTIVE') }}</option>
+			<option value="TRANSFERRED">{{ status_labels.get('TRANSFERRED', 'TRANSFERRED') }}</option>
+			<option value="AMEHAMIA">{{ status_labels.get('AMEHAMIA', 'AMEHAMIA') }}</option>
+			<option value="DROPPED">{{ status_labels.get('DROPPED', 'DROPPED') }}</option>
+			<option value="DECEASED">{{ status_labels.get('DECEASED', 'DECEASED') }}</option>
+			<option value="COMPLETED">{{ status_labels.get('COMPLETED', 'COMPLETED') }}</option>
+		</select>
+		<input type="text" name="bulk_status_remark" placeholder="Sababu / Shule / Mkoa" style="padding:6px 8px; border:1px solid #cbd5e1; border-radius:6px; font-size:12px; width:165px;">
+		<button type="submit" class="btn" style="background:#0284c7; color:white; font-weight:bold; border:none; border-radius:6px; padding:6px 12px; cursor:pointer;">🔄 Badili</button>
+    </form>
             <!-- FUTA WALIOWEKEWA TIKI (INAHITAJI PASSWORD YA MKUU) -->
             <button type="button" onclick="openDeleteModal()" class="btn btn-danger" style="padding:7px 12px; font-weight:bold; font-size:11px;">🗑️ DELETE</button>
 
@@ -438,7 +435,7 @@
     <div style="max-width:460px; margin:40px auto; background:white; border-radius:12px; padding:18px; border-top:5px solid #16a34a;">
         <h3 style="margin:0 0 8px 0; color:#15803d;">⬆️ Thibitisha Kupandisha Wanafunzi Kidato</h3>
         <div id="promoteSummaryBox" style="background:#f0fdf4; border:1px solid #86efac; padding:10px; border-radius:8px; font-size:12.5px; color:#14532d; margin-bottom:12px;"></div>
-        <form method="POST" action="/admission_book" autocomplete="off">
+            <form method="POST" action="/admission_book" onsubmit="syncSelectedIds()" autocomplete="off">
             <input type="hidden" name="action" value="promote_smart">
             <input type="hidden" name="filter_form" value="{{ sel_form }}">
             <input type="hidden" name="filter_year" value="{{ sel_year }}">
@@ -746,5 +743,19 @@ function openDeleteModal() {
     document.getElementById('deleteSummaryText').innerHTML = `Tahadhari: Unakaribia kufuta wanafunzi <strong>${checked}</strong> pamoja na alama zao zote kwenye <strong>Database</strong>. Hatua hii haiwezi kurudishwa nyuma.`;
     document.getElementById('deleteModal').style.display = 'block';
 }
+function syncSelectedIds() {
+    const checked = document.querySelectorAll('table tbody input[type="checkbox"]:checked, input.stu-chk:checked, input[name="selected_ids"]:checked');
+    const ids = [];
+    checked.forEach(cb => {
+        const v = String(cb.value || '').trim();
+        if (v && v !== 'on' && !ids.includes(v)) {
+            ids.push(v);
+        }
+    });
+    document.querySelectorAll('.hidden-ids-slot').forEach(slot => {
+        slot.innerHTML = ids.map(id => `<input type="hidden" name="selected_ids" value="${id}">`).join('');
+    });
+}
+
 </script>
 {% endblock %}

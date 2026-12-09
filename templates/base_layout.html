@@ -143,7 +143,12 @@
         </div>
         <div style="display:inline-flex; gap:5px; align-items:center; background:#1e293b; padding:4px 8px; border-radius:5px; border:1px solid #475569; margin-right:8px;">
             <span style="font-size:11px; color:#94a3b8;">🌐</span>
-            <a href="/set_lang/sw" style="color:{{ '#38bdf8' if session.get('lang','sw')=='sw' else '#cbd5e1' }}; font-weight:bold; text-decoration:none; font-size:11.5px;">SW</a>
+			   <button type="button" id="topNotesBellBtn" onclick="openLeadershipModal()" style="background:#1e293b; border:1px solid #475569; color:white; padding:4px 10px; border-radius:999px; font-size:11.5px; font-weight:bold; cursor:pointer; display:inline-flex; align-items:center; gap:5px; margin-right:6px;">
+		    <span id="topNotesBellIcon">🔔</span>
+		    <span id="topNotesBadge" style="background:#ef4444; color:white; padding:1px 6px; border-radius:999px; font-size:10px; display:none;">NEW</span>
+	   </button>
+
+		   <a href="/set_lang/sw" style="color:{{ '#38bdf8' if session.get('lang','sw')=='sw' else '#cbd5e1' }}; font-weight:bold; text-decoration:none; font-size:11.5px;">SW</a>
             <span style="color:#64748b;">|</span>
             <a href="/set_lang/en" style="color:{{ '#38bdf8' if session.get('lang','sw')=='en' else '#cbd5e1' }}; font-weight:bold; text-decoration:none; font-size:11.5px;">EN</a>
         </div>
@@ -427,6 +432,85 @@ window.addEventListener('pageshow', function(event) {
         document.addEventListener(evt, resetIdleTimer, true);
     });
     resetIdleTimer();
+})();
+</script>
+<!-- DIRISHA LA USHAURI WA AFISA ELIMU & MAELEKEZO YA MKUU WA SHULE (FLOATING MODAL) -->
+<div id="leadershipNotesModal" style="display:none; position:fixed; inset:0; background:rgba(15,23,42,0.75); backdrop-filter:blur(5px); z-index:9999; align-items:center; justify-content:center; padding:16px;">
+    <div style="background:#ffffff; border-radius:16px; max-width:740px; width:100%; padding:22px; box-shadow:0 25px 50px -12px rgba(0,0,0,0.45); max-height:88vh; overflow-y:auto;">
+        <div style="display:flex; justify-content:space-between; align-items:center; border-bottom:2px solid #e2e8f0; padding-bottom:10px; margin-bottom:12px;">
+            <div>
+                <h3 style="margin:0; color:#1e3a8a; font-size:17px;">📢 Ushauri wa Afisa Elimu & Maelekezo ya Mkuu wa Shule</h3>
+                <span style="font-size:12px; color:#64748b;">Ujumbe na maelekezo ya kitaalamu kwa uongozi na walimu wote.</span>
+            </div>
+            <button type="button" onclick="document.getElementById('leadershipNotesModal').style.display='none'" style="background:#e2e8f0; border:none; border-radius:8px; padding:6px 12px; font-weight:bold; cursor:pointer;">✖ Funga</button>
+        </div>
+
+        {% set u_r_top = (session.get('role','') or '').upper() %}
+        {% if 'HEAD' in u_r_top or 'MKUU' in u_r_top or 'ADMIN' in u_r_top or 'SUPER_ADMIN' in u_r_top or 'DEO' in u_r_top or 'WEO' in u_r_top or 'QA' in u_r_top or 'AFISA' in u_r_top or 'ACADEMIC' in u_r_top %}
+        <form method="POST" action="{{ url_for('post_leadership_note') }}" style="background:#f8fafc; padding:12px; border-radius:10px; border:1px solid #cbd5e1; margin-bottom:14px; display:flex; flex-direction:column; gap:8px;">
+            <div style="display:flex; flex-wrap:wrap; gap:8px;">
+                <select name="area_topic" style="padding:8px 10px; border:1px solid #94a3b8; border-radius:7px; font-size:12.5px; font-weight:bold;">
+                    <option value="USHAURI WA AFISA ELIMU">🏛️ Ushauri wa Afisa Elimu</option>
+                    <option value="MAELEKEZO YA MKUU WA SHULE">🎓 Maelekezo ya Mkuu wa Shule</option>
+                    <option value="TAALUMA & MITIHANI">📊 Taaluma & Mitihani</option>
+                    <option value="NIDHAMU & MAHUDHURIO">🛡️ Nidhamu & Mahudhurio</option>
+                    <option value="MIUNDOMBINU & MAZINGIRA">🏫 Miundombinu & Mazingira</option>
+                </select>
+                <input type="text" name="message_text" required placeholder="Andika ushauri, pongezi, au maelekezo hapa..." style="flex:1; min-width:220px; padding:8px 12px; border:1px solid #94a3b8; border-radius:7px; font-size:12.5px;">
+                <button type="submit" style="background:#1e3a8a; color:white; border:none; padding:8px 16px; border-radius:8px; font-weight:bold; font-size:12.5px; cursor:pointer;">📤 Tuma Ujumbe</button>
+            </div>
+        </form>
+        {% endif %}
+
+        <div style="display:flex; flex-direction:column; gap:10px;">
+            {% for note in global_notes %}
+            <div style="background:{{ '#eff6ff' if 'AFISA' in note['area_topic'] else '#f0fdf4' }}; border-left:4px solid {{ '#1d4ed8' if 'AFISA' in note['area_topic'] else '#15803d' }}; padding:10px 14px; border-radius:8px;">
+                <div style="display:flex; justify-content:space-between; font-size:11px; font-weight:bold; color:#334155; margin-bottom:4px;">
+                    <span>{{ note['area_topic'] }}</span>
+                    <span>{{ note['created_at'] }}</span>
+                </div>
+                <div style="font-size:13.5px; color:#0f172a; margin-bottom:5px;">{{ note['message_text'] }}</div>
+                <div style="font-size:11px; color:#475569; font-weight:bold;">— {{ note['author_name'] }} ({{ note['author_role'] }})</div>
+            </div>
+            {% else %}
+            <p style="color:#64748b; font-size:13px; text-align:center; padding:12px;">Hakuna ushauri au maelekezo mapya yaliyotumwa bado.</p>
+            {% endfor %}
+        </div>
+    </div>
+</div>
+
+<script>
+(function() {
+    const latestId = {{ latest_note_id or 0 }};
+    const seenKey = 'sis_seen_note_id_{{ session.get("user_id", 0) }}';
+    const seenId = parseInt(localStorage.getItem(seenKey) || '0', 10);
+    const badge = document.getElementById('topNotesBadge');
+    const btn = document.getElementById('topNotesBellBtn');
+    if (badge && btn) {
+        if (latestId > seenId) {
+            badge.style.display = 'inline-block';
+            badge.style.background = '#ef4444';
+            badge.innerText = 'NEW';
+            btn.style.borderColor = '#ef4444';
+        } else if (latestId > 0) {
+            badge.style.display = 'inline-block';
+            badge.style.background = '#16a34a';
+            badge.innerText = '✔';
+            btn.style.borderColor = '#16a34a';
+        }
+    }
+    window.openLeadershipModal = function() {
+        document.getElementById('leadershipNotesModal').style.display = 'flex';
+        if (latestId > 0) {
+            localStorage.setItem(seenKey, String(latestId));
+            if (badge && btn) {
+                badge.style.display = 'inline-block';
+                badge.style.background = '#16a34a';
+                badge.innerText = '✔';
+                btn.style.borderColor = '#16a34a';
+            }
+        }
+    };
 })();
 </script>
 

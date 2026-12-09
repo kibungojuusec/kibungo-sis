@@ -78,7 +78,17 @@
                         data-tch='{{ {"id": t["id"], "fn": t["first_name"], "mn": t["middle_name"], "ln": t["last_name"], "gen": t["gender"], "tsc": t["tsc_no"], "chk": t["check_no"], "dob": t["date_of_birth"], "emp": t["employment_date"], "conf": t["confirmation_date"], "edu": t["education_level"], "sal": t["salary_scale"], "rank": t["current_rank"], "rdt": t["rank_date"], "phn": t["phone"], "ws": t["work_station"], "eml": t["email"], "nida": t["nida_no"], "st": t["status"]} | tojson | safe }}'>
                 </td>
                 <td>{{ loop.index }}</td>
-                <td><strong>{{ t['full_name'] }}</strong></td>
+                <td>
+					<a href="/teacher_profile/{{ t['id'] }}" style="display:inline-flex; align-items:center; gap:7px; text-decoration:none; color:#1d4ed8; font-weight:bold;">
+						{% if t['photo_url'] %}
+						<img src="{{ t['photo_url'] }}" style="width:30px; height:30px; border-radius:50%; object-fit:cover; border:1.5px solid #0284c7;">
+						{% else %}
+						<span style="width:30px; height:30px; border-radius:50%; background:#e0f2fe; color:#0369a1; display:inline-flex; align-items:center; justify-content:center; font-size:12px;">👤</span>
+						{% endif %}
+						<span>{{ t['full_name'] }}</span>
+					</a>
+				</td>
+
                 <td><strong>{{ 'M' if t['gender'] in ['M', 'ME', 'MALE'] else 'F' }}</strong></td>
                 <td>{{ t['tsc_no'] or '-' }}</td>
                 <td><strong>{{ t['check_no'] or '-' }}</strong></td>

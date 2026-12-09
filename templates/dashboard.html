@@ -65,22 +65,37 @@
 {% endblock %}
 
 {% block content %}
+
 {% set u_roles = session.get('role', '').upper() %}
 
 <!-- =========================================================================
      SECTION 1: BANGO LA SALAMU YA WAKATI, TAREHE, SAA & TAARIFA ZA SHULE
      ========================================================================= -->
+{% set raw_user_name = (session.get('full_name') or session.get('name') or session.get('username') or '').strip() %}
+{% set role_upper = (session.get('role') or 'MWALIMU').upper() %}
+{% set fallback_title = 'ADMIN' if 'ADMIN' in role_upper else ('MKUU WA SHULE' if 'HEAD' in role_upper else 'MWALIMU') %}
+{% set display_first = (raw_user_name.split(' ')[0]|upper) if raw_user_name else fallback_title %}
+
 <div class="dash-hero">
-    <div>
-        <div id="timeGreetingPill" class="greet-pill">☀️ HABARI, {{ (session['full_name'] or 'MTUMIAJI').split(' ')[0]|upper }}</div>
-        <h2 style="margin:0 0 5px 0; font-size:20px; letter-spacing:0.3px;">🏫 {{ school['name'] }} ({{ school['reg_number'] }})</h2>
-        <p style="margin:0 0 10px 0; font-size:13px; color:#cbd5e1;">
-            {{ school['region'] }} | {{ school['district'] }} | Kata ya {{ school['ward'] }}
-        </p>
-        <div style="display:flex; gap:14px; flex-wrap:wrap; font-size:12.5px; color:#e2e8f0;">
-            <span>👤 Mtumiaji: <strong style="color:#ffffff;">{{ session['full_name'] }}</strong></span>
-            <span>|</span>
-            <span>🛡️ Cheo: <strong style="color:#fde047;">{{ session['role'] }}</strong></span>
+    <div style="display:flex; align-items:center; gap:14px; flex-wrap:wrap;">
+        {% if session.get('user_photo') %}
+        <img src="{{ session.get('user_photo') }}" style="width:68px; height:68px; border-radius:50%; object-fit:cover; border:3px solid #fde047; box-shadow:0 4px 12px rgba(0,0,0,0.3);">
+        {% endif %}
+        <div>
+            <div id="timeGreetingPill" class="greet-pill">☀️ HABARI YA ASUBUHI, {{ display_first }}</div>
+            <h2 style="margin:0 0 5px 0; font-size:20px; letter-spacing:0.3px;">🏫 {{ school['name'] }} ({{ school['reg_number'] }})</h2>
+            <p style="margin:0 0 8px 0; font-size:13px; color:#cbd5e1;">
+                {{ school['region'] }} | {{ school['district'] }} | Kata ya {{ school['ward'] }}
+            </p>
+            <div style="display:flex; gap:12px; flex-wrap:wrap; align-items:center; font-size:12.5px; color:#e2e8f0;">
+                <span>👤 Mtumiaji: <strong style="color:#ffffff;">{{ raw_user_name or fallback_title }}</strong></span>
+                <span>|</span>
+                <span>🛡️ Cheo: <strong style="color:#fde047;">{{ session.get('role') }}</strong></span>
+                {% if session.get('my_teacher_id') %}
+                <span>|</span>
+                <a href="/teacher_profile/{{ session.get('my_teacher_id') }}" style="background:rgba(255,255,255,0.16); color:#fde047; padding:3px 10px; border-radius:999px; font-weight:bold; text-decoration:none; border:1px solid rgba(253,224,71,0.45);">👤 Profile Yangu &amp; Kamera →</a>
+                {% endif %}
+            </div>
         </div>
     </div>
 
@@ -236,7 +251,7 @@
 function updateGreetingAndClock() {
     const now = new Date();
     const hr = now.getHours();
-    const firstName = {{ (session['full_name'] or 'MTUMIAJI').split(' ')[0]|upper|tojson }};
+    const firstName = {{ display_first|tojson }};
     let greet = "☀️ HABARI YA ASUBUHI";
     if (hr >= 12 && hr < 17) greet = "🌤️ HABARI YA MCHANA";
     else if (hr >= 17 && hr < 21) greet = "🌆 HABARI YA JIONI";
@@ -292,4 +307,5 @@ document.addEventListener('DOMContentLoaded', function() {
     checkSmsBalance();
 });
 </script>
+
 {% endblock %}
