@@ -4226,6 +4226,7 @@ def restore_db():
 def migrate_sqlite_to_postgres():
     if 'user_id' not in session:
         return redirect(url_for('login'))
+    sid = int(session.get('school_id') or 1)
     u_roles = [r.strip() for r in str(session.get('role', '')).upper().split(',')]
     if not any(r in ('ADMIN', 'HEAD', 'SUPER_ADMIN') for r in u_roles):
         return redirect(url_for('dashboard'))
@@ -4234,71 +4235,94 @@ def migrate_sqlite_to_postgres():
     if not f or not f.filename.endswith('.db'):
         return redirect(url_for('users_admin', msg="⚠️ Chagua faili la kibungo_school.db kwanza!"))
 
-    import tempfile, threading
+    import tempfile
     tmp = tempfile.NamedTemporaryFile(delete=False, suffix='.db')
     f.save(tmp.name)
     tmp.close()
-    tmp_path = tmp.name
 
-    def _bg_migrate(db_file_path):
-        try:
-            src_conn = sqlite3.connect(db_file_path)
-            src_conn.row_factory = sqlite3.Row
-            dst_conn = get_db()
-            is_pg = hasattr(dst_conn, '_conn')
-            if is_pg:
-                from psycopg2.extras import execute_values
+    src_conn = sqlite3.connect(tmp.name)
+    src_conn.row_factory = sqlite3.Row
+    dst_conn = get_db()
+    is_pg = hasattr(dst_conn, '_conn')
+    report_logs = []
 
+    try:
+        if is_pg:
+            from psycopg2.extras import execute_values
+            pg_cur = dst_conn._conn.cursor()
+            pg_cur.execute("SET statement_timeout = 25000")
+
+            # 1. Safisha meza za zamani kwa mpangilio sahihi bila kukwama
+            for t_del in ['exam_marks', 'exam_candidates', 'student_subjects', 'teacher_subjects', 'class_teachers', 'students', 'teachers', 'subjects', 'school_locations', 'school_settings', 'school_exams', 'leadership_notes']:
+                try:
+                    pg_cur.execute(f"DELETE FROM {t_del}")
+                except Exception:
+                    dst_conn._conn.rollback()
+            dst_conn._conn.commit()
+
+            # 2. Hamisha meza kuu kwa kasi ya execute_values na kuunganisha na school_id=sid
             tables_to_copy = [
-                'schools', 'users', 'subjects', 'school_locations', 'school_settings',
+                'subjects', 'school_locations', 'school_settings',
                 'teachers', 'students', 'class_teachers', 'teacher_subjects', 'student_subjects',
                 'school_exams', 'exam_subjects', 'exam_candidates', 'exam_marks',
                 'grade_remarks', 'report_remarks', 'character_assessments',
                 'timetable_periods', 'timetable_allocations', 'school_timetable',
-                'sms_settings', 'leadership_notes', 'academic_vault'
+                'leadership_notes', 'academic_vault'
             ]
+            int_cols = {'id', 'school_id', 'teacher_id', 'student_id', 'subject_id', 'exam_id', 'sn', 'admission_year', 'umri', 'points', 'period_no', 'periods_per_week', 'is_locked', 'is_absent', 'must_change_password'}
             for tbl in tables_to_copy:
                 try:
                     rows = src_conn.execute(f"SELECT * FROM {tbl}").fetchall()
                     if not rows:
                         continue
+                    pg_cur.execute(f"SELECT column_name FROM information_schema.columns WHERE table_name='{tbl}'")
+                    valid_cols = {r[0] for r in pg_cur.fetchall()}
+                    cols = [c for c in rows[0].keys() if c in valid_cols]
+                    if not cols:
+                        continue
+                    vals_list = []
+                    for r in rows:
+                        row_t = []
+                        for c in cols:
+                            v = r[c]
+                            if c == 'school_id':
+                                v = sid
+                            elif c in int_cols:
+                                try:
+                                    v = int(float(v)) if v not in (None, '') else None
+                                except Exception:
+                                    v = None
+                            row_t.append(v)
+                        vals_list.append(tuple(row_t))
+                    execute_values(pg_cur, f"INSERT INTO {tbl} ({','.join(cols)}) VALUES %s ON CONFLICT DO NOTHING", vals_list, page_size=500)
+                    if 'id' in cols:
+                        pg_cur.execute(f"SELECT setval(pg_get_serial_sequence('{tbl}', 'id'), COALESCE((SELECT MAX(id) FROM {tbl}), 1), true)")
+                    dst_conn._conn.commit()
+                    if tbl in ('students', 'teachers', 'subjects'):
+                        report_logs.append(f"{tbl}: {len(rows)}")
+                except Exception as ex_t:
+                    dst_conn._conn.rollback()
+                    report_logs.append(f"{tbl} ERR: {str(ex_t)[:45]}")
+        else:
+            # SQLite local fallback
+            for tbl in ['subjects', 'teachers', 'students', 'class_teachers', 'teacher_subjects', 'student_subjects']:
+                rows = src_conn.execute(f"SELECT * FROM {tbl}").fetchall()
+                if rows:
+                    dst_conn.execute(f"DELETE FROM {tbl}")
                     cols = list(rows[0].keys())
-                    if is_pg:
-                        pg_cur = dst_conn._conn.cursor()
-                        pg_cur.execute("SET statement_timeout = 15000")
-                        pg_cur.execute(f"SELECT column_name FROM information_schema.columns WHERE table_name='{tbl}'")
-                        valid_cols = {r[0] for r in pg_cur.fetchall()}
-                        cols = [c for c in cols if c in valid_cols]
-                        if not cols:
-                            continue
-                        pg_cur.execute(f"DELETE FROM {tbl}")
-                        vals_list = [tuple(None if r[c] == '' and c in ('admission_year','umri','teacher_id','school_id','student_id','subject_id','exam_id','sn') else r[c] for c in cols) for r in rows]
-                        execute_values(pg_cur, f"INSERT INTO {tbl} ({','.join(cols)}) VALUES %s", vals_list, page_size=500)
-                        if 'id' in cols:
-                            pg_cur.execute(f"SELECT setval(pg_get_serial_sequence('{tbl}', 'id'), COALESCE((SELECT MAX(id) FROM {tbl}), 1), true)")
-                        dst_conn._conn.commit()
-                    else:
-                        dst_conn.execute(f"DELETE FROM {tbl}")
-                        col_names = ", ".join(cols)
-                        placeholders = ", ".join(["?"] * len(cols))
-                        dst_conn.executemany(f"INSERT INTO {tbl} ({col_names}) VALUES ({placeholders})", [tuple(r[c] for c in cols) for r in rows])
-                        dst_conn.commit()
-                except Exception as ex:
-                    print(f"Migrate skip {tbl}: {ex}")
-                    if is_pg:
-                        dst_conn._conn.rollback()
-            dst_conn.close()
-            src_conn.close()
-        except Exception as e_all:
-            print(f"Migrate error: {e_all}")
-        finally:
-            try:
-                os.remove(db_file_path)
-            except Exception:
-                pass
+                    dst_conn.executemany(f"INSERT INTO {tbl} ({','.join(cols)}) VALUES ({','.join(['?']*len(cols))})", [tuple(r[c] for c in cols) for r in rows])
+            dst_conn.commit()
+            report_logs.append("SQLite Imekamilika")
+    finally:
+        dst_conn.close()
+        src_conn.close()
+        try:
+            os.remove(tmp.name)
+        except Exception:
+            pass
 
-    threading.Thread(target=_bg_migrate, args=(tmp_path,), daemon=True).start()
-    return redirect(url_for('users_admin', msg="🚀 Uhamishaji wa data umeanza! Subiri sekunde 10 kisha ufungue Dashboard kuona wanafunzi wako wote."))
+    summary = " | ".join(report_logs) if report_logs else "Hakuna rekodi"
+    return redirect(url_for('users_admin', msg=f"✅ Matokeo ya Uhamishaji (School ID={sid}): {summary}"))
 
 if __name__ == '__main__':
     port = int(os.environ.get('PORT', 5000))
