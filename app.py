@@ -1,5 +1,5 @@
 # ==============================================================================
-# RAMANI KUU YA MFUMO WA SHULE (APP.PY - TABLE OF CONTENTS / INDEX)
+# RAMANI KUU YA MFUMO WA SHULE (APP.PY - TABLE OF CONTENTS / INDEX) mpya
 # ==============================================================================
 # SEHEMU YA 1: Maktaba, Session Timeout, Database Optimization & Gzip
 #   - check_session_timeout(), optimize_database(), init_advanced_exam_tables(), compress_response()
