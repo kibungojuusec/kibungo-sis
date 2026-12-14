@@ -305,6 +305,11 @@
         </a>
         {% endif %}
 
+		<a href="/teachers_activity?tab=launcher" class="{{ 'active' if request.path == '/teachers_activity' else '' }}">
+            <span>📚 {{ "Teacher's Activity" if is_en else "Shughuli za Mwalimu" }}</span>
+            <span class="nav-badge">TIE</span>
+        </a>
+
 
         <a href="/students" class="{{ 'active' if request.path == '/students' else '' }}">
             <span>🎓 {{ 'Students' if is_en else 'Wanafunzi (Students)' }}</span>
@@ -514,6 +519,8 @@ window.addEventListener('pageshow', function(event) {
 })();
 </script>
 
+<!-- GLOBAL AUTO-ENGLISH SPELLCHECK & GRAMMAR POLISHER (MFUMO MZIMA) -->
+<script src="/static/english_polisher.js"></script>
 </body>   
 
 </html>

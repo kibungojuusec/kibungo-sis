@@ -147,30 +147,31 @@
                 <input type="hidden" name="form_level" value="{{ sel_cls }}">
                 <input type="hidden" name="target_form_level" value="{{ sel_cls }}">
 
-                <div style="max-height:310px; overflow-y:auto; border:1px solid #e2e8f0; border-radius:5px;">
-                    <table style="width:100%; border-collapse:collapse; font-size:11.5px;">
-                        <thead><tr style="background:#f1f5f9;"><th style="padding:6px; text-align:left;">Somo ({{ sel_cls }})</th><th>Vipindi/Wiki</th><th style="text-align:left; padding-left:8px;">Scheduling Criteria (Checked List)</th></tr></thead>
-                        <tbody>
-                            {% for sub in subjects %}
-                            {% set al = sub_allocs.get((sel_cls, sub['id'])) %}
-                            {% set r_list = al['rule_type'].split(',') if al else ['ANY_TIME'] %}
-                            <tr>
-                                <td style="padding:6px; border-bottom:1px solid #e2e8f0;"><strong>{{ sub['name'] }}</strong></td>
-                                <td style="padding:6px; border-bottom:1px solid #e2e8f0; text-align:center;"><input type="number" name="sub_cnt_{{ sub['id'] }}" value="{{ al['periods_per_week'] if al else 4 }}" min="0" max="15" style="width:52px; font-weight:bold;"></td>
-                                <td style="padding:6px; border-bottom:1px solid #e2e8f0;">
-                                    <div style="display:grid; grid-template-columns: 1fr 1fr; gap:3px; font-size:10.5px;">
-                                        <label><input type="checkbox" name="sub_rules_{{ sub['id'] }}" value="MORNING_PRIORITY" {{ 'checked' if 'MORNING_PRIORITY' in r_list else '' }}> Morning Priority</label>
-                                        <label><input type="checkbox" name="sub_rules_{{ sub['id'] }}" value="DOUBLE_FIRST" {{ 'checked' if 'DOUBLE_FIRST' in r_list else '' }}> Schedule Double Periods First</label>
-                                        <label><input type="checkbox" name="sub_rules_{{ sub['id'] }}" value="ALL_DOUBLE" {{ 'checked' if 'ALL_DOUBLE' in r_list else '' }}> All Periods Double</label>
-                                        <label><input type="checkbox" name="sub_rules_{{ sub['id'] }}" value="ANY_TIME" {{ 'checked' if 'ANY_TIME' in r_list else '' }}> Any Time</label>
-                                        <label><input type="checkbox" name="sub_rules_{{ sub['id'] }}" value="ALL_SINGLE" {{ 'checked' if 'ALL_SINGLE' in r_list else '' }}> All Periods Single</label>
-                                    </div>
-                                </td>
-                            </tr>
-                            {% endfor %}
-                        </tbody>
-                    </table>
+                <div style="max-height:420px; overflow-y:auto; display:flex; flex-direction:column; gap:10px; padding-right:4px;">
+                    {% set active_cls = sel_cls if sel_cls in subjects_by_form else 'Form One' %}
+                    {% for sub in subjects_by_form.get(active_cls, subjects) %}
+                    {% set al = sub_allocs.get((active_cls, sub['id'])) %}
+                    {% set r_list = al['rule_type'].split(',') if al else ['ANY_TIME'] %}
+                    {% set auto_pwk = auto_periods_map.get(active_cls ~ '|' ~ sub['id'], 3) %}
+                    <div style="background:#f8fafc; border:1px solid #cbd5e1; border-left:4px solid #1e3a8a; border-radius:8px; padding:10px 12px;">
+                        <div style="display:flex; justify-content:space-between; align-items:center; border-bottom:1px dashed #cbd5e1; padding-bottom:6px; margin-bottom:8px;">
+                            <strong style="font-size:13px; color:#0f172a;">📘 {{ sub['code'] }} — {{ sub['name'] }}</strong>
+                            <div style="display:flex; align-items:center; gap:6px;">
+                                <span style="font-size:11px; font-weight:bold; color:#475569;">Vipindi/Wiki:</span>
+                                <input type="number" name="sub_cnt_{{ sub['id'] }}" value="{{ auto_pwk }}" min="0" max="15" style="width:54px; padding:3px 6px; text-align:center; font-weight:bold; border:1px solid #94a3b8; border-radius:5px;">
+                            </div>
+                        </div>
+                        <div style="display:grid; grid-template-columns:repeat(auto-fit, minmax(175px, 1fr)); gap:6px; font-size:11.5px; color:#334155;">
+                            <label style="display:flex; align-items:center; gap:5px; cursor:pointer;"><input type="checkbox" name="sub_rules_{{ sub['id'] }}" value="MORNING_PRIORITY" {{ 'checked' if 'MORNING_PRIORITY' in r_list else '' }}> Morning Priority</label>
+                            <label style="display:flex; align-items:center; gap:5px; cursor:pointer;"><input type="checkbox" name="sub_rules_{{ sub['id'] }}" value="DOUBLE_FIRST" {{ 'checked' if 'DOUBLE_FIRST' in r_list else '' }}> Schedule Double Periods First</label>
+                            <label style="display:flex; align-items:center; gap:5px; cursor:pointer;"><input type="checkbox" name="sub_rules_{{ sub['id'] }}" value="ALL_DOUBLE" {{ 'checked' if 'ALL_DOUBLE' in r_list else '' }}> All Periods Double</label>
+                            <label style="display:flex; align-items:center; gap:5px; cursor:pointer;"><input type="checkbox" name="sub_rules_{{ sub['id'] }}" value="ANY_TIME" {{ 'checked' if 'ANY_TIME' in r_list else '' }}> Any Time</label>
+                            <label style="display:flex; align-items:center; gap:5px; cursor:pointer;"><input type="checkbox" name="sub_rules_{{ sub['id'] }}" value="ALL_SINGLE" {{ 'checked' if 'ALL_SINGLE' in r_list else '' }}> All Periods Single</label>
+                        </div>
+                    </div>
+                    {% endfor %}
                 </div>
+
                 <button type="submit" class="btn btn-success" style="margin-top:10px; width:100%; justify-content:center;">💾 Hifadhi Vigezo vya {{ sel_cls }}</button>
             </form>
         </div>

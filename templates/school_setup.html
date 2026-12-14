@@ -240,6 +240,11 @@
                     <span style="font-size:24px;">📖</span><strong>3. Masomo ya Shule</strong>
                     <span style="font-size:11.5px;">Chagua masomo yanayofundishwa shuleni.</span>
                 </a>
+				<a href="{{ url_for('school_setup', tab='tab2', sub_view='curriculum_ref') }}" class="launch-tile" style="background:#b45309;">
+					<span style="font-size:26px;">📚</span><strong>4. Rejea ya Mitaala & Vipindi/Wiki</strong>
+					<span style="font-size:11.5px; opacity:0.9;">Mtaala Mpya (2023) & Zamani, Idadi ya Vipindi/Wiki (TIE) na Nyaraka za Mitaala.</span>
+				</a>
+
             </div>
         </div>
     </div>
@@ -353,6 +358,113 @@
         </form>
     </div>
     {% endif %}
+    {% if sub_view == 'curriculum_ref' %}
+    <div class="card-box">
+        <div style="display:flex; flex-wrap:wrap; justify-content:space-between; align-items:center; gap:8px; border-bottom:1px solid #e2e8f0; padding-bottom:10px; margin-bottom:12px;">
+            <div>
+                <h3 style="margin:0; color:#b45309;">📚 4. Rejea ya Mitaala, Vipindi/Wiki & Mada (Mwongozo wa TIE)</h3>
+                <span style="font-size:12px; color:#64748b;">Chagua Kidato kuona/kuhariri masomo yanayofundishwa kidato hicho, idadi ya vipindi kwa wiki (vinaingia automatic kwenye Ratiba), na idadi ya mada (Topics).</span>
+            </div>
+            <a href="{{ url_for('school_setup', tab='tab2') }}" class="nav-pill">⬅️ Rudi Kwenye Chaguo (Tab 2)</a>
+        </div>
+
+        <!-- VICHUJIO VYA KIDATO (FORM ONE - FORM FOUR) -->
+        <div style="display:flex; gap:8px; flex-wrap:wrap; margin-bottom:14px;">
+            {% for fl in ['Form One', 'Form Two', 'Form Three', 'Form Four'] %}
+            <button type="button" onclick="showCurForm('{{ fl }}')" id="btnCur_{{ fl|replace(' ','_') }}" class="nav-pill" style="background:{{ '#b45309' if fl=='Form One' else '#1e293b' }}; color:white; border:none; cursor:pointer;">
+                {{ fl }} ({{ 'Mtaala wa Zamani' if fl=='Form Four' else 'Mtaala Mpya 2023' }})
+            </button>
+            {% endfor %}
+        </div>
+
+        {% for fl in ['Form One', 'Form Two', 'Form Three', 'Form Four'] %}
+        <div id="curPanel_{{ fl|replace(' ','_') }}" class="cur-form-panel" style="display:{{ 'block' if fl=='Form One' else 'none' }};">
+            <form method="POST" action="{{ url_for('school_setup', tab='tab2', sub_view='curriculum_ref') }}">
+                <input type="hidden" name="action" value="save_curriculum_standards">
+                <input type="hidden" name="current_tab" value="tab2">
+                <input type="hidden" name="current_sub_view" value="curriculum_ref">
+                <input type="hidden" name="target_form_level" value="{{ fl }}">
+                <div style="background:#fffbeb; border:1px solid #fcd34d; padding:8px 12px; border-radius:8px; margin-bottom:10px; font-size:12.5px;">
+                    <strong>{{ fl|upper }}:</strong> Inatumia <strong>{{ 'MTAALA WA ZAMANI (2010)' if fl=='Form Four' else 'MTAALA MPYA WA UJENZI WA UMAHIRI (2023)' }}</strong>. Weka tiki kwenye masomo yanayofundishwa kidato hiki pekee:
+                </div>
+                <table style="width:100%; border-collapse:collapse; font-size:12.5px;">
+                    <thead>
+                        <tr style="background:#0f172a; color:white; text-align:left;">
+                            <th style="padding:8px;">Linafundishwa?</th><th>Code</th><th>Jina la Somo</th><th>Hali ya Somo</th><th>Vipindi / Wiki</th><th>Idadi ya Topics</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        {% for s in subjects %}
+                        {% set st_obj = cur_std_map.get(fl ~ '|' ~ s['id']) %}
+                        <tr style="border-bottom:1px solid #e2e8f0;">
+                            <td style="padding:7px 8px;"><input type="checkbox" name="enabled_subject_ids" value="{{ s['id'] }}" {% if st_obj %}checked{% endif %}></td>
+                            <td style="padding:7px 8px; font-family:monospace;">{{ s['code'] }}</td>
+                            <td style="padding:7px 8px; font-weight:bold;">{{ s['name'] }}</td>
+                            <td style="padding:7px 8px;">
+                                <select name="comp_{{ s['id'] }}" class="inp-sm" style="max-width:160px;">
+                                    <option value="1" {% if st_obj and st_obj['is_compulsory']==1 %}selected{% endif %}>✅ LAZIMA (Core)</option>
+                                    <option value="0" {% if not st_obj or st_obj['is_compulsory']==0 %}selected{% endif %}>📘 CHAGUO (Optional)</option>
+                                </select>
+                            </td>
+                            <td style="padding:7px 8px;"><input type="number" name="pwk_{{ s['id'] }}" value="{{ st_obj['periods_per_week'] if st_obj else 3 }}" min="1" max="12" class="inp-sm" style="width:70px; text-align:center;"></td>
+                            <td style="padding:7px 8px;"><input type="number" name="tcnt_{{ s['id'] }}" value="{{ st_obj['topics_count'] if st_obj else 8 }}" min="1" max="20" class="inp-sm" style="width:70px; text-align:center;"></td>
+                        </tr>
+                        {% endfor %}
+                    </tbody>
+                </table>
+                {% if can_edit_setup %}
+                <button type="submit" style="margin-top:12px; background:#b45309; color:white; border:none; padding:10px 20px; border-radius:8px; font-weight:bold; cursor:pointer;">💾 Hifadhi Mipangilio ya {{ fl }} & Tuma Kwenye Ratiba</button>
+                {% endif %}
+            </form>
+        </div>
+        {% endfor %}
+
+        <!-- SEHEMU YA KUPAKIA NYARAKA ZA MITAALA (MTAALA MPYA 2023 & ZAMANI) -->
+        <div style="margin-top:20px; border-top:2px solid #cbd5e1; padding-top:14px;">
+            <h4 style="margin:0 0 8px; color:#1e3a8a;">📂 Nyaraka Rasmi za Rejea (Mtaala Wenyewe, Idadi ya Vipindi & Topics)</h4>
+            {% if can_edit_setup %}
+            <form method="POST" action="{{ url_for('school_setup', tab='tab2', sub_view='curriculum_ref') }}" enctype="multipart/form-data" style="display:flex; flex-wrap:wrap; gap:8px; background:#f8fafc; padding:10px; border-radius:8px; border:1px solid #cbd5e1; margin-bottom:10px;">
+                <input type="hidden" name="action" value="upload_curriculum_doc">
+                <input type="hidden" name="current_tab" value="tab2"><input type="hidden" name="current_sub_view" value="curriculum_ref">
+                <select name="curriculum_era" class="inp-sm" style="max-width:190px;">
+                    <option value="MTAALA MPYA (2023)">🆕 Mtaala Mpya (2023)</option>
+                    <option value="MTAALA WA ZAMANI (2010)">📜 Mtaala wa Zamani (2010)</option>
+                </select>
+                <select name="doc_category" class="inp-sm" style="max-width:220px;">
+                    <option value="1. MTAALA WENYEWE (SYLLABUS)">1. Mtaala Wenyewe (Syllabus)</option>
+                    <option value="2. IDADI YA VIPINDI KWA WIKI">2. Idadi ya Vipindi kwa Wiki</option>
+                    <option value="3. IDADI YA TOPICS KWA SOMO">3. Idadi ya Topics kwa Somo</option>
+                </select>
+                <input type="text" name="doc_title" required placeholder="Kichwa cha Nyaraka (mf. TIE Syllabus Math 2023)" class="inp-sm" style="max-width:240px;">
+                <input type="file" name="cur_doc_file" required class="inp-sm" style="max-width:220px;">
+                <button type="submit" style="background:#1e3a8a; color:white; border:none; padding:7px 14px; border-radius:7px; font-weight:bold; cursor:pointer;">📤 Pakia Nyaraka</button>
+            </form>
+            {% endif %}
+            <table style="width:100%; border-collapse:collapse; font-size:12px;">
+                <thead><tr style="background:#1e293b; color:white; text-align:left;"><th style="padding:6px;">Mtaala</th><th>Kipengele</th><th>Kichwa cha Nyaraka</th><th>Pakua</th></tr></thead>
+                <tbody>
+                    {% for cd in cur_docs %}
+                    <tr style="border-bottom:1px solid #e2e8f0;">
+                        <td style="padding:6px; font-weight:bold;">{{ cd['curriculum_era'] }}</td>
+                        <td style="padding:6px;">{{ cd['doc_category'] }}</td>
+                        <td style="padding:6px;">{{ cd['title'] }}</td>
+                        <td style="padding:6px;"><a href="{{ cd['file_path'] }}" download style="background:#16a34a; color:white; padding:3px 9px; border-radius:5px; text-decoration:none; font-weight:bold;">📥 Pakua</a></td>
+                    </tr>
+                    {% endfor %}
+                </tbody>
+            </table>
+        </div>
+    </div>
+    <script>
+    function showCurForm(fl) {
+        const key = fl.replace(/ /g, '_');
+        document.querySelectorAll('.cur-form-panel').forEach(p => p.style.display = 'none');
+        const target = document.getElementById('curPanel_' + key);
+        if (target) target.style.display = 'block';
+    }
+    </script>
+    {% endif %}
+	
     {% endif %}
 
     <!-- ========================================================================= -->
@@ -664,6 +776,28 @@
                 <a href="{{ url_for('dashboard') }}" class="nav-pill" style="background:#0f172a;">🏠 Mwanzo</a>
             </div>
         </div>
+<!-- OPTION 1: KITUFE KIMOJA CHA KUPANGA MASOMO YOTE YA LAZIMA (ONE-BUTTON CLICK) -->
+{% if can_edit_setup %}
+<div style="background:#f0fdf4; border:1.5px solid #16a34a; border-radius:10px; padding:12px 14px; margin-bottom:12px;">
+    <form method="POST" action="{{ url_for('school_setup', tab='tab3', sub_view='students') }}" style="display:flex; flex-wrap:wrap; gap:10px; align-items:center;">
+        <input type="hidden" name="action" value="assign_core_one_click">
+        <input type="hidden" name="current_tab" value="tab3">
+        <input type="hidden" name="current_sub_view" value="students">
+        <strong style="color:#14532d; font-size:13px;">⚡ OPTION 1 (Masomo ya Lazima Pekee):</strong>
+        <select name="core_form_level" required class="inp-sm" style="max-width:170px;">
+            <option value="">-- Chagua Kidato --</option>
+            <option value="Form One">Form One</option>
+            <option value="Form Two">Form Two</option>
+            <option value="Form Three">Form Three</option>
+            <option value="Form Four">Form Four</option>
+        </select>
+        <button type="submit" style="background:#15803d; color:white; border:none; padding:8px 16px; border-radius:8px; font-weight:bold; font-size:12.5px; cursor:pointer;">
+            ⚡ Ingiza Masomo Yote ya Lazima (One-Click)
+        </button>
+        <span style="font-size:11.5px; color:#166534;">(Kwa Option 2 ya Masomo ya Chaguo, weka tiki kwenye wanafunzi hapa chini)</span>
+    </form>
+</div>
+{% endif %}
 
         <form id="bulkAssignForm" method="POST" action="{{ url_for('school_setup', tab='tab4', sub_view='student_subjects') }}">
             <input type="hidden" name="action" value="assign_student_bulk">
@@ -899,5 +1033,7 @@ function openBulkSubModal(mode) {
     document.getElementById('bulkSubActionModal').style.display = 'flex';
 }
 </script>
+<!-- GLOBAL AUTO-ENGLISH SPELLCHECK & GRAMMAR POLISHER (MFUMO MZIMA) -->
+<script src="/static/english_polisher.js"></script>
 </body>
 </html>
