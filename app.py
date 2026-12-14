@@ -215,9 +215,14 @@ def get_db():
         import psycopg2
         if db_url.startswith('postgres://'):
             db_url = db_url.replace('postgres://', 'postgresql://', 1)
-        return PgConnWrapper(psycopg2.connect(db_url))
-    conn = sqlite3.connect('kibungo_school.db')
+        return PgConnWrapper(psycopg2.connect(db_url, connect_timeout=10))
+    conn = sqlite3.connect('kibungo_school.db', timeout=30.0)
     conn.row_factory = sqlite3.Row
+    try:
+        conn.execute("PRAGMA journal_mode=WAL;")
+        conn.execute("PRAGMA synchronous=NORMAL;")
+    except Exception:
+        pass
     return conn
 
 def get_user_scope(conn, sid):
@@ -1846,26 +1851,28 @@ def school_setup():
     conn = get_db()
     ensure_school_extra_cols(conn)
     ensure_student_columns(conn)
+    if not getattr(app, '_setup_schema_done', False):
+        for ddl_setup in [
+            '''CREATE TABLE IF NOT EXISTS class_teachers (
+                id INTEGER PRIMARY KEY AUTOINCREMENT, school_id INTEGER,
+                form_level TEXT, stream TEXT, teacher_id INTEGER,
+                UNIQUE(school_id, form_level, stream))''',
+            '''CREATE TABLE IF NOT EXISTS teacher_subjects (
+                id INTEGER PRIMARY KEY AUTOINCREMENT, school_id INTEGER,
+                teacher_id INTEGER, subject_id INTEGER, form_level TEXT, stream TEXT,
+                UNIQUE(school_id, teacher_id, subject_id, form_level, stream))''',
+            '''CREATE TABLE IF NOT EXISTS student_subjects (
+                id INTEGER PRIMARY KEY AUTOINCREMENT, school_id INTEGER,
+                student_id INTEGER, subject_id INTEGER,
+                UNIQUE(school_id, student_id, subject_id))''',
+            '''CREATE TABLE IF NOT EXISTS school_media (
+                id INTEGER PRIMARY KEY AUTOINCREMENT, school_id INTEGER,
+                media_type TEXT, title TEXT, file_path TEXT, uploaded_at TEXT)'''
+        ]:
+            conn.execute(ddl_setup)
+        conn.commit()
+        app._setup_schema_done = True
 
-    for ddl_setup in [
-        '''CREATE TABLE IF NOT EXISTS class_teachers (
-            id INTEGER PRIMARY KEY AUTOINCREMENT, school_id INTEGER,
-            form_level TEXT, stream TEXT, teacher_id INTEGER,
-            UNIQUE(school_id, form_level, stream))''',
-        '''CREATE TABLE IF NOT EXISTS teacher_subjects (
-            id INTEGER PRIMARY KEY AUTOINCREMENT, school_id INTEGER,
-            teacher_id INTEGER, subject_id INTEGER, form_level TEXT, stream TEXT,
-            UNIQUE(school_id, teacher_id, subject_id, form_level, stream))''',
-        '''CREATE TABLE IF NOT EXISTS student_subjects (
-            id INTEGER PRIMARY KEY AUTOINCREMENT, school_id INTEGER,
-            student_id INTEGER, subject_id INTEGER,
-            UNIQUE(school_id, student_id, subject_id))''',
-        '''CREATE TABLE IF NOT EXISTS school_media (
-            id INTEGER PRIMARY KEY AUTOINCREMENT, school_id INTEGER,
-            media_type TEXT, title TEXT, file_path TEXT, uploaded_at TEXT)'''
-    ]:
-        conn.execute(ddl_setup)
-    conn.commit()
     for sc_alt in (
         "ALTER TABLE schools ADD COLUMN reg_date TEXT DEFAULT ''",
         "ALTER TABLE schools ADD COLUMN necta_reg_no TEXT DEFAULT ''",
@@ -3661,6 +3668,8 @@ def generate_smart_scheme_rows(conn, sub_code, sub_name, form_level, term_filter
     from tie_full_syllabus import get_full_tie_topics
     return get_full_tie_topics(sub_code, sub_name, form_level, term_filter)
 
+_TA_DDL_READY = False
+
 @app.route('/teachers_activity', methods=['GET', 'POST'])
 def teachers_activity():
     if 'user_id' not in session:
@@ -3669,10 +3678,13 @@ def teachers_activity():
     uid = session['user_id']
     u_roles = [r.strip() for r in str(session.get('role', '')).upper().split(',')]
     u_name = session.get('full_name') or session.get('username') or 'MWALIMU'
+    global _TA_DDL_READY
     conn = get_db()
-    init_teachers_activity_tables(conn)
-    seed_tie_scheme_bank(conn)
-
+    if not _TA_DDL_READY:
+        init_teachers_activity_tables(conn)
+        seed_tie_scheme_bank(conn)
+        _TA_DDL_READY = True
+   
     is_admin = any(r in ('ADMIN', 'SUPER_ADMIN') for r in u_roles)
     is_head_or_admin = any(r in ('HEAD', 'MKUU', 'ADMIN', 'SUPER_ADMIN') for r in u_roles)
     is_academic = ('ACADEMIC' in u_roles)
