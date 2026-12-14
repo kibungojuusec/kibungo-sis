@@ -4988,9 +4988,12 @@ def reports():
     closing_date, opening_date = '', ''
 
     if ready_to_show:
+        try:
+            r_year_int = int(r_year)
+        except Exception:
+            r_year_int = cur_yr
         all_term_ex = conn.execute("SELECT * FROM school_exams WHERE school_id=? AND exam_year=? AND term=? AND form_level=? ORDER BY id ASC",
-                                   (sid, r_year, r_term, r_form)).fetchall()
-
+                                   (sid, r_year_int, r_term, r_form)).fetchall()
         test_exs = [e for e in all_term_ex if 'TEST' in str(e['exam_name']).upper() and 'MID' not in str(e['exam_name']).upper()]
         mid_exs = [e for e in all_term_ex if 'MID' in str(e['exam_name']).upper()]
         term_exs = [e for e in all_term_ex if any(k in str(e['exam_name']).upper() for k in ('TERMINAL', 'ANNUAL'))]
@@ -5220,16 +5223,14 @@ def reports():
         closing_date = dt_row['closing_date'] if dt_row else ''
         opening_date = dt_row['opening_date'] if dt_row else ''
 
-        for st in stus:
-            ca = conn.execute("SELECT * FROM character_assessments WHERE school_id=? AND exam_id=? AND student_id=?", (sid, ex_ref, st['id'])).fetchone()
-            char_map[st['id']] = dict(ca) if ca else {f"c{k}": 'B' for k in range(901, 912)}
-
     try:
         conn.execute("DELETE FROM sms_logs WHERE school_id=? AND sent_at < datetime('now', '-30 days')", (sid,))
         conn.commit()
     except Exception:
-        pass
-
+        try:
+            conn._conn.rollback()
+        except Exception:
+            pass
     sms_cfg = conn.execute("SELECT * FROM sms_settings WHERE school_id=?", (sid,)).fetchone()
     total_sms_row = conn.execute("SELECT COUNT(*) AS cnt FROM sms_logs WHERE school_id=?", (sid,)).fetchone()
     total_sms_logs = total_sms_row['cnt'] if total_sms_row else 0
