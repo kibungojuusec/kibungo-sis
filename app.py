@@ -1615,7 +1615,25 @@ def super_admin():
                 """, (s_name, reg_no, necta_no, reg_str, dist_str, counc_str, ward_str))
                 new_sid = cur.lastrowid
                 conn.execute("INSERT INTO users (school_id, username, password, full_name, role) VALUES (?,?,?,?, 'HEAD,ADMIN')",
-                             (new_sid, head_user, generate_password_hash(head_pass), head_name or f"MKUU WA SHULE ({s_name})"))
+                (new_sid, head_user, generate_password_hash(head_pass), head_name or f"MKUU WA SHULE ({s_name})"))
+                for s_code, s_nm, s_cat in [
+                    ('011', 'CIVICS', 'CORE'), ('012', 'HISTORY', 'CORE'), ('013', 'GEOGRAPHY', 'CORE'),
+                    ('021', 'KISWAHILI', 'CORE'), ('022', 'ENGLISH LANGUAGE', 'CORE'), ('031', 'PHYSICS', 'SCIENCE'),
+                    ('032', 'CHEMISTRY', 'SCIENCE'), ('033', 'BIOLOGY', 'SCIENCE'), ('041', 'BASIC MATHEMATICS', 'CORE'),
+                    ('061', 'COMMERCE', 'BUSINESS'), ('062', 'BOOK KEEPING', 'BUSINESS'), ('036', 'INFORMATION AND COMPUTER STUDIES', 'ELECTIVE')
+                ]:
+                    conn.execute("INSERT INTO subjects (school_id, code, name, category) VALUES (?,?,?,?)", (new_sid, s_code, s_nm, s_cat))
+                for st_v in ('A', 'B'):
+                    conn.execute("INSERT INTO school_settings (school_id, setting_type, value) VALUES (?,'STREAM',?)", (new_sid, st_v))
+                for p_no, t_s, t_e in [
+                    (1,'08:00','08:40'),(2,'08:40','09:20'),(3,'09:20','10:00'),(4,'10:00','10:40'),
+                    (5,'11:10','11:50'),(6,'11:50','12:30'),(7,'12:30','13:10'),(8,'13:10','13:50'),
+                    (9,'14:00','14:40'),(10,'14:40','15:20')
+                ]:
+                    conn.execute("INSERT INTO timetable_periods (school_id, period_no, start_time, end_time, slot_type) VALUES (?,?,?,?,'PERIOD')", (new_sid, p_no, t_s, t_e))
+                for g_let, mn_m, mx_m, pts, rem_g in [('A',75,100,1,'EXCELLENT'),('B',65,74,2,'VERY GOOD'),('C',45,64,3,'GOOD'),('D',30,44,4,'SATISFACTORY'),('F',0,29,5,'FAIL')]:
+                    conn.execute("INSERT INTO grade_scales (school_id, grade, min_mark, max_mark, points, remarks) VALUES (?,?,?,?,?,?)", (new_sid, g_let, mn_m, mx_m, pts, rem_g))
+               
                 conn.commit()
                 msg = f"✅ Shule mpya '{s_name}' ({reg_no}) imesajiliwa! Akaunti ya Mkuu: '{head_user}' (Nenosiri: {head_pass})."
 
@@ -1847,6 +1865,40 @@ def school_setup():
             media_type TEXT, title TEXT, file_path TEXT, uploaded_at TEXT)'''
     ]:
         conn.execute(ddl_setup)
+    conn.commit()
+    for sc_alt in (
+        "ALTER TABLE schools ADD COLUMN reg_date TEXT DEFAULT ''",
+        "ALTER TABLE schools ADD COLUMN necta_reg_no TEXT DEFAULT ''",
+        "ALTER TABLE schools ADD COLUMN division TEXT DEFAULT ''",
+        "ALTER TABLE schools ADD COLUMN ward TEXT DEFAULT ''",
+        "ALTER TABLE schools ADD COLUMN village TEXT DEFAULT ''",
+        "ALTER TABLE schools ADD COLUMN sub_village TEXT DEFAULT ''",
+        "ALTER TABLE schools ADD COLUMN location_type TEXT DEFAULT 'KIJIJINI'",
+        "ALTER TABLE schools ADD COLUMN school_gender_type TEXT DEFAULT 'MCHANGANYIKO (ME & KE)'",
+        "ALTER TABLE schools ADD COLUMN boarding_type TEXT DEFAULT 'DAY SCHOOL'",
+        "ALTER TABLE schools ADD COLUMN ministry_name TEXT DEFAULT ''",
+        "ALTER TABLE schools ADD COLUMN owner_name TEXT DEFAULT 'SERIKALI'",
+        "ALTER TABLE schools ADD COLUMN report_title TEXT DEFAULT 'STUDENT ACADEMIC REPORT'",
+        "ALTER TABLE schools ADD COLUMN latitude TEXT DEFAULT ''",
+        "ALTER TABLE schools ADD COLUMN longitude TEXT DEFAULT ''",
+        "ALTER TABLE schools ADD COLUMN logo_path TEXT DEFAULT ''",
+        "ALTER TABLE schools ADD COLUMN head_sign TEXT DEFAULT ''",
+        "ALTER TABLE schools ADD COLUMN school_stamp TEXT DEFAULT ''"
+    ):
+        try:
+            conn.execute(sc_alt)
+        except Exception:
+            pass
+    conn.execute("""
+        CREATE TABLE IF NOT EXISTS school_media (
+            id INTEGER PRIMARY KEY AUTOINCREMENT,
+            school_id INTEGER,
+            media_type TEXT DEFAULT 'IMAGE',
+            title TEXT DEFAULT '',
+            file_path TEXT DEFAULT '',
+            uploaded_at TEXT DEFAULT ''
+        )
+    """)
     conn.commit()
 
     active_tab = request.args.get('tab', 'launcher')
