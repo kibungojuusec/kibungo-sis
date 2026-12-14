@@ -208,14 +208,44 @@ class PgConnWrapper:
     def executemany(self, sql, seq_of_params):
         for params in seq_of_params: self.execute(sql, params)
     def commit(self): self._conn.commit()
-    def close(self): self._conn.close()
+    def close(self):
+        try:
+            self._conn.rollback()
+        except Exception:
+            pass
+        if getattr(self, '_pool', None):
+            try:
+                self._pool.putconn(self._conn)
+                return
+            except Exception:
+                pass
+        try:
+            self._conn.close()
+        except Exception:
+            pass
+
+_PG_POOL = None
+
 def get_db():
+    global _PG_POOL
     db_url = os.environ.get('DATABASE_URL', '').strip()
     if db_url:
         import psycopg2
+        from psycopg2 import pool
         if db_url.startswith('postgres://'):
             db_url = db_url.replace('postgres://', 'postgresql://', 1)
-        return PgConnWrapper(psycopg2.connect(db_url, connect_timeout=10))
+        if _PG_POOL is None:
+            _PG_POOL = pool.ThreadedConnectionPool(1, 5, db_url, connect_timeout=10)
+        raw_conn = _PG_POOL.getconn()
+        try:
+            if raw_conn.closed:
+                _PG_POOL.putconn(raw_conn, close=True)
+                raw_conn = _PG_POOL.getconn()
+        except Exception:
+            raw_conn = psycopg2.connect(db_url, connect_timeout=10)
+        w = PgConnWrapper(raw_conn)
+        w._pool = _PG_POOL
+        return w
     conn = sqlite3.connect('kibungo_school.db', timeout=30.0)
     conn.row_factory = sqlite3.Row
     try:
