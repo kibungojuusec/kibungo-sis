@@ -391,12 +391,35 @@ def register_school_public():
             cur = conn.execute("""
                 INSERT INTO schools (
                     name, reg_number, necta_reg_no, level, region, district, council,
-                    ward, owner_name, report_title, is_active
-                ) VALUES (?,?,?,'O-Level',?,?,?,?,'SERIKALI','STUDENT ACADEMIC REPORT',1)
+                    division, ward, village, sub_village, reg_date,
+                    ministry_name, owner_name, report_title, is_active
+                ) VALUES (?,?,?,'O-Level',?,?,?,'',?,'','','',
+                          'PRIME MINISTER''S OFFICE, REGIONAL ADMINISTRATION AND LOCAL GOVERNMENT',
+                          'SERIKALI','STUDENT ACADEMIC REPORT',1)
             """, (s_name, reg_no, necta_no, reg_str, dist_str, counc_str, ward_str))
             new_sid = cur.lastrowid
-            conn.execute("INSERT INTO users (school_id, username, password, full_name, phone, role) VALUES (?,?,?,?,?, 'HEAD')",
-                         (new_sid, head_user, generate_password_hash(head_pass), head_name or f"MKUU WA SHULE ({s_name})", head_phone))
+            ensure_teacher_columns(conn)
+            h_full = head_name or f"MKUU WA SHULE ({s_name})"
+            parts_n = [p for p in h_full.split() if p]
+            fn_h = parts_n[0] if parts_n else h_full
+            mn_h = parts_n[1] if len(parts_n) > 2 else ''
+            ln_h = parts_n[-1] if len(parts_n) > 1 else ''
+            cur_t = conn.execute("""
+                INSERT INTO teachers (
+                    school_id, first_name, middle_name, last_name, full_name, gender,
+                    phone, work_station, role_title, status
+                ) VALUES (?,?,?,?,?,'M',?,?,'HEADMASTER','ACTIVE')
+            """, (new_sid, fn_h, mn_h, ln_h, h_full, head_phone, s_name))
+            new_tid = cur_t.lastrowid
+            for col_u in ("phone", "teacher_id"):
+                try:
+                    conn.execute(f"ALTER TABLE users ADD COLUMN {col_u} TEXT DEFAULT ''")
+                    conn.commit()
+                except Exception:
+                    try: conn._conn.rollback()
+                    except Exception: pass
+            conn.execute("INSERT INTO users (school_id, username, password, full_name, phone, role, teacher_id) VALUES (?,?,?,?,?, 'HEAD',?)",
+                         (new_sid, head_user, generate_password_hash(head_pass), h_full, head_phone, new_tid))
             for s_code, s_nm, s_cat in [
                 ('011', 'CIVICS', 'CORE'), ('012', 'HISTORY', 'CORE'), ('013', 'GEOGRAPHY', 'CORE'),
                 ('021', 'KISWAHILI', 'CORE'), ('022', 'ENGLISH LANGUAGE', 'CORE'), ('031', 'PHYSICS', 'SCIENCE'),
@@ -407,7 +430,8 @@ def register_school_public():
             for st_v in ('A', 'B'):
                 conn.execute("INSERT INTO school_settings (school_id, setting_type, value) VALUES (?,'STREAM',?)", (new_sid, st_v))
             conn.commit()
-            msg = f"✅ Hongera! Shule ya {s_name} ({reg_no}) imesajiliwa kikamilifu. Tumia Username '{head_user}' kuingia!"
+            msg = f"✅ Hongera! Shule ya {s_name} ({reg_no}) imesajiliwa kikamilifu na Mkuu wa Shule ameingizwa kwenye orodha ya Walimu. Tumia Username '{head_user}' kuingia!"
+  
     conn.close()
     return render_template('register_school.html', msg=msg, err=err)
 
@@ -1944,21 +1968,21 @@ def resolve_distance(conn, sid, village, sub_village, manual_dist=0.0):
         if row and row['avg_d'] is not None:
             return round(row['avg_d'], 2)
     return 0.0
-
 def ensure_school_extra_cols(conn):
     extra = [
-        ("council", "TEXT DEFAULT 'MOROGORO DC'"),
-        ("village", "TEXT DEFAULT 'KIBUNGO'"),
-        ("sub_village", "TEXT DEFAULT 'KIZABI'"),
-        ("reg_date", "TEXT DEFAULT '15/03/2007'"),
-        ("location_type", "TEXT DEFAULT 'KIJIJINI'"),
-        ("school_gender_type", "TEXT DEFAULT 'MCHANGANYIKO (ME & KE)'"),
-        ("boarding_type", "TEXT DEFAULT 'DAY SCHOOL'"),
-        ("necta_reg_no", "TEXT DEFAULT 'S3218'"),
+        ("council", "TEXT DEFAULT ''"),
+        ("village", "TEXT DEFAULT ''"),
+        ("sub_village", "TEXT DEFAULT ''"),
+        ("reg_date", "TEXT DEFAULT ''"),
+        ("location_type", "TEXT DEFAULT ''"),
+        ("school_gender_type", "TEXT DEFAULT ''"),
+        ("boarding_type", "TEXT DEFAULT ''"),
+        ("necta_reg_no", "TEXT DEFAULT ''"),
         ("ministry_name", "TEXT DEFAULT \"PRIME MINISTER'S OFFICE, REGIONAL ADMINISTRATION AND LOCAL GOVERNMENT\""),
-        ("owner_name", "TEXT DEFAULT 'SERIKALI'"),
+        ("owner_name", "TEXT DEFAULT ''"),
         ("report_title", "TEXT DEFAULT 'STUDENT ACADEMIC REPORT'")
     ]
+
     for col_n, col_def in extra:
         try:
             conn.execute(f"ALTER TABLE schools ADD COLUMN {col_n} {col_def}")
