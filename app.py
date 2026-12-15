@@ -237,17 +237,18 @@ def get_db():
         if db_url.startswith('postgres://'):
             db_url = db_url.replace('postgres://', 'postgresql://', 1)
         if _PG_POOL is None:
-            _PG_POOL = pool.ThreadedConnectionPool(1, 5, db_url, connect_timeout=10)
-        raw_conn = _PG_POOL.getconn()
+            _PG_POOL = pool.ThreadedConnectionPool(1, 20, db_url, connect_timeout=10)
         try:
+            raw_conn = _PG_POOL.getconn()
             if raw_conn.closed:
                 _PG_POOL.putconn(raw_conn, close=True)
                 raw_conn = _PG_POOL.getconn()
+            w = PgConnWrapper(raw_conn)
+            w._pool = _PG_POOL
+            return w
         except Exception:
             raw_conn = psycopg2.connect(db_url, connect_timeout=10)
-        w = PgConnWrapper(raw_conn)
-        w._pool = _PG_POOL
-        return w
+            return PgConnWrapper(raw_conn)
     conn = sqlite3.connect('kibungo_school.db', timeout=30.0)
     conn.row_factory = sqlite3.Row
     try:
@@ -256,6 +257,7 @@ def get_db():
     except Exception:
         pass
     return conn
+
 
 def get_user_scope(conn, sid):
     raw_role = str(session.get('role', 'ADMIN')).upper()
