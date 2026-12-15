@@ -177,6 +177,8 @@ class PgConnWrapper:
         if 'INSERT INTO' in s.upper() and 'OR IGNORE' in sql.upper() and 'ON CONFLICT' not in s.upper():
             s = s.rstrip(';') + ' ON CONFLICT DO NOTHING'
         s = re.sub(r'ALTER\s+TABLE\s+(\w+)\s+ADD\s+COLUMN\s+(?!IF\s+NOT\s+EXISTS)', r'ALTER TABLE \1 ADD COLUMN IF NOT EXISTS ', s, flags=re.IGNORECASE)
+        s = re.sub(r"DATE\(\s*'now'\s*\)", "CURRENT_DATE", s, flags=re.IGNORECASE)
+        s = re.sub(r"DATETIME\(\s*'now'\s*\)", "CURRENT_TIMESTAMP", s, flags=re.IGNORECASE)  
         s = s.replace('?', '%s')
         if s.upper().startswith('INSERT INTO') and 'RETURNING' not in s.upper() and 'ON CONFLICT' not in s.upper():
             s = s.rstrip(';') + ' RETURNING id'
@@ -360,6 +362,53 @@ def landing_page():
     conn.close()
     return render_template('landing.html', schools_cnt=schools_cnt, students_cnt=students_cnt)
 
+@app.route('/register_school', methods=['GET', 'POST'])
+def register_school_public():
+    conn = get_db()
+    ensure_multischool_tables(conn)
+    ensure_school_extra_cols(conn)
+    msg, err = '', ''
+    if request.method == 'POST':
+        s_name = request.form.get('school_name', '').strip().upper()
+        reg_no = request.form.get('reg_number', '').strip().upper()
+        necta_no = request.form.get('necta_reg_no', '').strip().upper() or reg_no
+        reg_str = request.form.get('region', '').strip().upper()
+        dist_str = request.form.get('district', '').strip().upper()
+        counc_str = request.form.get('council', '').strip().upper()
+        ward_str = request.form.get('ward', '').strip().upper()
+        head_name = request.form.get('head_name', '').strip().upper()
+        head_phone = request.form.get('head_phone', '').strip()
+        head_user = request.form.get('head_username', '').strip().lower()
+        head_pass = request.form.get('head_password', '').strip()
+
+        if not (s_name and reg_no and head_user and len(head_pass) >= 4):
+            err = "⚠️ Jaza taarifa zote muhimu (Jina la Shule, Namba ya Usajili, Username, na Password yenye herufi/namba 4+)."
+        elif conn.execute("SELECT id FROM users WHERE LOWER(username)=LOWER(?)", (head_user,)).fetchone():
+            err = f"⚠️ Jina la mtumiaji (Username) '{head_user}' tayari linatumika! Chagua jingine."
+        else:
+            cur = conn.execute("""
+                INSERT INTO schools (
+                    name, reg_number, necta_reg_no, level, region, district, council,
+                    ward, owner_name, report_title, is_active
+                ) VALUES (?,?,?,'O-Level',?,?,?,?,'SERIKALI','STUDENT ACADEMIC REPORT',1)
+            """, (s_name, reg_no, necta_no, reg_str, dist_str, counc_str, ward_str))
+            new_sid = cur.lastrowid
+            conn.execute("INSERT INTO users (school_id, username, password, full_name, phone, role) VALUES (?,?,?,?,?, 'HEAD')",
+                         (new_sid, head_user, generate_password_hash(head_pass), head_name or f"MKUU WA SHULE ({s_name})", head_phone))
+            for s_code, s_nm, s_cat in [
+                ('011', 'CIVICS', 'CORE'), ('012', 'HISTORY', 'CORE'), ('013', 'GEOGRAPHY', 'CORE'),
+                ('021', 'KISWAHILI', 'CORE'), ('022', 'ENGLISH LANGUAGE', 'CORE'), ('031', 'PHYSICS', 'SCIENCE'),
+                ('032', 'CHEMISTRY', 'SCIENCE'), ('033', 'BIOLOGY', 'SCIENCE'), ('041', 'BASIC MATHEMATICS', 'CORE'),
+                ('061', 'COMMERCE', 'BUSINESS'), ('062', 'BOOK KEEPING', 'BUSINESS'), ('036', 'INFORMATION AND COMPUTER STUDIES', 'ELECTIVE')
+            ]:
+                conn.execute("INSERT INTO subjects (school_id, code, name, category) VALUES (?,?,?,?)", (new_sid, s_code, s_nm, s_cat))
+            for st_v in ('A', 'B'):
+                conn.execute("INSERT INTO school_settings (school_id, setting_type, value) VALUES (?,'STREAM',?)", (new_sid, st_v))
+            conn.commit()
+            msg = f"✅ Hongera! Shule ya {s_name} ({reg_no}) imesajiliwa kikamilifu. Tumia Username '{head_user}' kuingia!"
+    conn.close()
+    return render_template('register_school.html', msg=msg, err=err)
+
 @app.route('/login', methods=['GET', 'POST'])
 def login():
     conn = get_db()
@@ -385,6 +434,10 @@ def login():
             pwd = request.form.get('password', '')
             u = conn.execute("SELECT * FROM users WHERE LOWER(username)=LOWER(?)", (uname,)).fetchone()
             if u and (check_password_hash(u['password'], pwd) or u['password'] == pwd):
+             sch_chk = conn.execute("SELECT is_active, name FROM schools WHERE id=?", (u['school_id'],)).fetchone()
+             if sch_chk and 'is_active' in sch_chk.keys() and sch_chk['is_active'] == 0 and u['id'] != 1:
+                conn.close()
+                return render_template('login.html', err=f"🔒 Akaunti ya {sch_chk['name']} imefungwa kwa muda. Wasiliana na Msimamizi Mkuu (0783 58 55 57).", msg='')                
                 session.clear()
                 session['user_id'] = u['id']
                 session['school_id'] = u['school_id']
@@ -441,18 +494,24 @@ def fromjson_filter(val):
 def inject_leadership_notes():
     if 'user_id' not in session or not session.get('school_id'):
         return dict(global_notes=[], latest_note_id=0)
+    conn = None
     try:
         conn = get_db()
-        conn.execute('''CREATE TABLE IF NOT EXISTS leadership_notes (
-            id INTEGER PRIMARY KEY AUTOINCREMENT, school_id INTEGER,
-            author_name TEXT, author_role TEXT, area_topic TEXT,
-            message_text TEXT, created_at TEXT)''')
-        rows = conn.execute("SELECT * FROM leadership_notes WHERE school_id=? ORDER BY id DESC LIMIT 15", (session['school_id'],)).fetchall()
-        conn.close()
+        if not getattr(app, '_notes_tbl_ok', False):
+            conn.execute('''CREATE TABLE IF NOT EXISTS leadership_notes (
+                id INTEGER PRIMARY KEY AUTOINCREMENT, school_id INTEGER,
+                author_name TEXT, author_role TEXT, area_topic TEXT,
+                message_text TEXT, created_at TEXT)''')
+            conn.commit()
+            app._notes_tbl_ok = True
+        rows = conn.execute("SELECT * FROM leadership_notes WHERE school_id=? ORDER BY id DESC LIMIT 10", (session['school_id'],)).fetchall()
         top_id = rows[0]['id'] if rows else 0
         return dict(global_notes=rows, latest_note_id=top_id)
     except Exception:
         return dict(global_notes=[], latest_note_id=0)
+    finally:
+        if conn:
+            conn.close()
 
 @app.route('/set_lang/<lang>')
 def set_lang(lang):
@@ -469,7 +528,7 @@ def logout():
 def enforce_security():
     if request.path == '/':
         return
-    open_paths = ('/login', '/logout', '/force_change_password', '/static/')
+    open_paths = ('/login', '/logout', '/register_school', '/force_change_password', '/static/')
     if any(request.path.startswith(p) for p in open_paths):
         return
     if 'user_id' not in session:
@@ -1619,9 +1678,8 @@ def super_admin():
     if 'user_id' not in session:
         return redirect(url_for('login'))
     u_roles = [r.strip().upper() for r in str(session.get('role', '')).split(',')]
-    if not any(r in ('SUPER_ADMIN', 'ADMIN') for r in u_roles):
+    if 'SUPER_ADMIN' not in u_roles and session.get('user_id') != 1:
         return redirect(url_for('dashboard'))
-
     conn = get_db()
     ensure_multischool_tables(conn)
     ensure_school_extra_cols(conn)
@@ -1649,7 +1707,7 @@ def super_admin():
                     ) VALUES (?,?,?,'O-Level',?,?,?,?,'SERIKALI','STUDENT ACADEMIC REPORT',1)
                 """, (s_name, reg_no, necta_no, reg_str, dist_str, counc_str, ward_str))
                 new_sid = cur.lastrowid
-                conn.execute("INSERT INTO users (school_id, username, password, full_name, role) VALUES (?,?,?,?, 'HEAD,ADMIN')",
+                conn.execute("INSERT INTO users (school_id, username, password, full_name, role) VALUES (?,?,?,?, 'HEAD')",
                 (new_sid, head_user, generate_password_hash(head_pass), head_name or f"MKUU WA SHULE ({s_name})"))
                 for s_code, s_nm, s_cat in [
                     ('011', 'CIVICS', 'CORE'), ('012', 'HISTORY', 'CORE'), ('013', 'GEOGRAPHY', 'CORE'),
@@ -1660,6 +1718,15 @@ def super_admin():
                     conn.execute("INSERT INTO subjects (school_id, code, name, category) VALUES (?,?,?,?)", (new_sid, s_code, s_nm, s_cat))
                 for st_v in ('A', 'B'):
                     conn.execute("INSERT INTO school_settings (school_id, setting_type, value) VALUES (?,'STREAM',?)", (new_sid, st_v))
+                conn.execute('''CREATE TABLE IF NOT EXISTS timetable_periods (
+                    id INTEGER PRIMARY KEY AUTOINCREMENT, school_id INTEGER,
+                    period_no INTEGER, start_time TEXT, end_time TEXT,
+                    period_label TEXT DEFAULT '', slot_type TEXT DEFAULT 'PERIOD',
+                    UNIQUE(school_id, period_no))''')
+                conn.execute('''CREATE TABLE IF NOT EXISTS grade_scales (
+                    id INTEGER PRIMARY KEY AUTOINCREMENT, school_id INTEGER,
+                    grade TEXT, min_mark REAL, max_mark REAL, points INTEGER, remarks TEXT)''')
+                
                 for p_no, t_s, t_e in [
                     (1,'08:00','08:40'),(2,'08:40','09:20'),(3,'09:20','10:00'),(4,'10:00','10:40'),
                     (5,'11:10','11:50'),(6,'11:50','12:30'),(7,'12:30','13:10'),(8,'13:10','13:50'),
@@ -1680,6 +1747,31 @@ def super_admin():
             conn.execute("UPDATE schools SET is_active=? WHERE id=?", (int(request.form.get('new_state', 1)), int(request.form.get('target_school_id'))))
             conn.commit()
             msg = "✅ Hali ya shule imesasishwa."
+        elif act == 'delete_school_permanently':
+            t_sid = int(request.form.get('target_school_id') or 0)
+            if t_sid <= 1:
+                msg = "⛔ ZUIO LA USALAMA: Shule Kuu ya Mfumo (ID=1) haiwezi kufutwa!"
+            else:
+                for tbl_del in [
+                    'exam_marks', 'exam_candidates', 'exam_subject_locks', 'school_exams',
+                    'student_subjects', 'teacher_subjects', 'class_teachers',
+                    'students', 'teachers', 'subjects', 'school_locations', 'school_settings',
+                    'school_timetable', 'timetable_periods', 'timetable_allocations',
+                    'teacher_schemes', 'teacher_lesson_plans', 'class_journals', 'subject_logbooks',
+                    'leadership_notes', 'sms_logs', 'sms_settings', 'users'
+                ]:
+                    try:
+                        conn.execute(f"DELETE FROM {tbl_del} WHERE school_id=?", (t_sid,))
+                    except Exception:
+                        try:
+                            conn._conn.rollback()
+                        except Exception:
+                            pass
+                conn.execute("DELETE FROM schools WHERE id=?", (t_sid,))
+                conn.commit()
+                if session.get('school_id') == t_sid:
+                    session['school_id'] = 1
+                msg = "🗑️ Shule na rekodi zake zote zimefutwa kabisa kwenye mfumo!"
 
         elif act == 'create_joint_exam':
             j_name = request.form.get('joint_exam_name', '').strip().upper()
@@ -3066,7 +3158,7 @@ def download_marks_template():
                 r_dict[col_n] = 'X' if (mk and (mk['score'] == -1 or mk['grade'] == 'X')) else (mk['score'] if mk and mk['score'] is not None else '')
             rows.append(r_dict)
     else:
-        for st in stus:
+
             mk = conn.execute("SELECT score, grade FROM exam_marks WHERE school_id=? AND exam_id=? AND student_id=? AND subject_id=?",
                               (sid, ex_id, st['id'], sub_id)).fetchone()
             val = 'X' if (mk and (mk['score'] == -1 or mk['grade'] == 'X')) else (mk['score'] if mk and mk['score'] is not None else '')
@@ -3168,6 +3260,18 @@ def exams():
     init_advanced_exam_tables()
 
     for ddl_ex in [
+        '''CREATE TABLE IF NOT EXISTS school_exams (
+            id INTEGER PRIMARY KEY AUTOINCREMENT, school_id INTEGER,
+            exam_name TEXT, exam_category TEXT DEFAULT 'LOCAL', form_level TEXT,
+            term TEXT, exam_year INTEGER, is_locked INTEGER DEFAULT 0, status TEXT DEFAULT 'ACTIVE')''',
+        '''CREATE TABLE IF NOT EXISTS exam_subjects (
+            id INTEGER PRIMARY KEY AUTOINCREMENT, exam_id INTEGER, subject_id INTEGER,
+            UNIQUE(exam_id, subject_id))''',
+        '''CREATE TABLE IF NOT EXISTS exam_marks (
+            id INTEGER PRIMARY KEY AUTOINCREMENT, school_id INTEGER, exam_id INTEGER,
+            student_id INTEGER, subject_id INTEGER, score REAL, grade TEXT, points INTEGER,
+            entered_by TEXT DEFAULT '', entered_at TEXT DEFAULT '',
+            UNIQUE(exam_id, student_id, subject_id))''',
         '''CREATE TABLE IF NOT EXISTS exam_subject_locks (
             id INTEGER PRIMARY KEY AUTOINCREMENT, school_id INTEGER,
             exam_id INTEGER, subject_id INTEGER, stream TEXT DEFAULT 'ALL',
@@ -3179,6 +3283,7 @@ def exams():
             exam_year TEXT, file_path TEXT, uploaded_by TEXT, uploaded_at TEXT)'''
     ]:
         conn.execute(ddl_ex)
+    
     try:
         conn.execute("ALTER TABLE school_exams ADD COLUMN status TEXT DEFAULT 'ACTIVE'")
     except Exception:
@@ -4420,37 +4525,44 @@ def teachers_activity():
         return redirect(url_for('teachers_activity', tab=active_tab, slide=slide_no,
                                 scheme_id=sel_scheme_id, lp_id=sel_lp_id,
                                 form=sel_form, stream=sel_stream, date=sel_date,is_admin=is_admin, can_create_docs=can_create_docs, allowed_sub_ids=allowed_sub_ids, msg=msg))
-    for alt_sql in (
-        "ALTER TABLE class_journals ADD COLUMN main_topic TEXT DEFAULT ''",
-        "ALTER TABLE class_journals ADD COLUMN sub_topic TEXT DEFAULT ''",
-        "ALTER TABLE class_journals ADD COLUMN monitor_remarks TEXT DEFAULT ''",
-        "ALTER TABLE class_journals ADD COLUMN academic_comment TEXT DEFAULT ''",
-        "ALTER TABLE class_journals ADD COLUMN academic_name TEXT DEFAULT ''",
-        "ALTER TABLE class_journals ADD COLUMN head_name TEXT DEFAULT ''",
-        "ALTER TABLE class_journals ADD COLUMN reg_boys INTEGER DEFAULT 0",
-        "ALTER TABLE class_journals ADD COLUMN reg_girls INTEGER DEFAULT 0",
-        "ALTER TABLE class_journals ADD COLUMN pres_boys INTEGER DEFAULT 0",
-        "ALTER TABLE class_journals ADD COLUMN pres_girls INTEGER DEFAULT 0",
-        "ALTER TABLE class_journals ADD COLUMN abs_boys INTEGER DEFAULT 0",
-        "ALTER TABLE class_journals ADD COLUMN abs_girls INTEGER DEFAULT 0",        
-        "ALTER TABLE subject_logbooks ADD COLUMN month_name TEXT DEFAULT ''",
-        "ALTER TABLE subject_logbooks ADD COLUMN week_no TEXT DEFAULT ''",
-        "ALTER TABLE subject_logbooks ADD COLUMN concept_covered TEXT DEFAULT ''",
-        "ALTER TABLE subject_logbooks ADD COLUMN hod_name TEXT DEFAULT ''",
-        "ALTER TABLE subject_logbooks ADD COLUMN hod_signed_at TEXT DEFAULT ''",
-        "ALTER TABLE subject_logbooks ADD COLUMN head_name TEXT DEFAULT ''",
-        "ALTER TABLE subject_logbooks ADD COLUMN head_signed_at TEXT DEFAULT ''"
-        "ALTER TABLE teacher_lesson_plans ADD COLUMN is_signed INTEGER DEFAULT 0",
-        "ALTER TABLE teacher_lesson_plans ADD COLUMN signed_date TEXT DEFAULT ''",
-        "ALTER TABLE class_journals ADD COLUMN lp_id INTEGER DEFAULT 0",
-        "ALTER TABLE class_journals ADD COLUMN periods_span INTEGER DEFAULT 1",
-        "ALTER TABLE class_journals ADD COLUMN ct_saved INTEGER DEFAULT 0",
-    ):
-        try:
-            conn.execute(alt_sql)
-        except Exception:
-            pass
-    conn.commit()
+    if not getattr(app, '_ta_alt_done', False):
+        for alt_sql in (
+            "ALTER TABLE class_journals ADD COLUMN main_topic TEXT DEFAULT ''",
+            "ALTER TABLE class_journals ADD COLUMN sub_topic TEXT DEFAULT ''",
+            "ALTER TABLE class_journals ADD COLUMN monitor_remarks TEXT DEFAULT ''",
+            "ALTER TABLE class_journals ADD COLUMN academic_comment TEXT DEFAULT ''",
+            "ALTER TABLE class_journals ADD COLUMN academic_name TEXT DEFAULT ''",
+            "ALTER TABLE class_journals ADD COLUMN head_name TEXT DEFAULT ''",
+            "ALTER TABLE class_journals ADD COLUMN reg_boys INTEGER DEFAULT 0",
+            "ALTER TABLE class_journals ADD COLUMN reg_girls INTEGER DEFAULT 0",
+            "ALTER TABLE class_journals ADD COLUMN pres_boys INTEGER DEFAULT 0",
+            "ALTER TABLE class_journals ADD COLUMN pres_girls INTEGER DEFAULT 0",
+            "ALTER TABLE class_journals ADD COLUMN abs_boys INTEGER DEFAULT 0",
+            "ALTER TABLE class_journals ADD COLUMN abs_girls INTEGER DEFAULT 0",
+            "ALTER TABLE subject_logbooks ADD COLUMN month_name TEXT DEFAULT ''",
+            "ALTER TABLE subject_logbooks ADD COLUMN week_no TEXT DEFAULT ''",
+            "ALTER TABLE subject_logbooks ADD COLUMN concept_covered TEXT DEFAULT ''",
+            "ALTER TABLE subject_logbooks ADD COLUMN hod_name TEXT DEFAULT ''",
+            "ALTER TABLE subject_logbooks ADD COLUMN hod_signed_at TEXT DEFAULT ''",
+            "ALTER TABLE subject_logbooks ADD COLUMN head_name TEXT DEFAULT ''",
+            "ALTER TABLE subject_logbooks ADD COLUMN head_signed_at TEXT DEFAULT ''",
+            "ALTER TABLE teacher_lesson_plans ADD COLUMN is_signed INTEGER DEFAULT 0",
+            "ALTER TABLE teacher_lesson_plans ADD COLUMN signed_date TEXT DEFAULT ''",
+            "ALTER TABLE teacher_lesson_plans ADD COLUMN edited_fields TEXT DEFAULT '[]'",
+            "ALTER TABLE class_journals ADD COLUMN lp_id INTEGER DEFAULT 0",
+            "ALTER TABLE class_journals ADD COLUMN periods_span INTEGER DEFAULT 1",
+            "ALTER TABLE class_journals ADD COLUMN ct_saved INTEGER DEFAULT 0",
+            "ALTER TABLE class_journals ADD COLUMN is_customized INTEGER DEFAULT 0"
+        ):
+            try:
+                conn.execute(alt_sql)
+                conn.commit()
+            except Exception:
+                try:
+                    conn._conn.rollback()
+                except Exception:
+                    pass
+        app._ta_alt_done = True
 
     school = conn.execute("SELECT * FROM schools WHERE id=?", (sid,)).fetchone()
     all_subjects_raw = conn.execute("SELECT * FROM subjects WHERE school_id=? ORDER BY code ASC", (sid,)).fetchall()
@@ -5043,19 +5155,26 @@ def reports():
                 p_st.append(r_gender.upper())
             stus = conn.execute(q_st, p_st).fetchall()
 
+            all_marks_map = {}
+            if target_ex_ids:
+                q_all_ph = ','.join('?' * len(target_ex_ids))
+                for m_row in conn.execute(f"SELECT exam_id, student_id, subject_id, score, grade, points FROM exam_marks WHERE school_id=? AND exam_id IN ({q_all_ph})", [sid] + target_ex_ids).fetchall():
+                    all_marks_map[(int(m_row['exam_id']), int(m_row['student_id']), int(m_row['subject_id']))] = m_row
+
             for st in stus:
+                st_id_i = int(st['id'])
                 cand_label = st['candidate_no'] if st['candidate_no'] else st['reg_no']
                 sub_scores, sub_details, valid_marks, pts_list = {}, {}, [], []
 
                 for s in all_subjects:
-                    s_id = s['id']
+                    s_id = int(s['id'])
                     if rtab == 'overall':
-                        t_vals = [float(mt['score']) for te in test_exs for mt in [conn.execute("SELECT score FROM exam_marks WHERE school_id=? AND exam_id=? AND student_id=? AND subject_id=? AND score>=0", (sid, te['id'], st['id'], s_id)).fetchone()] if mt and mt['score'] is not None]
+                        t_vals = [float(all_marks_map[(int(te['id']), st_id_i, s_id)]['score']) for te in test_exs if (int(te['id']), st_id_i, s_id) in all_marks_map and all_marks_map[(int(te['id']), st_id_i, s_id)]['score'] is not None and float(all_marks_map[(int(te['id']), st_id_i, s_id)]['score']) >= 0]
                         avr_test = (sum(t_vals) / len(t_vals)) if t_vals else None
-                        m_m = conn.execute("SELECT score FROM exam_marks WHERE school_id=? AND exam_id=? AND student_id=? AND subject_id=? AND score>=0", (sid, mid_exs[-1]['id'], st['id'], s_id)).fetchone() if mid_exs else None
-                        mid_val = float(m_m['score']) if (m_m and m_m['score'] is not None) else None
-                        m_tr = conn.execute("SELECT score FROM exam_marks WHERE school_id=? AND exam_id=? AND student_id=? AND subject_id=? AND score>=0", (sid, term_exs[-1]['id'], st['id'], s_id)).fetchone() if term_exs else None
-                        trm_val = float(m_tr['score']) if (m_tr and m_tr['score'] is not None) else None
+                        m_m = all_marks_map.get((int(mid_exs[-1]['id']), st_id_i, s_id)) if mid_exs else None
+                        mid_val = float(m_m['score']) if (m_m and m_m['score'] is not None and float(m_m['score']) >= 0) else None
+                        m_tr = all_marks_map.get((int(term_exs[-1]['id']), st_id_i, s_id)) if term_exs else None
+                        trm_val = float(m_tr['score']) if (m_tr and m_tr['score'] is not None and float(m_tr['score']) >= 0) else None
 
                         if avr_test is not None or mid_val is not None or trm_val is not None:
                             tot_ov = round((avr_test or 0.0) * 0.10 + (mid_val or 0.0) * 0.15 + (trm_val or 0.0) * 0.75, 1)
@@ -5067,9 +5186,9 @@ def reports():
                         else:
                             sub_scores[s_id] = {'sc': None, 'grd': '-', 'pts': 5, 'pos': '-'}
                     else:
-                        ex_target_id = active_exam['id'] if active_exam else 0
-                        mk = conn.execute("SELECT score, grade, points FROM exam_marks WHERE school_id=? AND exam_id=? AND student_id=? AND subject_id=?", (sid, ex_target_id, st['id'], s_id)).fetchone()
-                        if mk and mk['score'] is not None and mk['score'] >= 0:
+                        ex_target_id = int(active_exam['id']) if active_exam else 0
+                        mk = all_marks_map.get((ex_target_id, st_id_i, s_id))
+                        if mk and mk['score'] is not None and float(mk['score']) >= 0:
                             sc_v = float(mk['score'])
                             grd, pts = calc_necta_grade(sc_v)
                             sub_scores[s_id] = {'sc': round(sc_v, 1), 'grd': grd, 'pts': pts, 'pos': '-'}
@@ -5094,6 +5213,7 @@ def reports():
                     'total': tot_marks, 'avg': avg_marks, 'avg_grd': avg_grd,
                     'div': div_str, 'div_pts': div_pts, 'has_marks': bool(valid_marks), 'pos': '-'
                 })
+
     # ==============================================================================
     # MWENDELEZO WA SECTION YA 9: REPORTS (SEHEMU YA 2D - UCHAMBUZI, GPA & RENDER)
     # ==============================================================================
@@ -5292,7 +5412,8 @@ def student_report_card():
 
     all_term_ex = conn.execute('''SELECT * FROM school_exams
                                   WHERE school_id=? AND exam_year=? AND term=? AND form_level=?
-                                  ORDER BY id ASC''', (sid, r_year, r_term, r_form)).fetchall()
+                                  ORDER BY id ASC''', (sid, int(r_year), r_term, r_form)).fetchall()
+   
     test_exs = [e for e in all_term_ex if 'TEST' in str(e['exam_name']).upper() and 'MID' not in str(e['exam_name']).upper()]
     mid_exs = [e for e in all_term_ex if 'MID' in str(e['exam_name']).upper()]
     term_exs = [e for e in all_term_ex if any(k in str(e['exam_name']).upper() for k in ('TERMINAL', 'ANNUAL'))]
