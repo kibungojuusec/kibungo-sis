@@ -433,11 +433,19 @@ def login():
         else:
             pwd = request.form.get('password', '')
             u = conn.execute("SELECT * FROM users WHERE LOWER(username)=LOWER(?)", (uname,)).fetchone()
-            if u and (check_password_hash(u['password'], pwd) or u['password'] == pwd):
-             sch_chk = conn.execute("SELECT is_active, name FROM schools WHERE id=?", (u['school_id'],)).fetchone()
-             if sch_chk and 'is_active' in sch_chk.keys() and sch_chk['is_active'] == 0 and u['id'] != 1:
-                conn.close()
-                return render_template('login.html', err=f"🔒 Akaunti ya {sch_chk['name']} imefungwa kwa muda. Wasiliana na Msimamizi Mkuu (0783 58 55 57).", msg='')                
+            pwd_ok = False
+            if u:
+                try:
+                    pwd_ok = check_password_hash(u['password'], pwd)
+                except Exception:
+                    pwd_ok = False
+                if not pwd_ok and str(u['password']) == str(pwd):
+                    pwd_ok = True
+            if u and pwd_ok:
+                sch_chk = conn.execute("SELECT is_active, name FROM schools WHERE id=?", (u['school_id'],)).fetchone()
+                if sch_chk and 'is_active' in sch_chk.keys() and sch_chk['is_active'] == 0 and u['id'] != 1:
+                    conn.close()
+                    return render_template('login.html', err=f"🔒 Akaunti ya {sch_chk['name']} imefungwa kwa muda. Wasiliana na Msimamizi Mkuu (0783 58 55 57).", msg='')
                 session.clear()
                 session['user_id'] = u['id']
                 session['school_id'] = u['school_id']
@@ -452,7 +460,6 @@ def login():
                 return redirect(url_for('dashboard'))
             else:
                 err = "Jina la mtumiaji au neno la siri si sahihi!"
-    conn.close()
     return render_template('login.html', err=err, msg=msg)
 
 @app.route('/force_change_password', methods=['GET', 'POST'])
