@@ -76,68 +76,35 @@
 {% set fallback_title = 'ADMIN' if 'ADMIN' in role_upper else ('MKUU WA SHULE' if 'HEAD' in role_upper else 'MWALIMU') %}
 {% set display_first = (raw_user_name.split(' ')[0]|upper) if raw_user_name else fallback_title %}
 
-<div class="dash-hero">
-    <div style="display:flex; align-items:center; gap:14px; flex-wrap:wrap;">
+<div class="dash-hero" style="padding:10px 18px; border-radius:10px; margin-bottom:12px;">
+    <div style="display:flex; align-items:center; gap:12px; flex-wrap:wrap;">
         {% if session.get('user_photo') %}
-        <img src="{{ session.get('user_photo') }}" style="width:68px; height:68px; border-radius:50%; object-fit:cover; border:3px solid #fde047; box-shadow:0 4px 12px rgba(0,0,0,0.3);">
+        <img src="{{ session.get('user_photo') }}" style="width:44px; height:44px; border-radius:50%; object-fit:cover; border:2px solid #fde047;">
         {% endif %}
         <div>
-            <div id="timeGreetingPill" class="greet-pill">☀️ HABARI YA ASUBUHI, {{ display_first }}</div>
-            <h2 style="margin:0 0 5px 0; font-size:20px; letter-spacing:0.3px;">🏫 {{ school['name'] }} ({{ school['reg_number'] }})</h2>
-            <p style="margin:0 0 8px 0; font-size:13px; color:#cbd5e1;">
-                {{ school['region'] }} | {{ school['district'] }} | Kata ya {{ school['ward'] }}
-            </p>
-            <div style="display:flex; gap:12px; flex-wrap:wrap; align-items:center; font-size:12.5px; color:#e2e8f0;">
-                <span>👤 Mtumiaji: <strong style="color:#ffffff;">{{ raw_user_name or fallback_title }}</strong></span>
+            <div style="display:flex; align-items:center; gap:8px; flex-wrap:wrap;">
+                <span id="timeGreetingPill" class="greet-pill" style="padding:2px 9px; font-size:11px; margin-bottom:0;">☀️ HABARI YA ASUBUHI, {{ display_first }}</span>
+                <span style="font-size:15px; font-weight:800; color:#ffffff;">🏫 {{ school['name'] }} ({{ school['reg_number'] }})</span>
+                <span style="font-size:11.5px; color:#cbd5e1;">• {{ school['region'] }} | {{ school['district'] }} | Kata ya {{ school['ward'] }}</span>
+            </div>
+            <div style="display:flex; gap:10px; flex-wrap:wrap; align-items:center; font-size:11.5px; color:#e2e8f0; margin-top:4px;">
+                <span>👤 <strong style="color:#ffffff;">{{ raw_user_name or fallback_title }}</strong></span>
                 <span>|</span>
                 <span>🛡️ Cheo: <strong style="color:#fde047;">{{ session.get('role') }}</strong></span>
                 {% if session.get('my_teacher_id') %}
                 <span>|</span>
-                <a href="/teacher_profile/{{ session.get('my_teacher_id') }}" style="background:rgba(255,255,255,0.16); color:#fde047; padding:3px 10px; border-radius:999px; font-weight:bold; text-decoration:none; border:1px solid rgba(253,224,71,0.45);">👤 Profile Yangu &amp; Kamera →</a>
+                <a href="/teacher_profile/{{ session.get('my_teacher_id') }}" style="background:rgba(255,255,255,0.16); color:#fde047; padding:2px 8px; border-radius:999px; font-weight:bold; text-decoration:none; border:1px solid rgba(253,224,71,0.45);">👤 Profile Yangu →</a>
                 {% endif %}
             </div>
         </div>
     </div>
 
-    <div class="clock-box">
-        <div id="liveDateDisplay" style="font-size:12px; color:#93c5fd; font-weight:bold; margin-bottom:3px;">📅 Inapakia tarehe...</div>
-        <div id="liveClockDisplay" style="font-size:22px; font-weight:900; color:#ffffff; letter-spacing:1px;">00:00:00</div>
+    <div class="clock-box" style="padding:6px 12px; border-radius:8px; min-width:170px;">
+        <div id="liveDateDisplay" style="font-size:11px; color:#93c5fd; font-weight:bold;">📅 Inapakia tarehe...</div>
+        <div id="liveClockDisplay" style="font-size:16px; font-weight:900; color:#ffffff; letter-spacing:0.8px;">00:00:00</div>
     </div>
 </div>
 
-<!-- =========================================================================
-     SECTION 2: BACKUP & RESTORE (ADMIN PEKEE)
-     ========================================================================= -->
-{% if 'ADMIN' in u_roles %}
-<div class="card" style="background:#fefce8; border:1.5px solid #ca8a04; border-radius:10px; padding:12px 16px; margin-bottom:14px;">
-    <h4 style="margin:0 0 6px 0; color:#854d0e; font-size:13.5px;">🗄️ Hifadhi &amp; Kurejesha Database (Backup &amp; Restore — Admin Pekee)</h4>
-    <form method="POST" action="/admin/restore_db" enctype="multipart/form-data" style="display:flex; flex-wrap:wrap; gap:10px; align-items:center;"
-          onsubmit="return confirm('Je, una uhakika unataka kurejesha database hii? Taarifa za sasa zitabadilishwa na za faili hili.');">
-        <input type="file" name="db_file" accept=".db" required style="padding:5px; background:white; border:1px solid #cbd5e1; border-radius:4px;">
-        <button type="submit" class="btn btn-primary" style="padding:7px 14px; font-weight:bold;">♻️ Rejesha Database (.db)</button>
-    </form>
-</div>
-{% endif %}
-
-<!-- =========================================================================
-     SECTION 3: SEHEMU YA SMS & SALIO ILIYOBORESHWA (MKUU & ADMIN PEKEE)
-     ========================================================================= -->
-{% if 'ADMIN' in u_roles or 'HEAD' in u_roles or 'SUPER_ADMIN' in u_roles %}
-<div class="sms-modern-card">
-    <div style="display:flex; align-items:center; gap:12px;">
-        <div style="width:44px; height:44px; border-radius:10px; background:#0284c7; color:white; display:flex; align-items:center; justify-content:center; font-size:20px;">📩</div>
-        <div>
-            <div style="font-size:11px; font-weight:800; color:#0369a1; text-transform:uppercase;">Salio la Mfumo wa SMS (NextSMS / Beem)</div>
-            <div id="smsBalDisplay" style="font-size:18px; font-weight:900; color:#0f172a; margin-top:2px;">⏳ Inavuta salio...</div>
-        </div>
-    </div>
-    <div style="display:flex; gap:8px; flex-wrap:wrap;">
-        <a href="/reports?rtab=sms_tab" class="btn" style="background:#0f766e; color:white; padding:8px 14px; font-weight:bold; text-decoration:none; border-radius:7px;">✉️ Tuma SMS &amp; Mipangilio</a>
-        <button type="button" onclick="openSmsTopupModal()" class="btn" style="background:#f59e0b; color:#0f172a; padding:8px 14px; font-weight:bold; border:none; border-radius:7px; cursor:pointer;">💳 Ongeza Salio</button>
-        <button type="button" onclick="checkSmsBalance()" class="btn btn-primary" style="padding:8px 11px; font-weight:bold;" title="Sasisha Salio">🔄</button>
-    </div>
-</div>
-{% endif %}
 <!-- =========================================================================
      SECTION 4: MUHTASARI MKUU (WANAFUNZI WOTE & WALIMU WOTE)
      ========================================================================= -->

@@ -269,7 +269,7 @@
         <div style="display:flex; flex-direction:column; gap:4px;">
             <a href="javascript:void(0)" onclick="toggleSajiliSub()" class="{{ 'active' if is_sajili else '' }}">
                 <span>🏫 {{ 'School Setup' if is_en else 'Sajili Shule' }}</span>
-                <span class="nav-badge">3 ▾</span>
+                <span class="nav-badge">3 SET ▾</span>
             </a>
             <div id="sajiliSubMenu" style="display:{{ 'flex' if is_sajili else 'none' }}; flex-direction:column; gap:4px; padding-left:10px; border-left:2px solid rgba(255,255,255,0.28); margin-left:8px;">
                 <a href="/school_setup" class="{{ 'active' if request.path == '/school_setup' else '' }}" style="font-size:12px; padding:7px 9px;">
@@ -288,32 +288,33 @@
         </div>
         {% endif %}
 
-
-        {% if 'ADMIN' in session.get('role', '').upper() or 'HEAD' in session.get('role', '').upper() %}
+        {% if 'SUPER_ADMIN' in session.get('role', '').upper() or session.get('user_id') == 1 %}
         <a href="/super_admin" class="{{ 'active' if request.path == '/super_admin' else '' }}">
-         <span>🌐 Super Admin (Shule Zote)</span>
-         <span class="nav-badge">MULTI</span>
-        </a>        
-		
+            <span>🌐 Super Admin (Shule Zote)</span>
+            <span class="nav-badge">SUPA</span>
+        </a>
+        {% endif %}
+
         <a href="/timetable" class="{{ 'active' if request.path == '/timetable' else '' }}">
             <span>📅 {{ 'Timetable' if is_en else 'Ratiba (Timetable)' }}</span>
             <span class="nav-badge">AUTO</span>
         </a>
+
+        {% if 'ADMIN' in session.get('role', '').upper() or 'HEAD' in session.get('role', '').upper() %}
         <a href="/users_admin" class="{{ 'active' if request.path == '/users_admin' else '' }}">
             <span>👥 Manage Users</span>
             <span class="nav-badge">STAFF</span>
         </a>
         {% endif %}
 
-		<a href="/teachers_activity?tab=launcher" class="{{ 'active' if request.path == '/teachers_activity' else '' }}">
+        <a href="/teachers_activity?tab=launcher" class="{{ 'active' if request.path == '/teachers_activity' else '' }}">
             <span>📚 {{ "Teacher's Activity" if is_en else "Shughuli za Mwalimu" }}</span>
-            <span class="nav-badge">TIE</span>
+            <span class="nav-badge">TAT</span>
         </a>
 
-
         <a href="/students" class="{{ 'active' if request.path == '/students' else '' }}">
-            <span>🎓 {{ 'Students' if is_en else 'Wanafunzi (Students)' }}</span>
-            <span class="nav-badge">SIS</span>
+            <span>🎓 {{ 'Students' if is_en else 'Wanafunzi' }}</span>
+            <span class="nav-badge">STD</span>
         </a>
         <a href="/teachers" class="{{ 'active' if request.path == '/teachers' else '' }}">
             <span>👨‍🏫 {{ 'Staff / Teachers' if is_en else 'Walimu (Staff)' }}</span>
@@ -325,18 +326,18 @@
         </a>
         <a href="/exams" class="{{ 'active' if request.path == '/exams' else '' }}">
             <span>📝 {{ 'Exams & Marks' if is_en else 'Mitihani & Alama' }}</span>
-            <span class="nav-badge">NECTA</span>
+            <span class="nav-badge">ALAMA</span>
         </a>
         <a href="/reports" class="{{ 'active' if request.path == '/reports' else '' }}">
-            <span>📄 Result Reports</span>
-            <span class="nav-badge">A4</span>
+            <span>📄 {{ 'Result & Reports' if is_en else 'Matokeo & Ripoti' }}</span>
+            <span class="nav-badge">REPT</span>
         </a>
-	    <a href="/necta_results" class="{{ 'active' if request.path == '/necta_results' else '' }}">
-         <span>🇹🇿 NECTA Result Tool</span>
-         <span class="nav-badge">LIVE</span>
+        <a href="/necta_results" class="{{ 'active' if request.path == '/necta_results' else '' }}">
+            <span>🇹🇿 NECTA Result Tool</span>
+            <span class="nav-badge">NECTA</span>
         </a>
-
     </nav>
+
 </aside>
 
 <script>

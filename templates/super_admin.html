@@ -29,6 +29,35 @@
         Sajili shule mpya zinazojitegemea kikamilifu, na uunde mitihani ya pamoja ili kupata Shule Bora na Wanafunzi 10 Bora.
     </p>
 </div>
+<div class="sa-card" style="border-top-color:#16a34a; background:#f0fdf4;">
+    <h3 style="margin:0 0 6px 0; color:#15803d;">🔗 Kiungo cha Kujisajili Shule Mpya (Self-Registration Link)</h3>
+    <p style="margin:0 0 10px 0; font-size:12.5px; color:#334155;">
+        Nakili kiungo hiki na umtumie Mkuu wa Shule yeyote kwa WhatsApp ili aingize taarifa za awali za shule yake mwenyewe. Akishajisajili, unaweza <strong>kuifunga au kuifungua</strong> shule yake kwenye jedwali la chini muda wowote:
+    </p>
+    <div style="display:flex; flex-wrap:wrap; gap:8px; align-items:center;">
+        <input type="text" id="regSchoolLinkInp" value="{{ request.host_url.rstrip('/') }}/register_school" readonly
+               style="flex:1; min-width:250px; padding:8px 11px; border:1.5px solid #16a34a; border-radius:7px; font-weight:bold; color:#0f172a; background:white;">
+        <button type="button" onclick="copyRegLink()" style="background:#1e3a8a; color:white; border:none; padding:8px 15px; border-radius:7px; font-weight:bold; cursor:pointer;">📋 Copy Link</button>
+        <a id="waShareRegBtn" href="#" target="_blank" style="background:#16a34a; color:white; padding:8px 15px; border-radius:7px; font-weight:bold; text-decoration:none;">💬 Tuma WhatsApp</a>
+    </div>
+</div>
+<script>
+(function(){
+    const inp = document.getElementById('regSchoolLinkInp');
+    const wa = document.getElementById('waShareRegBtn');
+    if (inp && wa) {
+        const msgTxt = encodeURIComponent("Habari Mkuu! Tumia kiungo hiki kusajili shule yako kwenye mfumo wa SCHOOL-SIS (NECTA Analytics, Admission Book & TIE Teacher's Activity):\n" + inp.value);
+        wa.href = "https://wa.me" + msgTxt;
+    }
+})();
+function copyRegLink() {
+    const inp = document.getElementById('regSchoolLinkInp');
+    inp.select();
+    inp.setSelectionRange(0, 99999);
+    navigator.clipboard.writeText(inp.value);
+    alert("✅ Kiungo kimenakiliwa! Sasa unaweza kukibandika (Paste) kwenye WhatsApp ya Mkuu wa Shule:\n\n" + inp.value);
+}
+</script>
 
 <div class="sa-card">
     <h3 style="margin:0 0 12px 0; color:#1e3a8a;">🏫 1. Sajili Shule Mpya Kwenye Mfumo (Inajitegemea Kivyake)</h3>
@@ -77,6 +106,13 @@
                         <input type="hidden" name="new_state" value="{{ 0 if sc['is_active'] != 0 else 1 }}">
                         <button type="submit" class="btn" style="background:#f59e0b; color:#0f172a; padding:4px 8px; font-size:11px; border:none; border-radius:4px; cursor:pointer;">{{ 'Funga' if sc['is_active'] != 0 else 'Fungua' }}</button>
                     </form>
+					{% if sc['id'] != 1 %}
+					<form method="POST" action="/super_admin" style="display:inline;" onsubmit="return confirm('⚠️ ONYO KALI: Unakaribia KUFUTA KABISA shule ya {{ sc['name'] }} na wanafunzi, walimu, watumiaji na matokeo yake yote! Je, una uhakika?');">
+						<input type="hidden" name="action" value="delete_school_permanently">
+						<input type="hidden" name="target_school_id" value="{{ sc['id'] }}">
+						<button type="submit" style="background:#b91c1c; color:white; border:none; padding:5px 9px; border-radius:5px; font-weight:bold; cursor:pointer; font-size:11px;">🗑️ Futa Kabisa</button>
+					</form>
+			    	{% endif %}	
                 </td>
             </tr>
             {% endfor %}
