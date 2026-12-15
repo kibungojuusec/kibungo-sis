@@ -4786,473 +4786,478 @@ def get_necta_division(best7_pts, sub_count):
 # ==============================================================================
 @app.route('/reports', methods=['GET', 'POST'])
 def reports():
-    if 'user_id' not in session:
-        return redirect(url_for('login'))
-    conn = get_db()
-    sid = session['school_id']
-    school = conn.execute("SELECT * FROM schools WHERE id=?", (sid,)).fetchone()
-    u_role = session.get('role', '')
-    cur_yr = datetime.now().year
+    try:    
+        if 'user_id' not in session:
+            return redirect(url_for('login'))
+        conn = get_db()
+        sid = session['school_id']
+        school = conn.execute("SELECT * FROM schools WHERE id=?", (sid,)).fetchone()
+        u_role = session.get('role', '')
+        cur_yr = datetime.now().year
 
-    msg = request.args.get('msg', '')
-    rtab = request.args.get('rtab', 'home')
-    sms_page = max(1, int(request.args.get('sms_page', 1) or 1))
-    r_year = request.args.get('r_year', '')
-    r_term = request.args.get('r_term', '')
-    r_form = request.args.get('r_form', '')
-    r_stream = request.args.get('r_stream', 'ALL')
-    r_gender = request.args.get('r_gender', 'ALL')
-    sel_exam_id = request.args.get('exam_id', '')
-    sort_mode = request.args.get('sort_mode', 'RANK')
+        msg = request.args.get('msg', '')
+        rtab = request.args.get('rtab', 'home')
+        sms_page = max(1, int(request.args.get('sms_page', 1) or 1))
+        r_year = request.args.get('r_year', '')
+        r_term = request.args.get('r_term', '')
+        r_form = request.args.get('r_form', '')
+        r_stream = request.args.get('r_stream', 'ALL')
+        r_gender = request.args.get('r_gender', 'ALL')
+        sel_exam_id = request.args.get('exam_id', '')
+        sort_mode = request.args.get('sort_mode', 'RANK')
 
-    scope = get_user_scope(conn, sid)
-    is_class_teacher = any(d['form_level'] == r_form for d in scope['class_duties']) if r_form else bool(scope['class_duties'])
-    is_head = (u_role == 'HEAD')
-    is_admin = (u_role == 'ADMIN')
+        scope = get_user_scope(conn, sid)
+        is_class_teacher = any(d['form_level'] == r_form for d in scope['class_duties']) if r_form else bool(scope['class_duties'])
+        is_head = (u_role == 'HEAD')
+        is_admin = (u_role == 'ADMIN')
 
-    can_view_ct_char = (is_class_teacher or is_head or is_admin)
-    can_edit_ct_char = is_class_teacher
-    can_view_ht = (is_head or is_admin)
-    can_edit_ht = is_head
+        can_view_ct_char = (is_class_teacher or is_head or is_admin)
+        can_edit_ct_char = is_class_teacher
+        can_view_ht = (is_head or is_admin)
+        can_edit_ht = is_head
 
-    if request.method == 'POST':
-        act = request.form.get('action', '')
-        if act == 'save_sms_settings':
-            a_url = request.form.get('api_url', '').strip()
-            a_key = request.form.get('api_key', '').strip()
-            s_id = request.form.get('sender_id', 'NEXTSMS').strip().upper()
-            ex_cfg = conn.execute("SELECT school_id FROM sms_settings WHERE school_id=?", (sid,)).fetchone()
-            if ex_cfg:
-                conn.execute("UPDATE sms_settings SET api_url=?, api_key=?, sender_id=? WHERE school_id=?", (a_url, a_key, s_id, sid))
-            else:
-                conn.execute("INSERT INTO sms_settings (school_id, api_url, api_key, sender_id) VALUES (?,?,?,?)", (sid, a_url, a_key, s_id))
-            conn.commit()
-            conn.close()
-            return redirect(url_for('reports', rtab='sms_tab', msg="✅ Mipangilio ya SMS imehifadhiwa kikamilifu!"))
-
-        elif act == 'send_bulk_sms':
-            t_grp = request.form.get('target_group', 'SINGLE')
-            s_ph = request.form.get('single_phone', '').strip()
-            m_txt = request.form.get('sms_message', '').strip()
-            if m_txt:
-                if t_grp == 'SINGLE':
-                    ok, st_msg = send_tz_sms(conn, sid, s_ph, m_txt, 'DIRECT')
-                    conn.commit()
-                    conn.close()
-                    return redirect(url_for('reports', rtab='sms_tab', msg=st_msg.replace("SENT: ", "")))
+        if request.method == 'POST':
+            act = request.form.get('action', '')
+            if act == 'save_sms_settings':
+                a_url = request.form.get('api_url', '').strip()
+                a_key = request.form.get('api_key', '').strip()
+                s_id = request.form.get('sender_id', 'NEXTSMS').strip().upper()
+                ex_cfg = conn.execute("SELECT school_id FROM sms_settings WHERE school_id=?", (sid,)).fetchone()
+                if ex_cfg:
+                    conn.execute("UPDATE sms_settings SET api_url=?, api_key=?, sender_id=? WHERE school_id=?", (a_url, a_key, s_id, sid))
                 else:
-                    q_s = "SELECT parent_phone FROM students WHERE school_id=? AND status='ACTIVE' AND parent_phone IS NOT NULL AND parent_phone!=''"
-                    p_s = [sid]
-                    if t_grp != 'ALL':
-                        q_s += " AND form_level=?"
-                        p_s.append(t_grp)
-                    rows_p = conn.execute(q_s, tuple(p_s)).fetchall()
-                    sent_c = sum(1 for rp in rows_p if send_tz_sms(conn, sid, rp['parent_phone'], m_txt, t_grp.upper())[0])
-                    conn.commit()
-                    conn.close()
-                    return redirect(url_for('reports', rtab='sms_tab', msg=f"✅ SMS zimetumwa kwa wazazi {sent_c} kati ya {len(rows_p)}!"))
-
-        elif act == 'send_result_sms_batch':
-            if not can_view_ht:
-                conn.close()
-                return redirect(url_for('reports', rtab=rtab, r_year=r_year, r_term=r_term, r_form=r_form, r_stream=r_stream, msg="⛔ Mkuu wa Shule na Admin pekee ndio wanaoruhusiwa kutuma SMS!"))
-            selected_items = request.form.getlist('res_sms_item')
-            sent_c = 0
-            for item_str in selected_items:
-                if '||' in item_str:
-                    ph_val, msg_val = item_str.split('||', 1)
-                    if send_tz_sms(conn, sid, ph_val.strip(), msg_val.strip(), 'MATOKEO')[0]:
-                        sent_c += 1
-            conn.commit()
-            conn.close()
-            ret_tab = request.form.get('return_rtab', 'overall')
-            return redirect(url_for('reports', rtab=ret_tab, r_year=r_year, r_term=r_term, r_form=r_form, r_stream=r_stream, exam_id=sel_exam_id, msg=f"✅ Ujumbe wa matokeo umetumwa kwa wazazi {sent_c} kati ya {len(selected_items)} walioteuliwa!"))
-# ==============================================================================
-# MWENDELEZO WA SECTION YA 9: REPORTS (SEHEMU YA 2B - DELIVERY, REMARKS & CHAR)
-# ==============================================================================
-        elif act == 'check_sms_delivery':
-            cfg = conn.execute("SELECT * FROM sms_settings WHERE school_id=?", (sid,)).fetchone()
-            if cfg and cfg['api_key']:
-                import urllib.request, base64, re
-                raw_key = cfg['api_key'].strip()
-                auth_header = ('Basic ' + base64.b64encode(raw_key.encode('utf-8')).decode('utf-8')) if (':' in raw_key and not raw_key.startswith('Basic ')) else (raw_key if raw_key.startswith('Basic ') else 'Basic ' + raw_key)
-                reps_by_id, reps_by_phone = {}, {}
-                for ep in ("https://messaging-service.co.tz", "https://messaging-service.co.tz"):
-                    try:
-                        req = urllib.request.Request(ep, method='GET')
-                        req.add_header('Accept', 'application/json')
-                        req.add_header('Authorization', auth_header)
-                        with urllib.request.urlopen(req, timeout=10) as resp:
-                            d = json.loads(resp.read().decode('utf-8', errors='ignore'))
-                            items = d.get('results') or d.get('reports') or d.get('data') or []
-                            if isinstance(items, list) and items:
-                                for it in items:
-                                    mid_v = str(it.get('messageId') or it.get('id') or '').strip()
-                                    to_v = str(it.get('to') or '').strip()
-                                    st_obj = it.get('status') if isinstance(it.get('status'), dict) else {}
-                                    g_name = str(st_obj.get('groupName') or st_obj.get('name') or it.get('status') or '').upper()
-                                    desc = str(st_obj.get('description') or g_name)
-                                    if mid_v: reps_by_id[mid_v] = (g_name, desc)
-                                    if to_v and to_v not in reps_by_phone: reps_by_phone[to_v] = (g_name, desc)
-                                break
-                    except Exception:
-                        continue
-
-                recent_logs = conn.execute("SELECT id, phone, status FROM sms_logs WHERE school_id=? ORDER BY id DESC LIMIT 30", (sid,)).fetchall()
-                deliv_cnt = 0
-                for lg in recent_logs:
-                    m = re.search(r'ID:\s*([A-Za-z0-9_-]+)', lg['status'] or '')
-                    mid = m.group(1) if m else ''
-                    info = reps_by_id.get(mid) or reps_by_phone.get(str(lg['phone'] or '').strip())
-                    if info:
-                        g_name, desc = info
-                        id_tag = f" | ID: {mid}" if mid else ""
-                        if 'DELIVER' in g_name:
-                            new_st = f"SENT: ✅ UMEPOKELEWA Kwenye Simu ({desc}){id_tag}"
-                            deliv_cnt += 1
-                        elif any(x in g_name for x in ('UNDELIVER', 'EXPIRE', 'REJECT', 'FAIL')):
-                            new_st = f"FAILED: ❌ HAUJAPOKELEWA ({desc}){id_tag}"
-                        else:
-                            new_st = f"SENT: ⏳ Bado Unatumwa ({desc}){id_tag}"
-                        conn.execute("UPDATE sms_logs SET status=? WHERE id=?", (new_st, lg['id']))
+                    conn.execute("INSERT INTO sms_settings (school_id, api_url, api_key, sender_id) VALUES (?,?,?,?)", (sid, a_url, a_key, s_id))
                 conn.commit()
                 conn.close()
-                return redirect(url_for('reports', rtab='sms_tab', msg=f"🔄 Ukaguzi umekamilika: Jumbe {deliv_cnt} zimethibitishwa kupokelewa!"))
-            conn.close()
-            return redirect(url_for('reports', rtab='sms_tab', msg="⚠️ Weka kwanza mipangilio ya SMS."))
+                return redirect(url_for('reports', rtab='sms_tab', msg="✅ Mipangilio ya SMS imehifadhiwa kikamilifu!"))
 
-        ex_id_p = int(request.form.get('exam_id', 0) or 0)
-        fm_p = request.form.get('form_level', r_form)
+            elif act == 'send_bulk_sms':
+                t_grp = request.form.get('target_group', 'SINGLE')
+                s_ph = request.form.get('single_phone', '').strip()
+                m_txt = request.form.get('sms_message', '').strip()
+                if m_txt:
+                    if t_grp == 'SINGLE':
+                        ok, st_msg = send_tz_sms(conn, sid, s_ph, m_txt, 'DIRECT')
+                        conn.commit()
+                        conn.close()
+                        return redirect(url_for('reports', rtab='sms_tab', msg=st_msg.replace("SENT: ", "")))
+                    else:
+                        q_s = "SELECT parent_phone FROM students WHERE school_id=? AND status='ACTIVE' AND parent_phone IS NOT NULL AND parent_phone!=''"
+                        p_s = [sid]
+                        if t_grp != 'ALL':
+                            q_s += " AND form_level=?"
+                            p_s.append(t_grp)
+                        rows_p = conn.execute(q_s, tuple(p_s)).fetchall()
+                        sent_c = sum(1 for rp in rows_p if send_tz_sms(conn, sid, rp['parent_phone'], m_txt, t_grp.upper())[0])
+                        conn.commit()
+                        conn.close()
+                        return redirect(url_for('reports', rtab='sms_tab', msg=f"✅ SMS zimetumwa kwa wazazi {sent_c} kati ya {len(rows_p)}!"))
 
-        if act == 'save_ct_remarks':
-            if not can_edit_ct_char:
+            elif act == 'send_result_sms_batch':
+                if not can_view_ht:
+                    conn.close()
+                    return redirect(url_for('reports', rtab=rtab, r_year=r_year, r_term=r_term, r_form=r_form, r_stream=r_stream, msg="⛔ Mkuu wa Shule na Admin pekee ndio wanaoruhusiwa kutuma SMS!"))
+                selected_items = request.form.getlist('res_sms_item')
+                sent_c = 0
+                for item_str in selected_items:
+                    if '||' in item_str:
+                        ph_val, msg_val = item_str.split('||', 1)
+                        if send_tz_sms(conn, sid, ph_val.strip(), msg_val.strip(), 'MATOKEO')[0]:
+                            sent_c += 1
+                conn.commit()
                 conn.close()
-                return redirect(url_for('reports', rtab='ct_remarks', r_year=r_year, r_term=r_term, r_form=fm_p, msg="Zuio: Sehemu hii inajazwa na Mwalimu wa Darasa husika pekee!"))
-            for gr in ['A', 'B', 'C', 'D', 'F']:
-                ct_rem = request.form.get(f"ct_{gr}", '').strip()
-                ex_r = conn.execute("SELECT id FROM grade_remarks WHERE school_id=? AND exam_id=? AND form_level=? AND grade_letter=?", (sid, ex_id_p, fm_p, gr)).fetchone()
-                if ex_r:
-                    conn.execute("UPDATE grade_remarks SET class_teacher_remark=? WHERE id=?", (ct_rem, ex_r['id']))
-                else:
-                    conn.execute("INSERT INTO grade_remarks (school_id, exam_id, form_level, grade_letter, class_teacher_remark) VALUES (?,?,?,?,?)", (sid, ex_id_p, fm_p, gr, ct_rem))
-            conn.commit()
-            conn.close()
-            return redirect(url_for('reports', rtab='ct_remarks', r_year=r_year, r_term=r_term, r_form=fm_p, exam_id=ex_id_p, msg="Maoni ya Mwalimu wa Darasa yamehifadhiwa!"))
+                ret_tab = request.form.get('return_rtab', 'overall')
+                return redirect(url_for('reports', rtab=ret_tab, r_year=r_year, r_term=r_term, r_form=r_form, r_stream=r_stream, exam_id=sel_exam_id, msg=f"✅ Ujumbe wa matokeo umetumwa kwa wazazi {sent_c} kati ya {len(selected_items)} walioteuliwa!"))
+    # ==============================================================================
+    # MWENDELEZO WA SECTION YA 9: REPORTS (SEHEMU YA 2B - DELIVERY, REMARKS & CHAR)
+    # ==============================================================================
+            elif act == 'check_sms_delivery':
+                cfg = conn.execute("SELECT * FROM sms_settings WHERE school_id=?", (sid,)).fetchone()
+                if cfg and cfg['api_key']:
+                    import urllib.request, base64, re
+                    raw_key = cfg['api_key'].strip()
+                    auth_header = ('Basic ' + base64.b64encode(raw_key.encode('utf-8')).decode('utf-8')) if (':' in raw_key and not raw_key.startswith('Basic ')) else (raw_key if raw_key.startswith('Basic ') else 'Basic ' + raw_key)
+                    reps_by_id, reps_by_phone = {}, {}
+                    for ep in ("https://messaging-service.co.tz", "https://messaging-service.co.tz"):
+                        try:
+                            req = urllib.request.Request(ep, method='GET')
+                            req.add_header('Accept', 'application/json')
+                            req.add_header('Authorization', auth_header)
+                            with urllib.request.urlopen(req, timeout=10) as resp:
+                                d = json.loads(resp.read().decode('utf-8', errors='ignore'))
+                                items = d.get('results') or d.get('reports') or d.get('data') or []
+                                if isinstance(items, list) and items:
+                                    for it in items:
+                                        mid_v = str(it.get('messageId') or it.get('id') or '').strip()
+                                        to_v = str(it.get('to') or '').strip()
+                                        st_obj = it.get('status') if isinstance(it.get('status'), dict) else {}
+                                        g_name = str(st_obj.get('groupName') or st_obj.get('name') or it.get('status') or '').upper()
+                                        desc = str(st_obj.get('description') or g_name)
+                                        if mid_v: reps_by_id[mid_v] = (g_name, desc)
+                                        if to_v and to_v not in reps_by_phone: reps_by_phone[to_v] = (g_name, desc)
+                                    break
+                        except Exception:
+                            continue
 
-        elif act == 'save_ht_remarks':
-            if not can_edit_ht:
+                    recent_logs = conn.execute("SELECT id, phone, status FROM sms_logs WHERE school_id=? ORDER BY id DESC LIMIT 30", (sid,)).fetchall()
+                    deliv_cnt = 0
+                    for lg in recent_logs:
+                        m = re.search(r'ID:\s*([A-Za-z0-9_-]+)', lg['status'] or '')
+                        mid = m.group(1) if m else ''
+                        info = reps_by_id.get(mid) or reps_by_phone.get(str(lg['phone'] or '').strip())
+                        if info:
+                            g_name, desc = info
+                            id_tag = f" | ID: {mid}" if mid else ""
+                            if 'DELIVER' in g_name:
+                                new_st = f"SENT: ✅ UMEPOKELEWA Kwenye Simu ({desc}){id_tag}"
+                                deliv_cnt += 1
+                            elif any(x in g_name for x in ('UNDELIVER', 'EXPIRE', 'REJECT', 'FAIL')):
+                                new_st = f"FAILED: ❌ HAUJAPOKELEWA ({desc}){id_tag}"
+                            else:
+                                new_st = f"SENT: ⏳ Bado Unatumwa ({desc}){id_tag}"
+                            conn.execute("UPDATE sms_logs SET status=? WHERE id=?", (new_st, lg['id']))
+                    conn.commit()
+                    conn.close()
+                    return redirect(url_for('reports', rtab='sms_tab', msg=f"🔄 Ukaguzi umekamilika: Jumbe {deliv_cnt} zimethibitishwa kupokelewa!"))
                 conn.close()
-                return redirect(url_for('reports', rtab='ht_remarks', r_year=r_year, r_term=r_term, r_form=fm_p, msg="Zuio: Sehemu hii inajazwa na Mkuu wa Shule pekee!"))
-            close_dt = request.form.get('closing_date', '').strip()
-            open_dt = request.form.get('opening_date', '').strip()
-            for gr in ['A', 'B', 'C', 'D', 'F']:
-                ht_rem = request.form.get(f"ht_{gr}", '').strip()
-                ex_r = conn.execute("SELECT id FROM grade_remarks WHERE school_id=? AND exam_id=? AND form_level=? AND grade_letter=?", (sid, ex_id_p, fm_p, gr)).fetchone()
-                if ex_r:
-                    conn.execute("UPDATE grade_remarks SET head_teacher_remark=?, closing_date=?, opening_date=? WHERE id=?", (ht_rem, close_dt, open_dt, ex_r['id']))
-                else:
-                    conn.execute("INSERT INTO grade_remarks (school_id, exam_id, form_level, grade_letter, head_teacher_remark, closing_date, opening_date) VALUES (?,?,?,?,?,?,?)", (sid, ex_id_p, fm_p, gr, ht_rem, close_dt, open_dt))
-            conn.commit()
-            conn.close()
-            return redirect(url_for('reports', rtab='ht_remarks', r_year=r_year, r_term=r_term, r_form=fm_p, exam_id=ex_id_p, msg="Maoni ya Mkuu wa Shule na Tarehe zimehifadhiwa!"))
+                return redirect(url_for('reports', rtab='sms_tab', msg="⚠️ Weka kwanza mipangilio ya SMS."))
 
-        elif act == 'save_character':
-            if not can_edit_ct_char:
+            ex_id_p = int(request.form.get('exam_id', 0) or 0)
+            fm_p = request.form.get('form_level', r_form)
+
+            if act == 'save_ct_remarks':
+                if not can_edit_ct_char:
+                    conn.close()
+                    return redirect(url_for('reports', rtab='ct_remarks', r_year=r_year, r_term=r_term, r_form=fm_p, msg="Zuio: Sehemu hii inajazwa na Mwalimu wa Darasa husika pekee!"))
+                for gr in ['A', 'B', 'C', 'D', 'F']:
+                    ct_rem = request.form.get(f"ct_{gr}", '').strip()
+                    ex_r = conn.execute("SELECT id FROM grade_remarks WHERE school_id=? AND exam_id=? AND form_level=? AND grade_letter=?", (sid, ex_id_p, fm_p, gr)).fetchone()
+                    if ex_r:
+                        conn.execute("UPDATE grade_remarks SET class_teacher_remark=? WHERE id=?", (ct_rem, ex_r['id']))
+                    else:
+                        conn.execute("INSERT INTO grade_remarks (school_id, exam_id, form_level, grade_letter, class_teacher_remark) VALUES (?,?,?,?,?)", (sid, ex_id_p, fm_p, gr, ct_rem))
+                conn.commit()
                 conn.close()
-                return redirect(url_for('reports', rtab='char_tab', r_year=r_year, r_term=r_term, r_form=fm_p, msg="Zuio: Tathmini ya Tabia inajazwa na Mwalimu wa Darasa husika pekee!"))
-            st_ids = request.form.getlist('char_student_ids')
-            codes = ['c901', 'c902', 'c903', 'c904', 'c905', 'c906', 'c907', 'c908', 'c909', 'c910', 'c911']
-            for st_id in st_ids:
-                vals = [request.form.get(f"{cd}_{st_id}", 'B').strip().upper() or 'B' for cd in codes]
-                conn.execute("DELETE FROM character_assessments WHERE school_id=? AND exam_id=? AND student_id=?", (sid, ex_id_p, st_id))
-                conn.execute("INSERT INTO character_assessments (school_id, exam_id, student_id, c901, c902, c903, c904, c905, c906, c907, c908, c909, c910, c911) VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?)", [sid, ex_id_p, st_id] + vals)
-            conn.commit()
-            conn.close()
-            return redirect(url_for('reports', rtab='char_tab', r_year=r_year, r_term=r_term, r_form=fm_p, exam_id=ex_id_p, msg="Tathmini ya Tabia (901–911) imehifadhiwa!"))
-# ==============================================================================
-# MWENDELEZO WA SECTION YA 9: REPORTS (SEHEMU YA 2C - KUKOKOTOA ALAMA & DIVISION)
-# ==============================================================================
-    avail_years = [str(cur_yr), str(cur_yr - 1)]
-    avail_forms = ['Form One', 'Form Two', 'Form Three', 'Form Four']
-    avail_terms = ['Term I', 'Term II']
-    all_subjects = conn.execute("SELECT * FROM subjects WHERE school_id=? ORDER BY id", (sid,)).fetchall()
-    streams_list = [r['stream'] for r in conn.execute("SELECT DISTINCT stream FROM students WHERE school_id=? AND stream IS NOT NULL ORDER BY stream", (sid,)).fetchall()]
+                return redirect(url_for('reports', rtab='ct_remarks', r_year=r_year, r_term=r_term, r_form=fm_p, exam_id=ex_id_p, msg="Maoni ya Mwalimu wa Darasa yamehifadhiwa!"))
 
-    ready_to_show = bool(r_year and r_term and r_form)
-    matching_exams, active_exam, results_rows = [], None, []
-    remarks_map = {g: {'ct': '', 'ht': ''} for g in ['A', 'B', 'C', 'D', 'F']}
-    char_map = {}
-    div_summary = {k: {'M': 0, 'F': 0, 'T': 0} for k in ('I', 'II', 'III', 'IV', '0', 'INC')}
-    centre_stats = {'reg': {'M': 0, 'F': 0, 'T': 0}, 'sat': {'M': 0, 'F': 0, 'T': 0}, 'abs': {'M': 0, 'F': 0, 'T': 0}, 'passed': 0, 'failed': 0, 'pass_pct': 0, 'i_iii_pct': 0, 'gpa': '0.0000'}
-    sub_analysis, best_10, poor_10 = [], [], []
-    closing_date, opening_date = '', ''
+            elif act == 'save_ht_remarks':
+                if not can_edit_ht:
+                    conn.close()
+                    return redirect(url_for('reports', rtab='ht_remarks', r_year=r_year, r_term=r_term, r_form=fm_p, msg="Zuio: Sehemu hii inajazwa na Mkuu wa Shule pekee!"))
+                close_dt = request.form.get('closing_date', '').strip()
+                open_dt = request.form.get('opening_date', '').strip()
+                for gr in ['A', 'B', 'C', 'D', 'F']:
+                    ht_rem = request.form.get(f"ht_{gr}", '').strip()
+                    ex_r = conn.execute("SELECT id FROM grade_remarks WHERE school_id=? AND exam_id=? AND form_level=? AND grade_letter=?", (sid, ex_id_p, fm_p, gr)).fetchone()
+                    if ex_r:
+                        conn.execute("UPDATE grade_remarks SET head_teacher_remark=?, closing_date=?, opening_date=? WHERE id=?", (ht_rem, close_dt, open_dt, ex_r['id']))
+                    else:
+                        conn.execute("INSERT INTO grade_remarks (school_id, exam_id, form_level, grade_letter, head_teacher_remark, closing_date, opening_date) VALUES (?,?,?,?,?,?,?)", (sid, ex_id_p, fm_p, gr, ht_rem, close_dt, open_dt))
+                conn.commit()
+                conn.close()
+                return redirect(url_for('reports', rtab='ht_remarks', r_year=r_year, r_term=r_term, r_form=fm_p, exam_id=ex_id_p, msg="Maoni ya Mkuu wa Shule na Tarehe zimehifadhiwa!"))
 
-    if ready_to_show:
-        try:
-            r_year_int = int(r_year)
-        except Exception:
-            r_year_int = cur_yr
-        all_term_ex = conn.execute("SELECT * FROM school_exams WHERE school_id=? AND exam_year=? AND term=? AND form_level=? ORDER BY id ASC",
-                                   (sid, r_year_int, r_term, r_form)).fetchall()
-        test_exs = [e for e in all_term_ex if 'TEST' in str(e['exam_name']).upper() and 'MID' not in str(e['exam_name']).upper()]
-        mid_exs = [e for e in all_term_ex if 'MID' in str(e['exam_name']).upper()]
-        term_exs = [e for e in all_term_ex if any(k in str(e['exam_name']).upper() for k in ('TERMINAL', 'ANNUAL'))]
-        other_exs = [e for e in all_term_ex if e not in test_exs and e not in mid_exs and e not in term_exs]
+            elif act == 'save_character':
+                if not can_edit_ct_char:
+                    conn.close()
+                    return redirect(url_for('reports', rtab='char_tab', r_year=r_year, r_term=r_term, r_form=fm_p, msg="Zuio: Tathmini ya Tabia inajazwa na Mwalimu wa Darasa husika pekee!"))
+                st_ids = request.form.getlist('char_student_ids')
+                codes = ['c901', 'c902', 'c903', 'c904', 'c905', 'c906', 'c907', 'c908', 'c909', 'c910', 'c911']
+                for st_id in st_ids:
+                    vals = [request.form.get(f"{cd}_{st_id}", 'B').strip().upper() or 'B' for cd in codes]
+                    conn.execute("DELETE FROM character_assessments WHERE school_id=? AND exam_id=? AND student_id=?", (sid, ex_id_p, st_id))
+                    conn.execute("INSERT INTO character_assessments (school_id, exam_id, student_id, c901, c902, c903, c904, c905, c906, c907, c908, c909, c910, c911) VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?)", [sid, ex_id_p, st_id] + vals)
+                conn.commit()
+                conn.close()
+                return redirect(url_for('reports', rtab='char_tab', r_year=r_year, r_term=r_term, r_form=fm_p, exam_id=ex_id_p, msg="Tathmini ya Tabia (901–911) imehifadhiwa!"))
+    # ==============================================================================
+    # MWENDELEZO WA SECTION YA 9: REPORTS (SEHEMU YA 2C - KUKOKOTOA ALAMA & DIVISION)
+    # ==============================================================================
+        avail_years = [str(cur_yr), str(cur_yr - 1)]
+        avail_forms = ['Form One', 'Form Two', 'Form Three', 'Form Four']
+        avail_terms = ['Term I', 'Term II']
+        all_subjects = conn.execute("SELECT * FROM subjects WHERE school_id=? ORDER BY id", (sid,)).fetchall()
+        streams_list = [r['stream'] for r in conn.execute("SELECT DISTINCT stream FROM students WHERE school_id=? AND stream IS NOT NULL ORDER BY stream", (sid,)).fetchall()]
 
-        if rtab == 'monthly': matching_exams = test_exs
-        elif rtab == 'midterm': matching_exams = mid_exs
-        elif rtab == 'term_exam': matching_exams = term_exs
-        elif rtab == 'other': matching_exams = other_exs
-        else: matching_exams = term_exs or mid_exs or test_exs or all_term_ex
+        ready_to_show = bool(r_year and r_term and r_form)
+        matching_exams, active_exam, results_rows = [], None, []
+        remarks_map = {g: {'ct': '', 'ht': ''} for g in ['A', 'B', 'C', 'D', 'F']}
+        char_map = {}
+        div_summary = {k: {'M': 0, 'F': 0, 'T': 0} for k in ('I', 'II', 'III', 'IV', '0', 'INC')}
+        centre_stats = {'reg': {'M': 0, 'F': 0, 'T': 0}, 'sat': {'M': 0, 'F': 0, 'T': 0}, 'abs': {'M': 0, 'F': 0, 'T': 0}, 'passed': 0, 'failed': 0, 'pass_pct': 0, 'i_iii_pct': 0, 'gpa': '0.0000'}
+        sub_analysis, best_10, poor_10 = [], [], []
+        closing_date, opening_date = '', ''
 
-        if matching_exams:
-            if not sel_exam_id:
-                sel_exam_id = str(next(iter(matching_exams))['id'])
-            for me in matching_exams:
-                if str(me['id']) == str(sel_exam_id):
-                    active_exam = me
-                    break
-            if not active_exam:
-                active_exam = next(iter(matching_exams))
-                sel_exam_id = str(active_exam['id'])
+        if ready_to_show:
+            try:
+                r_year_int = int(r_year)
+            except Exception:
+                r_year_int = cur_yr
+            all_term_ex = conn.execute("SELECT * FROM school_exams WHERE school_id=? AND exam_year=? AND term=? AND form_level=? ORDER BY id ASC",
+                                       (sid, r_year_int, r_term, r_form)).fetchall()
+            test_exs = [e for e in all_term_ex if 'TEST' in str(e['exam_name']).upper() and 'MID' not in str(e['exam_name']).upper()]
+            mid_exs = [e for e in all_term_ex if 'MID' in str(e['exam_name']).upper()]
+            term_exs = [e for e in all_term_ex if any(k in str(e['exam_name']).upper() for k in ('TERMINAL', 'ANNUAL'))]
+            other_exs = [e for e in all_term_ex if e not in test_exs and e not in mid_exs and e not in term_exs]
 
-        target_ex_ids = [e['id'] for e in all_term_ex] if rtab == 'overall' else ([active_exam['id']] if active_exam else [])
-        if target_ex_ids:
-            q_marks_ph = ','.join('?' * len(target_ex_ids))
-            reg_sub_rows = conn.execute(f'''SELECT DISTINCT s.* FROM subjects s WHERE s.school_id=? AND (
-                                                s.id IN (SELECT subject_id FROM exam_subjects WHERE exam_id IN ({q_marks_ph}))
-                                                OR s.id IN (SELECT subject_id FROM exam_marks WHERE exam_id IN ({q_marks_ph}) AND score >= 0)
-                                            ) ORDER BY s.id''', [sid] + target_ex_ids + target_ex_ids).fetchall()
-            if reg_sub_rows:
-                active_sub_rows = [sr for sr in reg_sub_rows if conn.execute(
-                    f"SELECT 1 FROM exam_marks WHERE school_id=? AND subject_id=? AND exam_id IN ({q_marks_ph}) AND score >= 0 LIMIT 1",
-                    [sid, sr['id']] + target_ex_ids).fetchone()]
-                all_subjects = active_sub_rows if active_sub_rows else reg_sub_rows
+            if rtab == 'monthly': matching_exams = test_exs
+            elif rtab == 'midterm': matching_exams = mid_exs
+            elif rtab == 'term_exam': matching_exams = term_exs
+            elif rtab == 'other': matching_exams = other_exs
+            else: matching_exams = term_exs or mid_exs or test_exs or all_term_ex
 
-        ref_ex_id = active_exam['id'] if active_exam else (next(iter(all_term_ex))['id'] if all_term_ex else 0)
-        q_st = '''SELECT st.id, st.reg_no, st.full_name, st.gender, st.stream, ec.candidate_no, ec.sn
-                  FROM students st LEFT JOIN exam_candidates ec ON ec.student_id=st.id AND ec.exam_id=?
-                  WHERE st.school_id=? AND st.form_level=? AND st.status IN ('ACTIVE','TRANSFERRED_IN')'''
-        p_st = [ref_ex_id, sid, r_form]
-        if r_stream != 'ALL':
-            q_st += " AND st.stream=?"
-            p_st.append(r_stream)
-        if r_gender != 'ALL':
-            q_st += " AND UPPER(st.gender)=?"
-            p_st.append(r_gender.upper())
-        stus = conn.execute(q_st, p_st).fetchall()
+            if matching_exams:
+                if not sel_exam_id:
+                    sel_exam_id = str(next(iter(matching_exams))['id'])
+                for me in matching_exams:
+                    if str(me['id']) == str(sel_exam_id):
+                        active_exam = me
+                        break
+                if not active_exam:
+                    active_exam = next(iter(matching_exams))
+                    sel_exam_id = str(active_exam['id'])
 
-        for st in stus:
-            cand_label = st['candidate_no'] if st['candidate_no'] else st['reg_no']
-            sub_scores, sub_details, valid_marks, pts_list = {}, {}, [], []
+            target_ex_ids = [e['id'] for e in all_term_ex] if rtab == 'overall' else ([active_exam['id']] if active_exam else [])
+            if target_ex_ids:
+                q_marks_ph = ','.join('?' * len(target_ex_ids))
+                reg_sub_rows = conn.execute(f'''SELECT DISTINCT s.* FROM subjects s WHERE s.school_id=? AND (
+                                                    s.id IN (SELECT subject_id FROM exam_subjects WHERE exam_id IN ({q_marks_ph}))
+                                                    OR s.id IN (SELECT subject_id FROM exam_marks WHERE exam_id IN ({q_marks_ph}) AND score >= 0)
+                                                ) ORDER BY s.id''', [sid] + target_ex_ids + target_ex_ids).fetchall()
+                if reg_sub_rows:
+                    active_sub_rows = [sr for sr in reg_sub_rows if conn.execute(
+                        f"SELECT 1 FROM exam_marks WHERE school_id=? AND subject_id=? AND exam_id IN ({q_marks_ph}) AND score >= 0 LIMIT 1",
+                        [sid, sr['id']] + target_ex_ids).fetchone()]
+                    all_subjects = active_sub_rows if active_sub_rows else reg_sub_rows
 
+            ref_ex_id = active_exam['id'] if active_exam else (next(iter(all_term_ex))['id'] if all_term_ex else 0)
+            q_st = '''SELECT st.id, st.reg_no, st.full_name, st.gender, st.stream, ec.candidate_no, ec.sn
+                      FROM students st LEFT JOIN exam_candidates ec ON ec.student_id=st.id AND ec.exam_id=?
+                      WHERE st.school_id=? AND st.form_level=? AND st.status IN ('ACTIVE','TRANSFERRED_IN')'''
+            p_st = [ref_ex_id, sid, r_form]
+            if r_stream != 'ALL':
+                q_st += " AND st.stream=?"
+                p_st.append(r_stream)
+            if r_gender != 'ALL':
+                q_st += " AND UPPER(st.gender)=?"
+                p_st.append(r_gender.upper())
+            stus = conn.execute(q_st, p_st).fetchall()
+
+            for st in stus:
+                cand_label = st['candidate_no'] if st['candidate_no'] else st['reg_no']
+                sub_scores, sub_details, valid_marks, pts_list = {}, {}, [], []
+
+                for s in all_subjects:
+                    s_id = s['id']
+                    if rtab == 'overall':
+                        t_vals = [float(mt['score']) for te in test_exs for mt in [conn.execute("SELECT score FROM exam_marks WHERE school_id=? AND exam_id=? AND student_id=? AND subject_id=? AND score>=0", (sid, te['id'], st['id'], s_id)).fetchone()] if mt and mt['score'] is not None]
+                        avr_test = (sum(t_vals) / len(t_vals)) if t_vals else None
+                        m_m = conn.execute("SELECT score FROM exam_marks WHERE school_id=? AND exam_id=? AND student_id=? AND subject_id=? AND score>=0", (sid, mid_exs[-1]['id'], st['id'], s_id)).fetchone() if mid_exs else None
+                        mid_val = float(m_m['score']) if (m_m and m_m['score'] is not None) else None
+                        m_tr = conn.execute("SELECT score FROM exam_marks WHERE school_id=? AND exam_id=? AND student_id=? AND subject_id=? AND score>=0", (sid, term_exs[-1]['id'], st['id'], s_id)).fetchone() if term_exs else None
+                        trm_val = float(m_tr['score']) if (m_tr and m_tr['score'] is not None) else None
+
+                        if avr_test is not None or mid_val is not None or trm_val is not None:
+                            tot_ov = round((avr_test or 0.0) * 0.10 + (mid_val or 0.0) * 0.15 + (trm_val or 0.0) * 0.75, 1)
+                            grd, pts = calc_necta_grade(tot_ov)
+                            sub_scores[s_id] = {'sc': tot_ov, 'grd': grd, 'pts': pts, 'pos': '-'}
+                            sub_details[s_id] = {'avr_test': round(avr_test, 1) if avr_test is not None else '-', 'mid': round(mid_val, 1) if mid_val is not None else '-', 'term': round(trm_val, 1) if trm_val is not None else '-', 'overall': tot_ov, 'grd': grd, 'pos': '-'}
+                            valid_marks.append(tot_ov)
+                            pts_list.append(pts)
+                        else:
+                            sub_scores[s_id] = {'sc': None, 'grd': '-', 'pts': 5, 'pos': '-'}
+                    else:
+                        ex_target_id = active_exam['id'] if active_exam else 0
+                        mk = conn.execute("SELECT score, grade, points FROM exam_marks WHERE school_id=? AND exam_id=? AND student_id=? AND subject_id=?", (sid, ex_target_id, st['id'], s_id)).fetchone()
+                        if mk and mk['score'] is not None and mk['score'] >= 0:
+                            sc_v = float(mk['score'])
+                            grd, pts = calc_necta_grade(sc_v)
+                            sub_scores[s_id] = {'sc': round(sc_v, 1), 'grd': grd, 'pts': pts, 'pos': '-'}
+                            valid_marks.append(sc_v)
+                            pts_list.append(pts)
+                        elif mk and (mk['score'] == -1 or mk['grade'] == 'X'):
+                            sub_scores[s_id] = {'sc': 'X', 'grd': 'X', 'pts': 5, 'pos': '-'}
+                        else:
+                            sub_scores[s_id] = {'sc': None, 'grd': '-', 'pts': 5, 'pos': '-'}
+
+                tot_marks = round(sum(valid_marks), 1) if valid_marks else 0.0
+                avg_marks = round(tot_marks / len(valid_marks), 1) if valid_marks else 0.0
+                avg_grd, _ = calc_necta_grade(avg_marks) if valid_marks else ('-', 5)
+                best_7 = sorted(pts_list)[:7]
+                div_pts = sum(best_7) if len(best_7) >= 7 else (sum(best_7) + (7 - len(best_7)) * 5 if best_7 else 35)
+                div_str = '-' if not valid_marks else (f"I ({div_pts})" if div_pts <= 17 else (f"II ({div_pts})" if div_pts <= 21 else (f"III ({div_pts})" if div_pts <= 25 else (f"IV ({div_pts})" if div_pts <= 33 else f"0 ({div_pts})"))))
+
+                results_rows.append({
+                    'student_id': st['id'], 'cand_no': cand_label, 'reg_no': st['reg_no'],
+                    'full_name': st['full_name'], 'gender': st['gender'], 'stream': st['stream'],
+                    'sub_scores': sub_scores, 'sub_details': sub_details,
+                    'total': tot_marks, 'avg': avg_marks, 'avg_grd': avg_grd,
+                    'div': div_str, 'div_pts': div_pts, 'has_marks': bool(valid_marks), 'pos': '-'
+                })
+    # ==============================================================================
+    # MWENDELEZO WA SECTION YA 9: REPORTS (SEHEMU YA 2D - UCHAMBUZI, GPA & RENDER)
+    # ==============================================================================
             for s in all_subjects:
                 s_id = s['id']
-                if rtab == 'overall':
-                    t_vals = [float(mt['score']) for te in test_exs for mt in [conn.execute("SELECT score FROM exam_marks WHERE school_id=? AND exam_id=? AND student_id=? AND subject_id=? AND score>=0", (sid, te['id'], st['id'], s_id)).fetchone()] if mt and mt['score'] is not None]
-                    avr_test = (sum(t_vals) / len(t_vals)) if t_vals else None
-                    m_m = conn.execute("SELECT score FROM exam_marks WHERE school_id=? AND exam_id=? AND student_id=? AND subject_id=? AND score>=0", (sid, mid_exs[-1]['id'], st['id'], s_id)).fetchone() if mid_exs else None
-                    mid_val = float(m_m['score']) if (m_m and m_m['score'] is not None) else None
-                    m_tr = conn.execute("SELECT score FROM exam_marks WHERE school_id=? AND exam_id=? AND student_id=? AND subject_id=? AND score>=0", (sid, term_exs[-1]['id'], st['id'], s_id)).fetchone() if term_exs else None
-                    trm_val = float(m_tr['score']) if (m_tr and m_tr['score'] is not None) else None
+                scored_list = [r for r in results_rows if isinstance(r['sub_scores'][s_id]['sc'], (int, float))]
+                scored_list.sort(key=lambda x: x['sub_scores'][s_id]['sc'], reverse=True)
+                for idx, item in enumerate(scored_list, start=1):
+                    item['sub_scores'][s_id]['pos'] = f"{idx}/{len(scored_list)}"
+                    if s_id in item['sub_details']:
+                        item['sub_details'][s_id]['pos'] = f"{idx}/{len(scored_list)}"
 
-                    if avr_test is not None or mid_val is not None or trm_val is not None:
-                        tot_ov = round((avr_test or 0.0) * 0.10 + (mid_val or 0.0) * 0.15 + (trm_val or 0.0) * 0.75, 1)
-                        grd, pts = calc_necta_grade(tot_ov)
-                        sub_scores[s_id] = {'sc': tot_ov, 'grd': grd, 'pts': pts, 'pos': '-'}
-                        sub_details[s_id] = {'avr_test': round(avr_test, 1) if avr_test is not None else '-', 'mid': round(mid_val, 1) if mid_val is not None else '-', 'term': round(trm_val, 1) if trm_val is not None else '-', 'overall': tot_ov, 'grd': grd, 'pos': '-'}
-                        valid_marks.append(tot_ov)
-                        pts_list.append(pts)
-                    else:
-                        sub_scores[s_id] = {'sc': None, 'grd': '-', 'pts': 5, 'pos': '-'}
-                else:
-                    ex_target_id = active_exam['id'] if active_exam else 0
-                    mk = conn.execute("SELECT score, grade, points FROM exam_marks WHERE school_id=? AND exam_id=? AND student_id=? AND subject_id=?", (sid, ex_target_id, st['id'], s_id)).fetchone()
-                    if mk and mk['score'] is not None and mk['score'] >= 0:
-                        sc_v = float(mk['score'])
-                        grd, pts = calc_necta_grade(sc_v)
-                        sub_scores[s_id] = {'sc': round(sc_v, 1), 'grd': grd, 'pts': pts, 'pos': '-'}
-                        valid_marks.append(sc_v)
-                        pts_list.append(pts)
-                    elif mk and (mk['score'] == -1 or mk['grade'] == 'X'):
-                        sub_scores[s_id] = {'sc': 'X', 'grd': 'X', 'pts': 5, 'pos': '-'}
-                    else:
-                        sub_scores[s_id] = {'sc': None, 'grd': '-', 'pts': 5, 'pos': '-'}
+            ranked = [r for r in results_rows if r['has_marks']]
+            ranked.sort(key=lambda x: x['avg'], reverse=True)
+            for idx, item in enumerate(ranked, start=1):
+                item['pos'] = f"{idx}/{len(ranked)}"
 
-            tot_marks = round(sum(valid_marks), 1) if valid_marks else 0.0
-            avg_marks = round(tot_marks / len(valid_marks), 1) if valid_marks else 0.0
-            avg_grd, _ = calc_necta_grade(avg_marks) if valid_marks else ('-', 5)
-            best_7 = sorted(pts_list)[:7]
-            div_pts = sum(best_7) if len(best_7) >= 7 else (sum(best_7) + (7 - len(best_7)) * 5 if best_7 else 35)
-            div_str = '-' if not valid_marks else (f"I ({div_pts})" if div_pts <= 17 else (f"II ({div_pts})" if div_pts <= 21 else (f"III ({div_pts})" if div_pts <= 25 else (f"IV ({div_pts})" if div_pts <= 33 else f"0 ({div_pts})"))))
+            div_summary = {k: {'M': 0, 'F': 0, 'T': 0} for k in ('I', 'II', 'III', 'IV', '0', 'INC')}
+            reg_m = sum(1 for r in results_rows if str(r['gender']).upper().startswith('M'))
+            reg_f = sum(1 for r in results_rows if str(r['gender']).upper().startswith('F'))
+            sat_m = sum(1 for r in results_rows if r['has_marks'] and str(r['gender']).upper().startswith('M'))
+            sat_f = sum(1 for r in results_rows if r['has_marks'] and str(r['gender']).upper().startswith('F'))
+            abs_m, abs_f = reg_m - sat_m, reg_f - sat_f
 
-            results_rows.append({
-                'student_id': st['id'], 'cand_no': cand_label, 'reg_no': st['reg_no'],
-                'full_name': st['full_name'], 'gender': st['gender'], 'stream': st['stream'],
-                'sub_scores': sub_scores, 'sub_details': sub_details,
-                'total': tot_marks, 'avg': avg_marks, 'avg_grd': avg_grd,
-                'div': div_str, 'div_pts': div_pts, 'has_marks': bool(valid_marks), 'pos': '-'
-            })
-# ==============================================================================
-# MWENDELEZO WA SECTION YA 9: REPORTS (SEHEMU YA 2D - UCHAMBUZI, GPA & RENDER)
-# ==============================================================================
-        for s in all_subjects:
-            s_id = s['id']
-            scored_list = [r for r in results_rows if isinstance(r['sub_scores'][s_id]['sc'], (int, float))]
-            scored_list.sort(key=lambda x: x['sub_scores'][s_id]['sc'], reverse=True)
-            for idx, item in enumerate(scored_list, start=1):
-                item['sub_scores'][s_id]['pos'] = f"{idx}/{len(scored_list)}"
-                if s_id in item['sub_details']:
-                    item['sub_details'][s_id]['pos'] = f"{idx}/{len(scored_list)}"
-
-        ranked = [r for r in results_rows if r['has_marks']]
-        ranked.sort(key=lambda x: x['avg'], reverse=True)
-        for idx, item in enumerate(ranked, start=1):
-            item['pos'] = f"{idx}/{len(ranked)}"
-
-        div_summary = {k: {'M': 0, 'F': 0, 'T': 0} for k in ('I', 'II', 'III', 'IV', '0', 'INC')}
-        reg_m = sum(1 for r in results_rows if str(r['gender']).upper().startswith('M'))
-        reg_f = sum(1 for r in results_rows if str(r['gender']).upper().startswith('F'))
-        sat_m = sum(1 for r in results_rows if r['has_marks'] and str(r['gender']).upper().startswith('M'))
-        sat_f = sum(1 for r in results_rows if r['has_marks'] and str(r['gender']).upper().startswith('F'))
-        abs_m, abs_f = reg_m - sat_m, reg_f - sat_f
-
-        for r in results_rows:
-            sx = 'F' if str(r['gender']).upper().startswith('F') else 'M'
-            if not r['has_marks']: d_k = 'INC'
-            elif r['div'].startswith('I '): d_k = 'I'
-            elif r['div'].startswith('II '): d_k = 'II'
-            elif r['div'].startswith('III '): d_k = 'III'
-            elif r['div'].startswith('IV '): d_k = 'IV'
-            else: d_k = '0'
-            div_summary[d_k][sx] += 1
-            div_summary[d_k]['T'] += 1
-
-        sat_cnt = sat_m + sat_f
-        passed_cnt = sum(div_summary[d]['T'] for d in ('I', 'II', 'III', 'IV'))
-        failed_cnt = div_summary['0']['T']
-        pass_rate = round((passed_cnt / sat_cnt) * 100) if sat_cnt > 0 else 0
-        i_iii_cnt = sum(div_summary[d]['T'] for d in ('I', 'II', 'III'))
-        i_iii_pct = round((i_iii_cnt / sat_cnt) * 100) if sat_cnt > 0 else 0
-        school_gpa = round(sum(r['div_pts'] / 7.0 for r in ranked) / sat_cnt, 4) if sat_cnt > 0 else 0.0000
-
-        centre_stats = {
-            'reg': {'M': reg_m, 'F': reg_f, 'T': reg_m + reg_f},
-            'sat': {'M': sat_m, 'F': sat_f, 'T': sat_cnt},
-            'abs': {'M': abs_m, 'F': abs_f, 'T': abs_m + abs_f},
-            'passed': passed_cnt, 'failed': failed_cnt,
-            'pass_pct': int(pass_rate), 'i_iii_pct': int(i_iii_pct), 'gpa': f"{school_gpa:.4f}"
-        }
-
-        sub_analysis = []
-        pts_map = {'A': 1, 'B': 2, 'C': 3, 'D': 4, 'F': 5}
-        for s in all_subjects:
-            s_id = s['id']
-            g_cnt = {g: {'M': 0, 'F': 0, 'T': 0} for g in ('A', 'B', 'C', 'D', 'F')}
-            s_sat_m, s_sat_f, tot_pts, tot_sat = 0, 0, 0, 0
             for r in results_rows:
                 sx = 'F' if str(r['gender']).upper().startswith('F') else 'M'
-                gv = r['sub_scores'][s_id]['grd']
-                if gv in g_cnt:
-                    g_cnt[gv][sx] += 1
-                    g_cnt[gv]['T'] += 1
-                    tot_sat += 1
-                    tot_pts += pts_map[gv]
-                    if sx == 'M': s_sat_m += 1
-                    else: s_sat_f += 1
-            s_abs_m, s_abs_f = reg_m - s_sat_m, reg_f - s_sat_f
-            s_pass = sum(g_cnt[g]['T'] for g in ('A', 'B', 'C', 'D'))
-            s_pct = round((s_pass / tot_sat) * 100) if tot_sat > 0 else 0
-            s_gpa = round(tot_pts / tot_sat, 2) if tot_sat > 0 else 5.00
-            if tot_sat == 0: comp_lbl, comp_bg = '-', '#ffffff'
-            elif s_gpa <= 1.49: comp_lbl, comp_bg = 'Grade A (Excellent)', '#16a34a'
-            elif s_gpa <= 2.49: comp_lbl, comp_bg = 'Grade B (Very Good)', '#22c55e'
-            elif s_gpa <= 3.49: comp_lbl, comp_bg = 'Grade C (GOOD)', '#86efac'
-            elif s_gpa <= 4.49: comp_lbl, comp_bg = 'Grade D (Satisfactory)', '#fde047'
-            else: comp_lbl, comp_bg = 'Grade F (Fail)', '#ef4444'
+                if not r['has_marks']: d_k = 'INC'
+                elif r['div'].startswith('I '): d_k = 'I'
+                elif r['div'].startswith('II '): d_k = 'II'
+                elif r['div'].startswith('III '): d_k = 'III'
+                elif r['div'].startswith('IV '): d_k = 'IV'
+                else: d_k = '0'
+                div_summary[d_k][sx] += 1
+                div_summary[d_k]['T'] += 1
 
-            sub_analysis.append({
-                'name': s['name'].upper(), 'reg': {'M': reg_m, 'F': reg_f, 'T': reg_m + reg_f},
-                'sat': {'M': s_sat_m, 'F': s_sat_f, 'T': tot_sat}, 'abs': {'M': s_abs_m, 'F': s_abs_f, 'T': s_abs_m + s_abs_f},
-                'grades': g_cnt, 'pass': s_pass, 'pct': s_pct, 'gpa': f"{s_gpa:.2f}", 'comp_lbl': comp_lbl, 'comp_bg': comp_bg
-            })
+            sat_cnt = sat_m + sat_f
+            passed_cnt = sum(div_summary[d]['T'] for d in ('I', 'II', 'III', 'IV'))
+            failed_cnt = div_summary['0']['T']
+            pass_rate = round((passed_cnt / sat_cnt) * 100) if sat_cnt > 0 else 0
+            i_iii_cnt = sum(div_summary[d]['T'] for d in ('I', 'II', 'III'))
+            i_iii_pct = round((i_iii_cnt / sat_cnt) * 100) if sat_cnt > 0 else 0
+            school_gpa = round(sum(r['div_pts'] / 7.0 for r in ranked) / sat_cnt, 4) if sat_cnt > 0 else 0.0000
 
-        top10_ids = {r['student_id'] for r in ranked[:10]}
-        poor10_ids = {r['student_id'] for r in ranked[-10:]} if len(ranked) > 10 else set()
-        for r in results_rows:
-            r['pos_tier'] = 'top10' if r['student_id'] in top10_ids else ('poor10' if r['student_id'] in poor10_ids else '')
-            if not r['has_marks']:
-                for s in all_subjects:
-                    r['sub_scores'][s['id']] = {'sc': 'X', 'grd': 'X', 'pts': 5, 'pos': '-'}
+            centre_stats = {
+                'reg': {'M': reg_m, 'F': reg_f, 'T': reg_m + reg_f},
+                'sat': {'M': sat_m, 'F': sat_f, 'T': sat_cnt},
+                'abs': {'M': abs_m, 'F': abs_f, 'T': abs_m + abs_f},
+                'passed': passed_cnt, 'failed': failed_cnt,
+                'pass_pct': int(pass_rate), 'i_iii_pct': int(i_iii_pct), 'gpa': f"{school_gpa:.4f}"
+            }
 
-        prev_ex_id = None
-        if active_exam:
-            prev_row = conn.execute("SELECT id FROM school_exams WHERE school_id=? AND form_level=? AND id < ? ORDER BY id DESC LIMIT 1", (sid, r_form, active_exam['id'])).fetchone()
-            if prev_row:
-                prev_ex_id = prev_row['id']
+            sub_analysis = []
+            pts_map = {'A': 1, 'B': 2, 'C': 3, 'D': 4, 'F': 5}
+            for s in all_subjects:
+                s_id = s['id']
+                g_cnt = {g: {'M': 0, 'F': 0, 'T': 0} for g in ('A', 'B', 'C', 'D', 'F')}
+                s_sat_m, s_sat_f, tot_pts, tot_sat = 0, 0, 0, 0
+                for r in results_rows:
+                    sx = 'F' if str(r['gender']).upper().startswith('F') else 'M'
+                    gv = r['sub_scores'][s_id]['grd']
+                    if gv in g_cnt:
+                        g_cnt[gv][sx] += 1
+                        g_cnt[gv]['T'] += 1
+                        tot_sat += 1
+                        tot_pts += pts_map[gv]
+                        if sx == 'M': s_sat_m += 1
+                        else: s_sat_f += 1
+                s_abs_m, s_abs_f = reg_m - s_sat_m, reg_f - s_sat_f
+                s_pass = sum(g_cnt[g]['T'] for g in ('A', 'B', 'C', 'D'))
+                s_pct = round((s_pass / tot_sat) * 100) if tot_sat > 0 else 0
+                s_gpa = round(tot_pts / tot_sat, 2) if tot_sat > 0 else 5.00
+                if tot_sat == 0: comp_lbl, comp_bg = '-', '#ffffff'
+                elif s_gpa <= 1.49: comp_lbl, comp_bg = 'Grade A (Excellent)', '#16a34a'
+                elif s_gpa <= 2.49: comp_lbl, comp_bg = 'Grade B (Very Good)', '#22c55e'
+                elif s_gpa <= 3.49: comp_lbl, comp_bg = 'Grade C (GOOD)', '#86efac'
+                elif s_gpa <= 4.49: comp_lbl, comp_bg = 'Grade D (Satisfactory)', '#fde047'
+                else: comp_lbl, comp_bg = 'Grade F (Fail)', '#ef4444'
 
-        for item in results_rows:
-            item['trend'] = '-'
-            if prev_ex_id and item['has_marks']:
-                pm = conn.execute("SELECT AVG(score) AS p_avg FROM exam_marks WHERE school_id=? AND exam_id=? AND student_id=? AND score>=0", (sid, prev_ex_id, item['student_id'])).fetchone()
-                if pm and pm['p_avg'] is not None:
-                    diff = round(item['avg'] - float(pm['p_avg']), 1)
-                    item['trend'] = f"▲ IMPROVED (+{diff})" if diff > 0.5 else (f"▼ DROPPED ({diff})" if diff < -0.5 else "● RETAINED")
+                sub_analysis.append({
+                    'name': s['name'].upper(), 'reg': {'M': reg_m, 'F': reg_f, 'T': reg_m + reg_f},
+                    'sat': {'M': s_sat_m, 'F': s_sat_f, 'T': tot_sat}, 'abs': {'M': s_abs_m, 'F': s_abs_f, 'T': s_abs_m + s_abs_f},
+                    'grades': g_cnt, 'pass': s_pass, 'pct': s_pct, 'gpa': f"{s_gpa:.2f}", 'comp_lbl': comp_lbl, 'comp_bg': comp_bg
+                })
 
-        best_10 = ranked[:10]
-        poor_10 = list(reversed(ranked[-10:])) if len(ranked) > 10 else list(reversed(ranked))
+            top10_ids = {r['student_id'] for r in ranked[:10]}
+            poor10_ids = {r['student_id'] for r in ranked[-10:]} if len(ranked) > 10 else set()
+            for r in results_rows:
+                r['pos_tier'] = 'top10' if r['student_id'] in top10_ids else ('poor10' if r['student_id'] in poor10_ids else '')
+                if not r['has_marks']:
+                    for s in all_subjects:
+                        r['sub_scores'][s['id']] = {'sc': 'X', 'grd': 'X', 'pts': 5, 'pos': '-'}
 
-        if sort_mode == 'F_FIRST':
-            results_rows.sort(key=lambda x: (0 if str(x['gender']).upper().startswith('F') else 1, str(x['full_name']).upper()))
-        elif sort_mode == 'M_FIRST':
-            results_rows.sort(key=lambda x: (0 if str(x['gender']).upper().startswith('M') else 1, str(x['full_name']).upper()))
-        elif sort_mode == 'ALPHA':
-            results_rows.sort(key=lambda x: str(x['full_name']).upper())
-        elif sort_mode == 'CAND':
-            results_rows.sort(key=lambda x: str(x['cand_no']).upper())
-        else:
-            results_rows.sort(key=lambda x: (0 if x['has_marks'] else 1, -x['avg'], str(x['full_name']).upper()))
+            prev_ex_id = None
+            if active_exam:
+                prev_row = conn.execute("SELECT id FROM school_exams WHERE school_id=? AND form_level=? AND id < ? ORDER BY id DESC LIMIT 1", (sid, r_form, active_exam['id'])).fetchone()
+                if prev_row:
+                    prev_ex_id = prev_row['id']
 
-        ex_ref = active_exam['id'] if active_exam else 0
-        for gr in ['A', 'B', 'C', 'D', 'F']:
-            rm = conn.execute("SELECT class_teacher_remark, head_teacher_remark FROM grade_remarks WHERE school_id=? AND exam_id=? AND form_level=? AND grade_letter=?", (sid, ex_ref, r_form, gr)).fetchone()
-            if rm:
-                remarks_map[gr] = {'ct': rm['class_teacher_remark'] or '', 'ht': rm['head_teacher_remark'] or ''}
+            for item in results_rows:
+                item['trend'] = '-'
+                if prev_ex_id and item['has_marks']:
+                    pm = conn.execute("SELECT AVG(score) AS p_avg FROM exam_marks WHERE school_id=? AND exam_id=? AND student_id=? AND score>=0", (sid, prev_ex_id, item['student_id'])).fetchone()
+                    if pm and pm['p_avg'] is not None:
+                        diff = round(item['avg'] - float(pm['p_avg']), 1)
+                        item['trend'] = f"▲ IMPROVED (+{diff})" if diff > 0.5 else (f"▼ DROPPED ({diff})" if diff < -0.5 else "● RETAINED")
 
-        dt_row = conn.execute("SELECT closing_date, opening_date FROM grade_remarks WHERE school_id=? AND exam_id=? AND form_level=? AND (closing_date!='' OR opening_date!='') LIMIT 1", (sid, ex_ref, r_form)).fetchone()
-        closing_date = dt_row['closing_date'] if dt_row else ''
-        opening_date = dt_row['opening_date'] if dt_row else ''
+            best_10 = ranked[:10]
+            poor_10 = list(reversed(ranked[-10:])) if len(ranked) > 10 else list(reversed(ranked))
 
-    try:
-        conn.execute("DELETE FROM sms_logs WHERE school_id=? AND sent_at < datetime('now', '-30 days')", (sid,))
-        conn.commit()
-    except Exception:
+            if sort_mode == 'F_FIRST':
+                results_rows.sort(key=lambda x: (0 if str(x['gender']).upper().startswith('F') else 1, str(x['full_name']).upper()))
+            elif sort_mode == 'M_FIRST':
+                results_rows.sort(key=lambda x: (0 if str(x['gender']).upper().startswith('M') else 1, str(x['full_name']).upper()))
+            elif sort_mode == 'ALPHA':
+                results_rows.sort(key=lambda x: str(x['full_name']).upper())
+            elif sort_mode == 'CAND':
+                results_rows.sort(key=lambda x: str(x['cand_no']).upper())
+            else:
+                results_rows.sort(key=lambda x: (0 if x['has_marks'] else 1, -x['avg'], str(x['full_name']).upper()))
+
+            ex_ref = active_exam['id'] if active_exam else 0
+            for gr in ['A', 'B', 'C', 'D', 'F']:
+                rm = conn.execute("SELECT class_teacher_remark, head_teacher_remark FROM grade_remarks WHERE school_id=? AND exam_id=? AND form_level=? AND grade_letter=?", (sid, ex_ref, r_form, gr)).fetchone()
+                if rm:
+                    remarks_map[gr] = {'ct': rm['class_teacher_remark'] or '', 'ht': rm['head_teacher_remark'] or ''}
+
+            dt_row = conn.execute("SELECT closing_date, opening_date FROM grade_remarks WHERE school_id=? AND exam_id=? AND form_level=? AND (closing_date!='' OR opening_date!='') LIMIT 1", (sid, ex_ref, r_form)).fetchone()
+            closing_date = dt_row['closing_date'] if dt_row else ''
+            opening_date = dt_row['opening_date'] if dt_row else ''
+
         try:
-            conn._conn.rollback()
+            conn.execute("DELETE FROM sms_logs WHERE school_id=? AND sent_at < datetime('now', '-30 days')", (sid,))
+            conn.commit()
         except Exception:
-            pass
-    sms_cfg = conn.execute("SELECT * FROM sms_settings WHERE school_id=?", (sid,)).fetchone()
-    total_sms_row = conn.execute("SELECT COUNT(*) AS cnt FROM sms_logs WHERE school_id=?", (sid,)).fetchone()
-    total_sms_logs = total_sms_row['cnt'] if total_sms_row else 0
-    sms_offset = (sms_page - 1) * 30
-    sms_logs = conn.execute("SELECT * FROM sms_logs WHERE school_id=? ORDER BY id DESC LIMIT 30 OFFSET ?", (sid, sms_offset)).fetchall()
-    has_next_sms = (sms_offset + 30) < total_sms_logs
+            try:
+                conn._conn.rollback()
+            except Exception:
+                pass
+        sms_cfg = conn.execute("SELECT * FROM sms_settings WHERE school_id=?", (sid,)).fetchone()
+        total_sms_row = conn.execute("SELECT COUNT(*) AS cnt FROM sms_logs WHERE school_id=?", (sid,)).fetchone()
+        total_sms_logs = total_sms_row['cnt'] if total_sms_row else 0
+        sms_offset = (sms_page - 1) * 30
+        sms_logs = conn.execute("SELECT * FROM sms_logs WHERE school_id=? ORDER BY id DESC LIMIT 30 OFFSET ?", (sid, sms_offset)).fetchall()
+        has_next_sms = (sms_offset + 30) < total_sms_logs
 
-    conn.close()
-    return render_template('assessment_results.html', school=school, sms_cfg=sms_cfg,
-                           sms_logs=sms_logs, sms_page=sms_page, has_next_sms=has_next_sms,
-                           total_sms_logs=total_sms_logs, rtab=rtab, r_year=r_year, r_term=r_term,
-                           r_form=r_form, r_stream=r_stream, r_gender=r_gender, sort_mode=sort_mode,
-                           avail_years=avail_years, avail_forms=avail_forms, avail_terms=avail_terms,
-                           streams_list=streams_list, matching_exams=matching_exams, active_exam=active_exam,
-                           sel_exam_id=sel_exam_id, all_subjects=all_subjects, results_rows=results_rows,
-                           ready_to_show=ready_to_show, remarks_map=remarks_map, char_map=char_map,
-                           div_summary=div_summary, centre_stats=centre_stats,
-                           sub_analysis=sub_analysis, best_10=best_10, poor_10=poor_10,
-                           closing_date=closing_date, opening_date=opening_date,
-                           can_view_ct_char=can_view_ct_char, can_edit_ct_char=can_edit_ct_char,
-                           can_view_ht=can_view_ht, can_edit_ht=can_edit_ht,
-                           can_edit_remarks=(u_role in ('ADMIN', 'HEAD', 'ACADEMIC')), msg=msg)
+        conn.close()
+        return render_template('assessment_results.html', school=school, sms_cfg=sms_cfg,
+                               sms_logs=sms_logs, sms_page=sms_page, has_next_sms=has_next_sms,
+                               total_sms_logs=total_sms_logs, rtab=rtab, r_year=r_year, r_term=r_term,
+                               r_form=r_form, r_stream=r_stream, r_gender=r_gender, sort_mode=sort_mode,
+                               avail_years=avail_years, avail_forms=avail_forms, avail_terms=avail_terms,
+                               streams_list=streams_list, matching_exams=matching_exams, active_exam=active_exam,
+                               sel_exam_id=sel_exam_id, all_subjects=all_subjects, results_rows=results_rows,
+                               ready_to_show=ready_to_show, remarks_map=remarks_map, char_map=char_map,
+                               div_summary=div_summary, centre_stats=centre_stats,
+                               sub_analysis=sub_analysis, best_10=best_10, poor_10=poor_10,
+                               closing_date=closing_date, opening_date=opening_date,
+                               can_view_ct_char=can_view_ct_char, can_edit_ct_char=can_edit_ct_char,
+                               can_view_ht=can_view_ht, can_edit_ht=can_edit_ht,
+                               can_edit_remarks=(u_role in ('ADMIN', 'HEAD', 'ACADEMIC')), msg=msg)
+    except Exception:
+        import traceback
+        return f"<pre style='background:#fef2f2;color:#991b1b;padding:20px;font-size:13px;'><b>KOSA LA REPORTS (500):</b>\n{traceback.format_exc()}</pre>", 500
+                           
 # ==============================================================================
 # MWENDELEZO WA SECTION YA 9: STUDENT REPORT CARD (SEHEMU YA 1)
 # ==============================================================================
