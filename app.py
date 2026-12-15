@@ -388,6 +388,14 @@ def register_school_public():
         elif conn.execute("SELECT id FROM users WHERE LOWER(username)=LOWER(?)", (head_user,)).fetchone():
             err = f"⚠️ Jina la mtumiaji (Username) '{head_user}' tayari linatumika! Chagua jingine."
         else:
+            for col_sc in ("reg_date", "necta_reg_no", "division", "ward", "village", "sub_village", "council", "ministry_name", "owner_name", "report_title"):
+                try:
+                    conn.execute(f"ALTER TABLE schools ADD COLUMN {col_sc} TEXT DEFAULT ''")
+                    conn.commit()
+                except Exception:
+                    try: conn._conn.rollback()
+                    except Exception: pass
+
             cur = conn.execute("""
                 INSERT INTO schools (
                     name, reg_number, necta_reg_no, level, region, district, council,
@@ -398,7 +406,14 @@ def register_school_public():
                           'SERIKALI','STUDENT ACADEMIC REPORT',1)
             """, (s_name, reg_no, necta_no, reg_str, dist_str, counc_str, ward_str))
             new_sid = cur.lastrowid
+
+            conn.execute('''CREATE TABLE IF NOT EXISTS teachers (
+                id INTEGER PRIMARY KEY AUTOINCREMENT, school_id INTEGER, nin TEXT, full_name TEXT NOT NULL,
+                gender TEXT DEFAULT 'M', email TEXT DEFAULT '', phone TEXT DEFAULT '', subject TEXT DEFAULT '',
+                employment_type TEXT DEFAULT 'PERMANENT', roles TEXT DEFAULT 'HEADMASTER', status TEXT DEFAULT 'ACTIVE')''')
+            conn.commit()
             ensure_teacher_columns(conn)
+
             h_full = head_name or f"MKUU WA SHULE ({s_name})"
             parts_n = [p for p in h_full.split() if p]
             fn_h = parts_n[0] if parts_n else h_full
@@ -411,15 +426,17 @@ def register_school_public():
                 ) VALUES (?,?,?,?,?,'M',?,?,'HEADMASTER','ACTIVE')
             """, (new_sid, fn_h, mn_h, ln_h, h_full, head_phone, s_name))
             new_tid = cur_t.lastrowid
-            for col_u in ("phone", "teacher_id"):
+
+            for col_u, c_def in (("phone", "TEXT DEFAULT ''"), ("teacher_id", "INTEGER DEFAULT 0")):
                 try:
-                    conn.execute(f"ALTER TABLE users ADD COLUMN {col_u} TEXT DEFAULT ''")
+                    conn.execute(f"ALTER TABLE users ADD COLUMN {col_u} {c_def}")
                     conn.commit()
                 except Exception:
                     try: conn._conn.rollback()
                     except Exception: pass
+
             conn.execute("INSERT INTO users (school_id, username, password, full_name, phone, role, teacher_id) VALUES (?,?,?,?,?, 'HEAD',?)",
-                         (new_sid, head_user, generate_password_hash(head_pass), h_full, head_phone, new_tid))
+                         (new_sid, head_user, generate_password_hash(head_pass), h_full, head_phone, new_tid or 0))
             for s_code, s_nm, s_cat in [
                 ('011', 'CIVICS', 'CORE'), ('012', 'HISTORY', 'CORE'), ('013', 'GEOGRAPHY', 'CORE'),
                 ('021', 'KISWAHILI', 'CORE'), ('022', 'ENGLISH LANGUAGE', 'CORE'), ('031', 'PHYSICS', 'SCIENCE'),
@@ -431,7 +448,7 @@ def register_school_public():
                 conn.execute("INSERT INTO school_settings (school_id, setting_type, value) VALUES (?,'STREAM',?)", (new_sid, st_v))
             conn.commit()
             msg = f"✅ Hongera! Shule ya {s_name} ({reg_no}) imesajiliwa kikamilifu na Mkuu wa Shule ameingizwa kwenye orodha ya Walimu. Tumia Username '{head_user}' kuingia!"
-  
+ 
     conn.close()
     return render_template('register_school.html', msg=msg, err=err)
 
