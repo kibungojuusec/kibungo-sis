@@ -5654,7 +5654,7 @@ def migrate_sqlite_to_postgres():
                     dst_conn._conn.rollback()
             dst_conn._conn.commit()
 
-            tables_to_copy = [
+            tables_to_copy = ['users',
                 'subjects', 'school_locations', 'school_settings',
                 'teachers', 'students', 'class_teachers', 'teacher_subjects', 'student_subjects',
                 'school_exams', 'exam_subjects', 'exam_candidates', 'exam_marks',
