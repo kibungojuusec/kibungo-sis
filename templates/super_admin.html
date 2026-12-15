@@ -4,16 +4,8 @@
 
 {% block content %}
 <style>
-    .sa-banner {
-        background: linear-gradient(135deg, #090d16 0%, #1e3a8a 60%, #7c3aed 100%);
-        color: white; padding: 18px; border-radius: 12px;
-        box-shadow: 0 6px 18px rgba(15, 23, 42, 0.25); margin-bottom: 15px;
-    }
-    .sa-card {
-        background: white; border-radius: 12px; padding: 16px;
-        box-shadow: 0 4px 14px rgba(15,23,42,0.07); margin-bottom: 16px;
-        border-top: 4px solid #1e3a8a;
-    }
+    .sa-banner { background: linear-gradient(135deg, #090d16 0%, #1e3a8a 60%, #7c3aed 100%); color: white; padding: 18px; border-radius: 12px; box-shadow: 0 6px 18px rgba(15, 23, 42, 0.25); margin-bottom: 15px; }
+    .sa-card { background: white; border-radius: 12px; padding: 16px; box-shadow: 0 4px 14px rgba(15,23,42,0.07); margin-bottom: 16px; border-top: 4px solid #1e3a8a; }
     .sa-table { width: 100%; border-collapse: collapse; font-size: 12px; }
     .sa-table th, .sa-table td { border: 1px solid #cbd5e1; padding: 7px 8px; text-align: left; }
     .sa-table th { background: #0f172a; color: white; }
@@ -25,33 +17,30 @@
 
 <div class="sa-banner">
     <h2 style="margin:0; font-size:19px;">🌐 SUPER ADMIN — MULTI-SCHOOL NETWORK &amp; JOINT EXAMS</h2>
-    <p style="margin:4px 0 0 0; font-size:12.5px; color:#e2e8f0;">
-        Sajili shule mpya zinazojitegemea kikamilifu, na uunde mitihani ya pamoja ili kupata Shule Bora na Wanafunzi 10 Bora.
-    </p>
+    <p style="margin:4px 0 0 0; font-size:12.5px; color:#e2e8f0;">Sajili shule mpya zinazojitegemea kikamilifu, na uunde mitihani ya pamoja ili kupata Shule Bora na Wanafunzi 10 Bora.</p>
 </div>
+
 <div class="sa-card" style="border-top-color:#16a34a; background:#f0fdf4;">
     <h3 style="margin:0 0 6px 0; color:#15803d;">🔗 Kiungo cha Kujisajili Shule Mpya (Self-Registration Link)</h3>
-    <p style="margin:0 0 10px 0; font-size:12.5px; color:#334155;">
-        Nakili kiungo hiki na umtumie Mkuu wa Shule yeyote kwa WhatsApp ili aingize taarifa za awali za shule yake mwenyewe. Akishajisajili, unaweza <strong>kuifunga au kuifungua</strong> shule yake kwenye jedwali la chini muda wowote:
-    </p>
-        <div style="display:flex; flex-wrap:wrap; gap:8px; align-items:center;">
-		 <input type="text" id="regSchoolLinkInp" value="https://kibungo-sis.onrender.com/register_school" readonly
-				style="flex:1; min-width:250px; padding:8px 11px; border:1.5px solid #16a34a; border-radius:7px; font-weight:bold; color:#0f172a; background:white;">
-		 <button type="button" onclick="copyRegLink()" style="background:#1e3a8a; color:white; border:none; padding:8px 15px; border-radius:7px; font-weight:bold; cursor:pointer;">📋 Copy Link</button>
-		<a id="waShareRegBtn"
+    <p style="margin:0 0 10px 0; font-size:12.5px; color:#334155;">Nakili kiungo hiki na umtumie Mkuu wa Shule yeyote kwa WhatsApp ili aingize taarifa za awali za shule yake mwenyewe:</p>
+    <div style="display:flex; flex-wrap:wrap; gap:8px; align-items:center;">
+        <input type="text" id="regSchoolLinkInp" value="https://kibungo-sis.onrender.com/register_school" readonly
+               style="flex:1; min-width:250px; padding:8px 11px; border:1.5px solid #16a34a; border-radius:7px; font-weight:bold; color:#0f172a; background:white;">
+        <button type="button" onclick="copyRegLink()" style="background:#1e3a8a; color:white; border:none; padding:8px 15px; border-radius:7px; font-weight:bold; cursor:pointer;">📋 Copy Link</button>    
+	       <a id="waShareRegBtn"
            href="https://wa.me"
            target="_blank" rel="noopener noreferrer"
-           style="background:#16a34a; color:white; padding:8px 15px; border-radius:7px; font-weight:bold; text-decoration:none;">💬 Tuma WhatsApp (0783 58 55 57)</a>
+           style="background:#16a34a; color:white; padding:8px 15px; border-radius:7px; font-weight:bold; text-decoration:none;">💬 Tuma WhatsApp (0783 58 55 57)
+		   </a>
 
-        </div>
-     </div>
+    </div>
+</div>
 <script>
 function copyRegLink() {
     const inp = document.getElementById('regSchoolLinkInp');
-    inp.select();
-    inp.setSelectionRange(0, 99999);
+    inp.select(); inp.setSelectionRange(0, 99999);
     navigator.clipboard.writeText(inp.value);
-    alert("✅ Kiungo kimenakiliwa! Sasa unaweza kukibandika (Paste) kwenye WhatsApp ya Mkuu wa Shule:\n\n" + inp.value);
+    alert("✅ Kiungo kimenakiliwa! Sasa bandika (Paste) kwenye WhatsApp ya Mkuu wa Shule:\n\n" + inp.value);
 }
 </script>
 
@@ -72,7 +61,6 @@ function copyRegLink() {
         <div style="grid-column:1 / -1;"><button type="submit" class="btn btn-success" style="font-weight:bold; padding:8px 18px;">➕ Sajili Shule Mpya &amp; Unda Akaunti ya Mkuu</button></div>
     </form>
 </div>
-
 <div class="sa-card" style="border-top-color:#0f766e;">
     <h3 style="margin:0 0 10px 0; color:#0f766e;">📋 2. Orodha ya Shule Zilizounganishwa ({{ all_schools|length }})</h3>
     <div style="overflow-x:auto;">
@@ -102,13 +90,12 @@ function copyRegLink() {
                         <input type="hidden" name="new_state" value="{{ 0 if sc['is_active'] != 0 else 1 }}">
                         <button type="submit" class="btn" style="background:#f59e0b; color:#0f172a; padding:4px 8px; font-size:11px; border:none; border-radius:4px; cursor:pointer;">{{ 'Funga' if sc['is_active'] != 0 else 'Fungua' }}</button>
                     </form>
-					{% if sc['id'] != 1 %}
-					<form method="POST" action="/super_admin" style="display:inline;" onsubmit="return confirm('⚠️ ONYO KALI: Unakaribia KUFUTA KABISA shule ya {{ sc['name'] }} na wanafunzi, walimu, watumiaji na matokeo yake yote! Je, una uhakika?');">
-						<input type="hidden" name="action" value="delete_school_permanently">
-						<input type="hidden" name="target_school_id" value="{{ sc['id'] }}">
-						<button type="submit" style="background:#b91c1c; color:white; border:none; padding:5px 9px; border-radius:5px; font-weight:bold; cursor:pointer; font-size:11px;">🗑️ Futa Kabisa</button>
-					</form>
-			    	{% endif %}	
+                    {% if sc['id'] != 1 %}
+                    <form method="POST" action="/super_admin" style="margin:0;" onsubmit="return confirm('⚠️ ONYO KALI: Unakaribia KUFUTA KABISA shule ya {{ sc['name'] }} na rekodi zake zote! Je, una uhakika?');">
+                        <input type="hidden" name="action" value="delete_school_permanently"><input type="hidden" name="target_school_id" value="{{ sc['id'] }}">
+                        <button type="submit" style="background:#b91c1c; color:white; padding:4px 8px; font-size:11px; border:none; border-radius:4px; font-weight:bold; cursor:pointer;">🗑️ Futa</button>
+                    </form>
+                    {% endif %}
                 </td>
             </tr>
             {% endfor %}
@@ -116,89 +103,60 @@ function copyRegLink() {
     </table>
     </div>
 </div>
+
 <div class="sa-card" style="border-top-color:#7c3aed;">
     <h3 style="margin:0 0 12px 0; color:#5b21b6;">🏆 3. Unda Mtihani wa Pamoja wa Shule Zote (Joint Exam)</h3>
     <form method="POST" action="/super_admin" style="font-size:12px;">
         <input type="hidden" name="action" value="create_joint_exam">
         <div style="display:grid; grid-template-columns:repeat(auto-fit, minmax(200px, 1fr)); gap:10px; margin-bottom:10px;">
             <div><label><strong>Jina la Mtihani wa Pamoja *</strong></label><input type="text" name="joint_exam_name" required placeholder="Mf. MOROGORO DC JOINT MOCK" style="width:100%; padding:7px;"></div>
-            <div><label><strong>Kidato *</strong></label>
-                <select name="form_level" style="width:100%; padding:7px;">
-                    <option value="Form Four">Form Four</option><option value="Form Three">Form Three</option>
-                    <option value="Form Two">Form Two</option><option value="Form One">Form One</option>
-                </select>
-            </div>
-            <div><label><strong>Muhula (Term)</strong></label>
-                <select name="term" style="width:100%; padding:7px;"><option value="Term I">Term I</option><option value="Term II">Term II</option></select>
-            </div>
-            <div><label><strong>Mwaka</strong></label><input type="number" name="exam_year" value="2026" style="width:100%; padding:7px;"></div>
+            <div><label><strong>Kidato *</strong></label><select name="joint_form" style="width:100%; padding:7px;"><option>Form Four</option><option>Form Three</option><option>Form Two</option><option>Form One</option></select></div>
+            <div><label><strong>Muhula (Term)</strong></label><select name="joint_term" style="width:100%; padding:7px;"><option>Term I</option><option>Term II</option></select></div>
+            <div><label><strong>Mwaka</strong></label><input type="number" name="joint_year" value="2026" style="width:100%; padding:7px;"></div>
         </div>
         <div style="margin-bottom:10px;">
-            <strong>Chagua Shule Zinazoshiriki Mtihani Huu:</strong>
-            <div style="display:flex; gap:14px; flex-wrap:wrap; margin-top:6px; background:#f8fafc; padding:10px; border-radius:6px; border:1px solid #cbd5e1;">
-                {% for sc in all_schools %}
-                <label style="cursor:pointer; font-weight:bold;"><input type="checkbox" name="school_ids" value="{{ sc['id'] }}" checked> {{ sc['name'] }} ({{ sc['necta_reg_no'] or sc['reg_number'] }})</label>
-                {% endfor %}
-            </div>
+            <strong>Chagua Shule Zinazoshiriki Mtihani Huu:</strong><br>
+            {% for sc in all_schools %}
+            <label style="display:inline-flex; align-items:center; gap:5px; margin-right:14px; margin-top:6px;">
+                <input type="checkbox" name="joint_schools" value="{{ sc['id'] }}" checked> {{ sc['name'] }} ({{ sc['necta_reg_no'] or sc['reg_number'] }})
+            </label>
+            {% endfor %}
         </div>
-        <button type="submit" class="btn" style="background:#7c3aed; color:white; font-weight:bold; padding:8px 18px; border:none; border-radius:6px; cursor:pointer;">🚀 Tuma Mtihani wa Pamoja Kwenye Shule Zote</button>
+        <button type="submit" class="btn btn-primary" style="background:#6d28d9; border:none; padding:8px 18px; font-weight:bold;">🚀 Tuma Mtihani wa Pamoja Kwenye Shule Zote</button>
     </form>
 </div>
 
 <div class="sa-card" style="border-top-color:#d97706;">
-    <div style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:10px; margin-bottom:12px;">
-        <h3 style="margin:0; color:#b45309;">📊 4. Matokeo ya Pamoja: Shule Bora &amp; Wanafunzi 10 Bora</h3>
-        <form method="GET" action="/super_admin" style="display:flex; gap:8px; align-items:center; margin:0;">
-            <select name="joint_id" style="padding:6px 10px; border-radius:6px; font-weight:bold;">
-                {% for j in joint_list %}
-                <option value="{{ j['id'] }}" {{ 'selected' if sel_jid == (j['id']|string) else '' }}>{{ j['exam_name'] }} — {{ j['form_level'] }} ({{ j['exam_year'] }})</option>
-                {% endfor %}
-            </select>
-            <button type="submit" class="btn btn-primary" style="padding:6px 12px;">Onyesha Matokeo</button>
-        </form>
-    </div>
-
-    <div style="display:grid; grid-template-columns:repeat(auto-fit, minmax(340px, 1fr)); gap:16px;">
-        <div>
-            <h4 style="margin:0 0 8px 0; color:#1e3a8a;">🥇 Msimamo wa Shule Bora (Top Schools Ranking)</h4>
-            <table class="sa-table">
-                <thead><tr><th>Nafasi</th><th>Jina la Shule</th><th>NECTA No</th><th>Watahiniwa</th><th>Wastani wa Shule</th></tr></thead>
-                <tbody>
-                    {% for r in school_rankings %}
-                    <tr>
-                        <td style="text-align:center; font-weight:bold;">{{ loop.index }}</td>
-                        <td><strong>{{ r['school_name'] }}</strong></td>
-                        <td>{{ r['necta_no'] }}</td>
-                        <td style="text-align:center;">{{ r['cands_count'] }}</td>
-                        <td style="text-align:center; font-weight:bold; color:#15803d;">{{ r['school_avg'] }}</td>
-                    </tr>
-                    {% else %}
-                    <tr><td colspan="5" style="text-align:center;">Bado hakuna alama zilizojazwa kwenye mtihani huu wa pamoja.</td></tr>
-                    {% endfor %}
-                </tbody>
-            </table>
-        </div>
-
-        <div>
-            <h4 style="margin:0 0 8px 0; color:#7c3aed;">🌟 Wanafunzi 10 Bora wa Shule Zote (Top 10 Overall)</h4>
-            <table class="sa-table">
-                <thead><tr><th>Nafasi</th><th>Jina la Mwanafunzi</th><th>Jinsi</th><th>Shule Aliyotoka</th><th>Jumla (Best 7)</th><th>Wastani</th></tr></thead>
-                <tbody>
-                    {% for st in top_students %}
-                    <tr>
-                        <td style="text-align:center; font-weight:bold;">{{ loop.index }}</td>
-                        <td><strong>{{ st['student_name'] }}</strong></td>
-                        <td style="text-align:center;">{{ st['gender'] }}</td>
-                        <td>{{ st['school_name'] }}</td>
-                        <td style="text-align:center;">{{ st['total'] }}</td>
-                        <td style="text-align:center; font-weight:bold; color:#7c3aed;">{{ st['average'] }}</td>
-                    </tr>
-                    {% else %}
-                    <tr><td colspan="6" style="text-align:center;">Bado hakuna matokeo ya wanafunzi kwenye mtihani huu.</td></tr>
-                    {% endfor %}
-                </tbody>
-            </table>
-        </div>
-    </div>
+    <h3 style="margin:0 0 10px 0; color:#b45309;">📊 4. Matokeo ya Pamoja: Shule Bora &amp; Wanafunzi 10 Bora</h3>
+    <form method="GET" action="/super_admin" style="display:flex; gap:10px; align-items:center; margin-bottom:12px;">
+        <select name="joint_id" style="padding:7px; min-width:260px;">
+            {% for j in joint_list %}
+            <option value="{{ j['id'] }}" {{ 'selected' if sel_joint_id == j['id'] else '' }}>{{ j['exam_name'] }} — {{ j['form_level'] }} ({{ j['exam_year'] }})</option>
+            {% endfor %}
+        </select>
+        <button type="submit" class="btn btn-primary" style="padding:7px 14px;">Onyesha Matokeo</button>
+    </form>
+    <h4 style="margin:8px 0; color:#0f172a;">🥇 Msimamo wa Shule Bora (Top Schools Ranking)</h4>
+    <table class="sa-table" style="margin-bottom:14px;">
+        <thead><tr><th>Nafasi</th><th>Jina la Shule</th><th>NECTA No</th><th>Watahiniwa</th><th>Wastani wa Shule</th></tr></thead>
+        <tbody>
+            {% for r in school_rankings %}
+            <tr><td><strong>{{ loop.index }}</strong></td><td><strong>{{ r['school_name'] }}</strong></td><td>{{ r['necta_no'] }}</td><td>{{ r['cands_count'] }}</td><td><strong>{{ r['school_avg'] }}</strong></td></tr>
+            {% else %}
+            <tr><td colspan="5" style="text-align:center; color:#64748b;">Bado hakuna alama zilizojazwa kwenye mtihani huu wa pamoja.</td></tr>
+            {% endfor %}
+        </tbody>
+    </table>
+    <h4 style="margin:8px 0; color:#0f172a;">🌟 Wanafunzi 10 Bora wa Shule Zote (Top 10 Overall)</h4>
+    <table class="sa-table">
+        <thead><tr><th>Nafasi</th><th>Jina la Mwanafunzi</th><th>Jinsi</th><th>Shule Aliyotoka</th><th>Jumla (Best 7)</th><th>Wastani</th></tr></thead>
+        <tbody>
+            {% for st in top_students %}
+            <tr><td><strong>{{ loop.index }}</strong></td><td><strong>{{ st['student_name'] }}</strong></td><td>{{ st['gender'] }}</td><td>{{ st['school_name'] }}</td><td><strong>{{ st['total'] }}</strong></td><td><strong>{{ st['average'] }}</strong></td></tr>
+            {% else %}
+            <tr><td colspan="6" style="text-align:center; color:#64748b;">Bado hakuna matokeo ya wanafunzi kwenye mtihani huu.</td></tr>
+            {% endfor %}
+        </tbody>
+    </table>
 </div>
 {% endblock %}
