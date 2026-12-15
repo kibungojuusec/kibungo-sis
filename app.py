@@ -5574,6 +5574,10 @@ def migrate_sqlite_to_postgres():
     summary = " | ".join(report_logs) if report_logs else "Hakuna rekodi"
     return redirect(url_for('users_admin', msg=f"✅ Matokeo ya Uhamishaji (School ID={sid}): {summary}"))
 
+@app.errorhandler(500)
+def internal_error_debug(err):
+    import traceback
+    return f"<pre style='background:#fef2f2;color:#991b1b;padding:20px;font-size:13px;'><b>KOSA LA SEVA (500):</b>\n{traceback.format_exc()}</pre>", 500
 
 if __name__ == '__main__':
     port = int(os.environ.get('PORT', 5000))
