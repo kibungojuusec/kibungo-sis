@@ -5223,20 +5223,33 @@ def reports():
             dt_row = conn.execute("SELECT closing_date, opening_date FROM grade_remarks WHERE school_id=? AND exam_id=? AND form_level=? AND (closing_date!='' OR opening_date!='') LIMIT 1", (sid, ex_ref, r_form)).fetchone()
             closing_date = dt_row['closing_date'] if dt_row else ''
             opening_date = dt_row['opening_date'] if dt_row else ''
-
-        try:
-            conn.execute("DELETE FROM sms_logs WHERE school_id=? AND sent_at < datetime('now', '-30 days')", (sid,))
-            conn.commit()
-        except Exception:
-            try:
-                conn._conn.rollback()
-            except Exception:
-                pass
+        conn.execute("""
+            CREATE TABLE IF NOT EXISTS sms_settings (
+                school_id INTEGER PRIMARY KEY,
+                api_url TEXT DEFAULT '',
+                api_key TEXT DEFAULT '',
+                sender_id TEXT DEFAULT 'NEXTSMS'
+            )
+        """)
+        conn.execute("""
+            CREATE TABLE IF NOT EXISTS sms_logs (
+                id INTEGER PRIMARY KEY AUTOINCREMENT,
+                school_id INTEGER,
+                phone_number TEXT DEFAULT '',
+                message_text TEXT DEFAULT '',
+                category TEXT DEFAULT 'GENERAL',
+                status TEXT DEFAULT 'SENT',
+                sent_at TEXT DEFAULT ''
+            )
+        """)
+        conn.commit()
         sms_cfg = conn.execute("SELECT * FROM sms_settings WHERE school_id=?", (sid,)).fetchone()
         total_sms_row = conn.execute("SELECT COUNT(*) AS cnt FROM sms_logs WHERE school_id=?", (sid,)).fetchone()
         total_sms_logs = total_sms_row['cnt'] if total_sms_row else 0
         sms_offset = (sms_page - 1) * 30
         sms_logs = conn.execute("SELECT * FROM sms_logs WHERE school_id=? ORDER BY id DESC LIMIT 30 OFFSET ?", (sid, sms_offset)).fetchall()
+        has_next_sms = (sms_offset + 30) < total_sms_logs
+
         has_next_sms = (sms_offset + 30) < total_sms_logs
 
         conn.close()
