@@ -1,0 +1,251 @@
+{% extends "base_layout.html" %}
+{% block title %}Walimu (Staff){% endblock %}
+
+{% block extra_css %}
+<style>
+    .top-header { display: flex; justify-content: space-between; align-items: center; margin-bottom: 15px; background: white; padding: 12px 16px; border-radius: 8px; border: 1px solid #e5e7eb; }
+    .top-header h2 { margin: 0; font-size: 18px; color: #1f2937; }
+    .alert-msg { background: #dcfce7; color: #166534; padding: 10px 14px; border-radius: 6px; margin-bottom: 12px; font-size: 13px; font-weight: 600; border: 1px solid #bbf7d0; }
+
+    .table-area { background: white; border-radius: 8px; border: 1px solid #e5e7eb; padding: 16px; overflow-x: auto; }
+    .toolbar { display: flex; flex-wrap: wrap; gap: 8px; margin-bottom: 14px; align-items: center; justify-content: space-between; }
+    .btn { padding: 8px 12px; border: none; border-radius: 5px; font-size: 12px; font-weight: 600; cursor: pointer; text-decoration: none; display: inline-flex; align-items: center; gap: 5px; color: white; }
+    .btn:disabled { background: #e5e7eb !important; color: #9ca3af !important; cursor: not-allowed; }
+    .btn-primary { background: #0284c7; } .btn-warning { background: #d97706; } .btn-danger { background: #dc2626; } .btn-success { background: #16a34a; } .btn-dark { background: #2b2d31; }
+
+    .search-bar input { padding: 7px 12px; border: 1px solid #d1d5db; border-radius: 5px; width: 260px; font-size: 12.5px; }
+    table { width: 100%; border-collapse: collapse; font-size: 11.5px; }
+    th { background: #f8fafc; color: #475569; text-align: left; padding: 9px 7px; border-bottom: 2px solid #e2e8f0; white-space: nowrap; }
+    td { padding: 8px 7px; border-bottom: 1px solid #f1f5f9; white-space: nowrap; }
+    tr:hover { background: #f8fafc; }
+
+    .modal { display: none; position: fixed; top: 0; left: 0; width: 100%; height: 100%; background: rgba(0,0,0,0.5); justify-content: center; align-items: center; z-index: 2500; }
+    .modal-content { background: white; padding: 20px; border-radius: 8px; width: 700px; max-width: 96%; max-height: 92vh; overflow-y: auto; }
+    .modal-header { display: flex; justify-content: space-between; align-items: center; border-bottom: 1px solid #eee; padding-bottom: 10px; margin-bottom: 12px; }
+    .form-grid-3 { display: grid; grid-template-columns: 1fr 1fr 1fr; gap: 10px; }
+    .form-group { margin-bottom: 9px; }
+    .form-group label { display: block; font-size: 11px; font-weight: 600; margin-bottom: 3px; color: #374151; }
+    .form-group input, .form-group select { width: 100%; padding: 6.5px 8px; border: 1px solid #ccc; border-radius: 5px; font-size: 12px; }
+</style>
+{% endblock %}
+
+{% block content %}
+{% if msg %}<div class="alert-msg">✅ {{ msg }}</div>{% endif %}
+
+<div class="top-header">
+    <h2>👨‍🏫 Orodha ya Walimu (Staff Registry)</h2>
+    {% set m_cnt = teachers | selectattr('gender', 'in', ['M', 'ME', 'MALE']) | list | length %}
+    {% set f_cnt = teachers | selectattr('gender', 'in', ['F', 'KE', 'FEMALE']) | list | length %}
+    <div style="background:#f8fafc; padding:6px 14px; border-radius:6px; border:1px solid #e2e8f0; font-size:13px;">
+        Me: <strong style="color:#0284c7;">{{ m_cnt }}</strong> &nbsp;|&nbsp;
+        Ke: <strong style="color:#db2777;">{{ f_cnt }}</strong> &nbsp;|&nbsp;
+        Jumla: <strong>{{ teachers|length }}</strong>
+    </div>
+</div>
+
+<div class="table-area">
+    <div class="toolbar">
+        <div style="display:flex; flex-wrap:wrap; gap:8px;">
+            <button type="button" class="btn btn-primary" onclick="openModal('addTeacherModal')">+ ADD NEW</button>
+            <button type="button" id="btnTchUpdate" class="btn btn-warning" disabled onclick="openEditTeacherFromCheckbox()">✏️ UPDATE (Taarifa Zote)</button>
+            <button type="button" id="btnTchDelete" class="btn btn-danger" disabled onclick="confirmDeleteTeachers()">🗑️ DELETE</button>
+            <button type="button" class="btn btn-success" onclick="openModal('bulkUploadTeacherModal')">📤 BULK UPLOAD</button>
+            <a href="/teachers/download_excel" class="btn btn-dark">📥 DOWNLOAD EXCEL</a>
+        </div>
+        <div class="search-bar">
+            <input type="text" id="tchSearchInput" onkeyup="filterTeachersTable()" placeholder="Tafuta kwa Jina, TSC Na, Check No...">
+        </div>
+    </div>
+
+    <form method="POST" id="hiddenDeleteTchForm" style="display:none;">
+        <input type="hidden" name="action" value="bulk_delete_teachers">
+        <div id="deleteTchHiddenInputs"></div>
+    </form>
+
+    <table id="teachersTable">
+        <thead>
+            <tr>
+                <th style="width:32px;"><input type="checkbox" onclick="document.querySelectorAll('.tch-cb').forEach(c=>c.checked=this.checked); updateTchButtons();"></th>
+                <th>S/N</th><th>Jina Kamili</th><th>Jinsi</th><th>TSC Na</th><th>Check Namba</th>
+                <th>Elimu</th><th>Ngazi / Cheo</th><th>Namba ya Simu</th><th>Barua Pepe</th>
+            </tr>
+        </thead>
+        <tbody>
+            {% for t in teachers %}
+            <tr>
+                <td>
+                    <input type="checkbox" value="{{ t['id'] }}" class="tch-cb" onchange="updateTchButtons()"
+                        data-tch='{{ {"id": t["id"], "fn": t["first_name"], "mn": t["middle_name"], "ln": t["last_name"], "gen": t["gender"], "tsc": t["tsc_no"], "chk": t["check_no"], "dob": t["date_of_birth"], "emp": t["employment_date"], "conf": t["confirmation_date"], "edu": t["education_level"], "sal": t["salary_scale"], "rank": t["current_rank"], "rdt": t["rank_date"], "phn": t["phone"], "ws": t["work_station"], "eml": t["email"], "nida": t["nida_no"], "st": t["status"]} | tojson | safe }}'>
+                </td>
+                <td>{{ loop.index }}</td>
+                <td>
+					<a href="/teacher_profile/{{ t['id'] }}" style="display:inline-flex; align-items:center; gap:7px; text-decoration:none; color:#1d4ed8; font-weight:bold;">
+						{% if t['photo_url'] %}
+						<img src="{{ t['photo_url'] }}" style="width:30px; height:30px; border-radius:50%; object-fit:cover; border:1.5px solid #0284c7;">
+						{% else %}
+						<span style="width:30px; height:30px; border-radius:50%; background:#e0f2fe; color:#0369a1; display:inline-flex; align-items:center; justify-content:center; font-size:12px;">👤</span>
+						{% endif %}
+						<span>{{ t['full_name'] }}</span>
+					</a>
+				</td>
+
+                <td><strong>{{ 'M' if t['gender'] in ['M', 'ME', 'MALE'] else 'F' }}</strong></td>
+                <td>{{ t['tsc_no'] or '-' }}</td>
+                <td><strong>{{ t['check_no'] or '-' }}</strong></td>
+                <td>{{ t['education_level'] or '-' }}</td>
+                <td>{{ t['salary_scale'] or '-' }} <small>({{ t['current_rank'] or '-' }})</small></td>
+                <td>{{ t['phone'] or '-' }}</td>
+                <td><small>{{ t['email'] or '-' }}</small></td>
+            </tr>
+            {% endfor %}
+        </tbody>
+    </table>
+</div>
+<!-- 1. FOMU YA KUSAJILI MWALIMU MPYA (+ ADD NEW - SAFU ZOTE 18) -->
+<div id="addTeacherModal" class="modal">
+    <div class="modal-content">
+        <div class="modal-header">
+            <h3>Sajili Mwalimu Mpya (Alama * ni Lazima)</h3>
+            <button type="button" onclick="closeModal('addTeacherModal')" style="border:none; background:none; font-size:18px; cursor:pointer;">✖</button>
+        </div>
+        <form method="POST">
+            <input type="hidden" name="action" value="add_teacher">
+            <div class="form-grid-3">
+                <div class="form-group"><label>Jina la Kwanza *</label><input type="text" name="first_name" required></div>
+                <div class="form-group"><label>Jina la Kati</label><input type="text" name="middle_name"></div>
+                <div class="form-group"><label>Jina la Mwisho *</label><input type="text" name="last_name" required></div>
+            </div>
+            <div class="form-grid-3">
+                <div class="form-group"><label>Jinsi *</label><select name="gender"><option value="M">M</option><option value="F">F</option></select></div>
+                <div class="form-group"><label>TSC Na</label><input type="text" name="tsc_no" placeholder="Mfano: K.37761"></div>
+                <div class="form-group"><label>Check Namba</label><input type="text" name="check_no" placeholder="Mfano: 10870231"></div>
+            </div>
+            <div class="form-grid-3">
+                <div class="form-group"><label>Tarehe ya Kuzaliwa</label><input type="text" name="date_of_birth" placeholder="6.12.1979"></div>
+                <div class="form-group"><label>Tarehe ya Kuajiriwa</label><input type="text" name="employment_date" placeholder="1.3.2007"></div>
+                <div class="form-group"><label>Tarehe ya Kuthibitishwa Kazini</label><input type="text" name="confirmation_date" placeholder="1.7.2008"></div>
+            </div>
+            <div class="form-grid-3">
+                <div class="form-group"><label>Elimu</label><select name="education_level"><option value="SHAHADA">SHAHADA</option><option value="STASHAHADA">STASHAHADA</option><option value="SHAHADA YA UZAMILI">SHAHADA YA UZAMILI</option></select></div>
+                <div class="form-group"><label>Ngazi ya Mshahara</label><input type="text" name="salary_scale" placeholder="Mfano: TGTS/E"></div>
+                <div class="form-group"><label>Cheo cha Muundo cha Sasa</label><input type="text" name="current_rank" placeholder="Mfano: MD IIC"></div>
+            </div>
+            <div class="form-grid-3">
+                <div class="form-group"><label>Tarehe ya Cheo cha Sasa</label><input type="text" name="rank_date" placeholder="1-Jun-2023"></div>
+                <div class="form-group"><label>Namba ya Simu</label><input type="text" name="phone" placeholder="07XXXXXXXX"></div>
+                <div class="form-group"><label>Kituo cha Kazi</label><input type="text" name="work_station" value="{{ school['name'] }}"></div>
+            </div>
+            <div class="form-grid-3">
+                <div class="form-group"><label>Barua Pepe (Email)</label><input type="email" name="email" placeholder="jina@gmail.com"></div>
+                <div class="form-group" style="grid-column: span 2;"><label>Namba ya NIDA</label><input type="text" name="nida_no" placeholder="19791206-51109-00001-20"></div>
+            </div>
+            <button type="submit" class="btn btn-primary" style="width:100%; justify-content:center; padding:10px; margin-top:6px;">💾 Hifadhi Mwalimu</button>
+        </form>
+    </div>
+</div>
+<!-- 2. FOMU YA UPDATE TAARIFA ZOTE 18 ZA MWALIMU -->
+<div id="editTeacherModal" class="modal">
+    <div class="modal-content">
+        <div class="modal-header">
+            <h3>✏️ Update Taarifa Zote za Mwalimu</h3>
+            <button type="button" onclick="closeModal('editTeacherModal')" style="border:none; background:none; font-size:18px; cursor:pointer;">✖</button>
+        </div>
+        <form method="POST">
+            <input type="hidden" name="action" value="edit_full_teacher">
+            <input type="hidden" name="teacher_id" id="et_id">
+            <div class="form-grid-3">
+                <div class="form-group"><label>Jina la Kwanza *</label><input type="text" name="first_name" id="et_fn" required></div>
+                <div class="form-group"><label>Jina la Kati</label><input type="text" name="middle_name" id="et_mn"></div>
+                <div class="form-group"><label>Jina la Mwisho *</label><input type="text" name="last_name" id="et_ln" required></div>
+            </div>
+            <div class="form-grid-3">
+                <div class="form-group"><label>Jinsi *</label><select name="gender" id="et_gen"><option value="M">M</option><option value="F">F</option></select></div>
+                <div class="form-group"><label>TSC Na</label><input type="text" name="tsc_no" id="et_tsc"></div>
+                <div class="form-group"><label>Check Namba</label><input type="text" name="check_no" id="et_chk"></div>
+            </div>
+            <div class="form-grid-3">
+                <div class="form-group"><label>Tarehe ya Kuzaliwa</label><input type="text" name="date_of_birth" id="et_dob"></div>
+                <div class="form-group"><label>Tarehe ya Kuajiriwa</label><input type="text" name="employment_date" id="et_emp"></div>
+                <div class="form-group"><label>Tarehe ya Kuthibitishwa</label><input type="text" name="confirmation_date" id="et_conf"></div>
+            </div>
+            <div class="form-grid-3">
+                <div class="form-group"><label>Elimu</label><input type="text" name="education_level" id="et_edu"></div>
+                <div class="form-group"><label>Ngazi ya Mshahara</label><input type="text" name="salary_scale" id="et_sal"></div>
+                <div class="form-group"><label>Cheo cha Muundo</label><input type="text" name="current_rank" id="et_rank"></div>
+            </div>
+            <div class="form-grid-3">
+                <div class="form-group"><label>Tarehe ya Cheo</label><input type="text" name="rank_date" id="et_rdt"></div>
+                <div class="form-group"><label>Namba ya Simu</label><input type="text" name="phone" id="et_phn"></div>
+                <div class="form-group"><label>Kituo cha Kazi</label><input type="text" name="work_station" id="et_ws"></div>
+            </div>
+            <div class="form-grid-3">
+                <div class="form-group"><label>Barua Pepe</label><input type="email" name="email" id="et_eml"></div>
+                <div class="form-group"><label>Namba ya NIDA</label><input type="text" name="nida_no" id="et_nida"></div>
+                <div class="form-group"><label>Hali (Status)</label><select name="status" id="et_st"><option value="ACTIVE">ACTIVE</option><option value="TRANSFERRED">AMEHAMA</option><option value="RETIRED">AMESTAAFU</option></select></div>
+            </div>
+            <button type="submit" class="btn btn-warning" style="width:100%; justify-content:center; padding:10px; margin-top:6px;">💾 Hifadhi Mabadiliko Yote</button>
+        </form>
+    </div>
+</div>
+
+<!-- 3. FOMU YA BULK UPLOAD EXCEL -->
+<div id="bulkUploadTeacherModal" class="modal">
+    <div class="modal-content" style="width:480px;">
+        <div class="modal-header"><h3>📤 Pakia Walimu Kutoka Excel</h3><button type="button" onclick="closeModal('bulkUploadTeacherModal')" style="border:none; background:none; font-size:18px; cursor:pointer;">✖</button></div>
+        <form method="POST" enctype="multipart/form-data">
+            <input type="hidden" name="action" value="bulk_upload_teachers">
+            <div class="form-group"><label>Chagua Faili la Excel (.xlsx)</label><input type="file" name="excel_file" accept=".xlsx, .xls" required></div>
+            <button type="submit" class="btn btn-success" style="width:100%; justify-content:center; padding:10px;">📤 Pakia Walimu Sasa</button>
+        </form>
+    </div>
+</div>
+{% endblock %}
+
+{% block extra_js %}
+<script>
+    function openModal(id) { document.getElementById(id).style.display = 'flex'; }
+    function closeModal(id) { document.getElementById(id).style.display = 'none'; }
+    function updateTchButtons() {
+        const checked = document.querySelectorAll('.tch-cb:checked');
+        document.getElementById('btnTchUpdate').disabled = (checked.length !== 1);
+        document.getElementById('btnTchDelete').disabled = (checked.length === 0);
+    }
+    function openEditTeacherFromCheckbox() {
+        const checked = document.querySelectorAll('.tch-cb:checked');
+        if (checked.length !== 1) return;
+        const d = JSON.parse(checked[0].getAttribute('data-tch'));
+        document.getElementById('et_id').value = d.id; document.getElementById('et_fn').value = d.fn;
+        document.getElementById('et_mn').value = d.mn; document.getElementById('et_ln').value = d.ln;
+        document.getElementById('et_gen').value = (d.gen === 'M' || d.gen === 'ME') ? 'M' : 'F';
+        document.getElementById('et_tsc').value = d.tsc; document.getElementById('et_chk').value = d.chk;
+        document.getElementById('et_dob').value = d.dob; document.getElementById('et_emp').value = d.emp;
+        document.getElementById('et_conf').value = d.conf; document.getElementById('et_edu').value = d.edu;
+        document.getElementById('et_sal').value = d.sal; document.getElementById('et_rank').value = d.rank;
+        document.getElementById('et_rdt').value = d.rdt; document.getElementById('et_phn').value = d.phn;
+        document.getElementById('et_ws').value = d.ws; document.getElementById('et_eml').value = d.eml;
+        document.getElementById('et_nida').value = d.nida; document.getElementById('et_st').value = d.st || 'ACTIVE';
+        openModal('editTeacherModal');
+    }
+    function confirmDeleteTeachers() {
+        const checked = document.querySelectorAll('.tch-cb:checked');
+        if (checked.length === 0) return;
+        const msg = checked.length === 1 ? "Je, unataka kumfuta huyu mwalimu?" : `Je, unataka kuwafuta walimu ${checked.length}?`;
+        if (confirm(msg)) {
+            const box = document.getElementById('deleteTchHiddenInputs');
+            box.innerHTML = '';
+            checked.forEach(cb => box.innerHTML += `<input type="hidden" name="selected_teacher_ids" value="${cb.value}">`);
+            document.getElementById('hiddenDeleteTchForm').submit();
+        }
+    }
+    function filterTeachersTable() {
+        const q = document.getElementById('tchSearchInput').value.toUpperCase();
+        const tbl = document.getElementById('teachersTable');
+        if (!tbl) return;
+        tbl.querySelectorAll('tbody tr').forEach(tr => {
+            tr.setAttribute('data-filtered', tr.textContent.toUpperCase().indexOf(q) > -1 ? '1' : '0');
+        });
+        if (tbl.refreshPagination) tbl.refreshPagination();
+    }
+    window.addEventListener('DOMContentLoaded', function() { initTablePagination('teachersTable'); });
+</script>
+{% endblock %}

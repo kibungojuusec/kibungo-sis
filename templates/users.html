@@ -1,0 +1,193 @@
+{% extends "base_layout.html" %}
+{% set is_en = (session.get('lang') == 'en') %}
+{% block title %}Users & Multi-Roles{% endblock %}
+
+{% block content %}
+<style>
+    .usr-banner {
+        background: linear-gradient(135deg, #0f172a 0%, #1e3a8a 65%, #0f766e 100%);
+        color: white; padding: 16px 18px; border-radius: 12px;
+        box-shadow: 0 6px 18px rgba(15, 23, 42, 0.2); margin-bottom: 14px;
+        display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 10px;
+    }
+    .usr-card {
+        background: white; border-radius: 12px; padding: 16px;
+        box-shadow: 0 4px 14px rgba(15, 23, 42, 0.07); margin-bottom: 14px;
+        border: 1px solid #e2e8f0;
+    }
+    .filter-bar { display: flex; gap: 10px; flex-wrap: wrap; align-items: center; }
+    .filter-bar input, .filter-bar select {
+        padding: 8px 12px; border: 1.5px solid #cbd5e1; border-radius: 7px; font-size: 13px;
+    }
+    .filter-bar input { flex: 1; min-width: 220px; }
+    .usr-table { width: 100%; border-collapse: collapse; font-size: 12.5px; }
+    .usr-table th, .usr-table td { border: 1px solid #cbd5e1; padding: 8px 10px; text-align: left; }
+    .usr-table th { background: #0f172a; color: white; font-weight: bold; }
+    .usr-table tbody tr:hover { background: #f8fafc; }
+    .role-tag { background: #dbeafe; color: #1e3a8a; padding: 3px 8px; border-radius: 6px; font-weight: bold; font-size: 11px; text-transform: uppercase; }
+    .badge-act { background: #bbf7d0; color: #14532d; padding: 3px 9px; border-radius: 999px; font-weight: 800; font-size: 11px; }
+    .badge-inact { background: #fecaca; color: #991b1b; padding: 3px 9px; border-radius: 999px; font-weight: 800; font-size: 11px; }
+    .usr-modal {
+        display: none; position: fixed; inset: 0; background: rgba(15, 23, 42, 0.65);
+        z-index: 3000; align-items: center; justify-content: center; padding: 16px;
+    }
+    .usr-modal-box {
+        background: white; width: 100%; max-width: 460px; border-radius: 12px; padding: 20px;
+        box-shadow: 0 12px 30px rgba(0, 0, 0, 0.3); border-top: 5px solid #1e3a8a;
+    }
+    .usr-modal-box .form-group { margin-bottom: 12px; }
+    .usr-modal-box label { display: block; font-size: 12px; font-weight: bold; margin-bottom: 4px; color: #1e293b; }
+    .usr-modal-box input, .usr-modal-box select { width: 100%; padding: 8px 10px; border: 1.5px solid #cbd5e1; border-radius: 7px; font-size: 13px; }
+</style>
+
+<div class="usr-banner">
+    <div>
+        <h2 style="margin:0; font-size:18px;">🛡️ {{ school['name'] }} — USIMAMIZI WA WATUMIAJI &amp; MAMLAKA</h2>
+        <p style="margin:3px 0 0 0; font-size:12px; color:#cbd5e1;">Dhibiti akaunti za watumiaji, badili vyeo, au rudisha nywila (Reset Password).</p>
+    </div>
+    <button type="button" onclick="openUserModal()" class="btn" style="background:#f59e0b; color:#0f172a; font-weight:bold; border:none; padding:9px 16px; border-radius:8px; cursor:pointer;">➕ ADD NEW USER</button>
+</div>
+
+<div class="usr-card">
+    <div class="filter-bar">
+        <input type="text" id="searchInput" onkeyup="filterUsers()" placeholder="🔍 Tafuta mtumiaji kwa Jina au Username...">
+        <select id="roleFilter" onchange="filterUsers()">
+            <option value="">-- Vyeo Vyote (All Roles) --</option>
+            <option value="ADMIN">ADMIN</option>
+            <option value="HEAD">HEAD / HEADMASTER</option>
+            <option value="ACADEMIC">ACADEMIC</option>
+            <option value="CLASS_TEACHER">CLASS TEACHER</option>
+            <option value="TEACHER">SUBJECT TEACHER</option>
+            <option value="STUDENT">STUDENT</option>
+        </select>
+        <select id="statusFilter" onchange="filterUsers()">
+            <option value="">-- Hali Zote (All Status) --</option>
+            <option value="ACTIVE">ACTIVE</option>
+            <option value="BLOCKED">BLOCKED / INACTIVE</option>
+        </select>
+    </div>
+</div>
+<div class="usr-card" style="padding:0; overflow-x:auto;">
+    <table id="usersTable" class="usr-table">
+        <thead>
+            <tr>
+                <th style="text-align:center;">No</th>
+                <th>Jina Kamili</th>
+                <th>Username</th>
+                <th>Cheo (Role)</th>
+                <th style="text-align:center;">Hali (Status)</th>
+                <th>Badili Cheo</th>
+                <th>Hatua Zingine</th>
+            </tr>
+        </thead>
+        <tbody>
+            {% for u in users %}
+            {% set st_val = (u['status'] or 'Active') %}
+            <tr>
+                <td style="text-align:center;">{{ loop.index }}</td>
+                <td><strong>{{ u['full_name'] }}</strong></td>
+                <td>{{ u['username'] }}</td>
+                <td><span class="role-tag">{{ u['role'] }}</span></td>
+                <td style="text-align:center;">
+                    <span class="{{ 'badge-act' if st_val.upper()=='ACTIVE' else 'badge-inact' }}">
+                        {{ st_val.upper() }}
+                    </span>
+                </td>
+                <td>
+                    <form method="POST" style="display:flex; gap:5px; margin:0;">
+                        <input type="hidden" name="action" value="change_role">
+                        <input type="hidden" name="user_id" value="{{ u['id'] }}">
+                        <select name="new_role" style="padding:5px 7px; font-size:12px; border:1px solid #cbd5e1; border-radius:5px;">
+                            <option value="ADMIN" {{ 'selected' if 'ADMIN' in (u['role'] or '').upper() else '' }}>Admin</option>
+                            <option value="HEAD" {{ 'selected' if 'HEAD' in (u['role'] or '').upper() else '' }}>Headmaster</option>
+                            <option value="ACADEMIC" {{ 'selected' if (u['role'] or '').upper()=='ACADEMIC' else '' }}>Academic</option>
+                            <option value="CLASS_TEACHER" {{ 'selected' if (u['role'] or '').upper()=='CLASS_TEACHER' else '' }}>Class Teacher</option>
+                            <option value="TEACHER" {{ 'selected' if (u['role'] or '').upper()=='TEACHER' else '' }}>Subject Teacher</option>
+                            <option value="STUDENT" {{ 'selected' if (u['role'] or '').upper()=='STUDENT' else '' }}>Student</option>
+                        </select>
+                        <button type="submit" class="btn btn-primary" style="padding:5px 10px; font-size:11px; font-weight:bold;">Save</button>
+                    </form>
+                </td>
+                <td style="display:flex; gap:6px; flex-wrap:wrap;">
+                    <form method="POST" style="margin:0;">
+                        <input type="hidden" name="action" value="toggle_status">
+                        <input type="hidden" name="user_id" value="{{ u['id'] }}">
+                        <button type="submit" class="btn {{ 'btn-danger' if st_val.upper()=='ACTIVE' else 'btn-success' }}" style="padding:5px 10px; font-size:11px; font-weight:bold;">
+                            {{ 'Block' if st_val.upper()=='ACTIVE' else 'Activate' }}
+                        </button>
+                    </form>
+                    <form method="POST" style="margin:0;" onsubmit="return confirm('Rudisha neno la siri la {{ u['full_name'] }} kuwa 1234?');">
+                        <input type="hidden" name="action" value="reset_password">
+                        <input type="hidden" name="user_id" value="{{ u['id'] }}">
+                        <button type="submit" class="btn" style="background:#f59e0b; color:#0f172a; border:none; border-radius:5px; padding:5px 10px; font-size:11px; font-weight:bold; cursor:pointer;">Reset Pass</button>
+                    </form>
+                </td>
+            </tr>
+            {% else %}
+            <tr><td colspan="7" style="text-align:center; padding:16px;">Hakuna watumiaji waliopatikana.</td></tr>
+            {% endfor %}
+        </tbody>
+    </table>
+</div>
+
+<!-- DIRISHA LA KUONGEZA MTUMIAJI MPYA (+ ADD NEW USER) -->
+<div id="addUserModal" class="usr-modal">
+    <div class="usr-modal-box">
+        <div style="display:flex; justify-content:space-between; align-items:center; border-bottom:1px solid #e2e8f0; padding-bottom:10px; margin-bottom:14px;">
+            <h3 style="margin:0; font-size:16px; color:#1e3a8a;">➕ Ongeza Mtumiaji Mpya</h3>
+            <button type="button" onclick="closeUserModal()" style="background:#ef4444; color:white; border:none; border-radius:5px; padding:4px 10px; font-weight:bold; cursor:pointer;">✖</button>
+        </div>
+        <form method="POST">
+            <input type="hidden" name="action" value="add_user">
+            <div class="form-group">
+                <label>Jina Kamili *</label>
+                <input type="text" name="full_name" placeholder="Mfano: MWL. JUMA ALLY" required>
+            </div>
+            <div class="form-group">
+                <label>Username (Jina la Kuingia au Simu) *</label>
+                <input type="text" name="username" placeholder="Mfano: juma.ally au 0712345678" required>
+            </div>
+            <div class="form-group">
+                <label>Cheo / Mamlaka (Role) *</label>
+                <select name="role" required>
+                    <option value="ACADEMIC">Mtaaluma (Academic)</option>
+                    <option value="CLASS_TEACHER">Mwalimu wa Darasa (Class Teacher)</option>
+                    <option value="TEACHER">Mwalimu wa Somo (Subject Teacher)</option>
+                    <option value="HEAD">Mkuu wa Shule (Headmaster)</option>
+                    <option value="ADMIN">Msimamizi Mkuu (Admin)</option>
+                </select>
+            </div>
+            <div class="form-group">
+                <label>Nenosiri la Mwanzo *</label>
+                <input type="text" name="password" value="1234" required>
+            </div>
+            <div style="display:flex; gap:8px; justify-content:flex-end; margin-top:16px;">
+                <button type="button" onclick="closeUserModal()" class="btn" style="background:#e2e8f0; color:#1e293b; border:none; padding:8px 14px; border-radius:6px; font-weight:bold; cursor:pointer;">Ghairi</button>
+                <button type="submit" class="btn btn-success" style="padding:8px 18px; font-weight:bold;">💾 Hifadhi Mtumiaji</button>
+            </div>
+        </form>
+    </div>
+</div>
+
+<script>
+function openUserModal() {
+    document.getElementById('addUserModal').style.display = 'flex';
+}
+function closeUserModal() {
+    document.getElementById('addUserModal').style.display = 'none';
+}
+function filterUsers() {
+    const q = document.getElementById('searchInput').value.toUpperCase();
+    const rF = document.getElementById('roleFilter').value.toUpperCase();
+    const sF = document.getElementById('statusFilter').value.toUpperCase();
+    const rows = document.querySelectorAll('#usersTable tbody tr');
+    rows.forEach(tr => {
+        const txt = tr.innerText.toUpperCase();
+        const matchQ = !q || txt.includes(q);
+        const matchR = !rF || txt.includes(rF);
+        const matchS = !sF || txt.includes(sF);
+        tr.style.display = (matchQ && matchR && matchS) ? '' : 'none';
+    });
+}
+</script>
+{% endblock %}

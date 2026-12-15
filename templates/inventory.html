@@ -1,0 +1,187 @@
+{% extends "base_layout.html" %}
+{% block title %}School Inventory (Vitabu){% endblock %}
+
+{% block extra_css %}
+<style>
+    .top-header { display: flex; justify-content: space-between; align-items: center; margin-bottom: 15px; }
+    .top-header h2 { margin: 0; font-size: 19px; color: #1f2937; }
+    .stats-grid { display: grid; grid-template-columns: repeat(4, 1fr); gap: 14px; margin-bottom: 18px; }
+    .stat-card { background: white; padding: 14px 16px; border-radius: 8px; border: 1px solid #e5e7eb; }
+    .stat-card small { color: #6b7280; font-size: 11px; display: block; font-weight: bold; text-transform: uppercase; }
+    .stat-card strong { font-size: 20px; color: #111827; }
+    .tab-bar { display: flex; gap: 8px; margin-bottom: 15px; background: white; padding: 10px; border-radius: 8px; border: 1px solid #e5e7eb; }
+    .tab-btn { padding: 9px 15px; border: 1px solid #d1d5db; background: #f9fafb; color: #374151; border-radius: 6px; font-size: 12.5px; font-weight: 600; cursor: pointer; }
+    .tab-btn.active { background: #2b2d31; color: white; border-color: #2b2d31; }
+    .tab-section { display: none; background: white; border-radius: 8px; border: 1px solid #e5e7eb; padding: 18px; overflow-x: auto; }
+    .tab-section.active { display: block; }
+    .form-row-3 { display: grid; grid-template-columns: 1fr 1fr 1fr; gap: 10px; margin-bottom: 10px; }
+    .form-group { margin-bottom: 10px; }
+    .form-group label { display: block; font-size: 11.5px; font-weight: 600; margin-bottom: 4px; color: #374151; }
+    .form-group input, .form-group select { width: 100%; padding: 7.5px 10px; border: 1px solid #d1d5db; border-radius: 5px; font-size: 12.5px; }
+    .btn { padding: 8px 13px; border: none; border-radius: 5px; font-size: 12px; font-weight: 600; cursor: pointer; display: inline-flex; align-items: center; gap: 5px; color: white; }
+    .btn-primary { background: #0284c7; } .btn-success { background: #16a34a; } .btn-danger { background: #dc2626; }
+    table { width: 100%; border-collapse: collapse; font-size: 12px; margin-top: 12px; }
+    th { background: #f8fafc; text-align: left; padding: 9px; border-bottom: 2px solid #e2e8f0; color: #475569; }
+    td { padding: 8px 9px; border-bottom: 1px solid #f1f5f9; }
+    .badge { padding: 3px 8px; border-radius: 10px; font-size: 10.5px; font-weight: bold; }
+    .b-iss { background: #fef3c7; color: #92400e; } .b-ret { background: #dcfce7; color: #166534; } .b-lost { background: #fee2e2; color: #991b1b; }
+</style>
+{% endblock %}
+
+{% block content %}
+<div class="top-header"><h2>📦 Usimamizi wa Vitabu vya Shule (School Inventory)</h2></div>
+
+{% set tot_b = books | sum(attribute='total_copies') %}
+{% set avail_b = books | sum(attribute='available_copies') %}
+<div class="stats-grid">
+    <div class="stat-card"><small>Jumla ya Vitabu Vyote</small><strong>{{ tot_b }}</strong></div>
+    <div class="stat-card"><small>Vilivyopo Stoo (Available)</small><strong style="color:#16a34a;">{{ avail_b }}</strong></div>
+    <div class="stat-card"><small>Vilivyoazimwa (Issued)</small><strong style="color:#d97706;">{{ tot_b - avail_b }}</strong></div>
+    <div class="stat-card"><small>Vilivyopotea (Lost)</small><strong style="color:#dc2626;">{{ issues | selectattr('status', 'equalto', 'LOST') | list | length }}</strong></div>
+</div>
+
+<div class="tab-bar">
+    <button class="tab-btn {{ 'active' if active_tab=='stock' else '' }}" onclick="openInvTab('stock', this)">📚 1. Stoku ya Vitabu (Books Stock)</button>
+    <button class="tab-btn {{ 'active' if active_tab=='issue' else '' }}" onclick="openInvTab('issue', this)">🤝 2. Gawia / Azima Kitabu</button>
+    <button class="tab-btn {{ 'active' if active_tab=='returns' else '' }}" onclick="openInvTab('returns', this)">🔄 3. Marejesho & Vilivyo Nje ({{ issues | selectattr('status', 'equalto', 'ISSUED') | list | length }})</button>
+</div>
+
+<!-- TAB 1: STOKU YA VITABU -->
+<div id="stock" class="tab-section {{ 'active' if active_tab=='stock' else '' }}">
+    <h3 style="margin-top:0;">Sajili Vitabu Vipya Stoo</h3>
+    <form method="POST" style="background:#f8fafc; padding:12px; border-radius:6px; border:1px solid #e2e8f0; margin-bottom:15px;">
+        <input type="hidden" name="action" value="add_book"><input type="hidden" name="current_tab" value="stock">
+        <div class="form-row-3">
+            <div class="form-group"><label>Jina la Kitabu *</label><input type="text" name="title" placeholder="Mfano: BIOLOGY FOR SECONDARY SCHOOLS" required></div>
+            <div class="form-group"><label>Somo Husika *</label><select name="subject_name" required>{% for sub in subjects %}<option value="{{ sub['name'] }}">{{ sub['code'] }} - {{ sub['name'] }}</option>{% endfor %}</select></div>
+            <div class="form-group"><label>Kidato *</label><select name="form_level" required><option value="Form One">Form One</option><option value="Form Two">Form Two</option><option value="Form Three">Form Three</option><option value="Form Four">Form Four</option><option value="General">General (Zote)</option></select></div>
+        </div>
+        <div class="form-row-3">
+            <div class="form-group"><label>Mchapishaji (TIE / OXFORD)</label><input type="text" name="publisher"></div>
+            <div class="form-group"><label>Idadi ya Nakala *</label><input type="number" name="total_copies" min="1" required></div>
+            <div class="form-group" style="display:flex; align-items:flex-end;"><button type="submit" class="btn btn-primary" style="width:100%; justify-content:center; padding:9px;">💾 Hifadhi Stoo</button></div>
+        </div>
+    </form>
+
+    <table id="booksStockTable">
+        <thead><tr><th>S/N</th><th>Jina la Kitabu</th><th>Somo</th><th>Kidato</th><th>Mchapishaji</th><th>Jumla</th><th>Vilivyoazimwa</th><th>Vilivyobaki Stoo</th><th>Hatua</th></tr></thead>
+        <tbody>
+            {% for b in books %}
+            <tr>
+                <td>{{ loop.index }}</td><td><strong>{{ b['title'] }}</strong></td><td>{{ b['subject_name'] }}</td><td>{{ b['form_level'] }}</td><td><small>{{ b['publisher'] }}</small></td>
+                <td><strong>{{ b['total_copies'] }}</strong></td><td style="color:#d97706; font-weight:bold;">{{ b['total_copies'] - b['available_copies'] }}</td><td style="color:#16a34a; font-weight:bold;">{{ b['available_copies'] }}</td>
+                <td><form method="POST" style="margin:0;" onsubmit="return confirm('Futa kitabu hiki?');"><input type="hidden" name="action" value="delete_book"><input type="hidden" name="current_tab" value="stock"><input type="hidden" name="book_id" value="{{ b['id'] }}"><button type="submit" class="btn btn-danger" style="padding:3px 7px; font-size:11px;">✖</button></form></td>
+            </tr>
+            {% endfor %}
+        </tbody>
+    </table>
+</div>
+<!-- TAB 2: GAWIA / AZIMA KITABU KWA MWALIMU AU MWANAFUNZI -->
+<div id="issue" class="tab-section {{ 'active' if active_tab=='issue' else '' }}">
+    <h3 style="margin-top:0;">Gawia / Azima Kitabu</h3>
+    <form method="POST" style="max-width:650px;">
+        <input type="hidden" name="action" value="issue_book">
+        <input type="hidden" name="current_tab" value="issue">
+
+        <div class="form-group">
+            <label>1. Chagua Kitabu Kutoka Stoo *</label>
+            <select name="book_id" required>
+                <option value="">-- Chagua Kitabu --</option>
+                {% for b in books if b['available_copies'] > 0 %}
+                <option value="{{ b['id'] }}">{{ b['title'] }} ({{ b['form_level'] }}) - Vilivyobaki: {{ b['available_copies'] }}</option>
+                {% endfor %}
+            </select>
+        </div>
+
+        <div class="form-row-3">
+            <div class="form-group">
+                <label>2. Mpokeaji ni Nani? *</label>
+                <select name="borrower_type" id="borrowerType" onchange="toggleBorrowerSelect()" required>
+                    <option value="STUDENT">🎓 Mwanafunzi (Student)</option>
+                    <option value="TEACHER">👨‍🏫 Mwalimu (Teacher)</option>
+                </select>
+            </div>
+            <div class="form-group"><label>3. Namba ya Kitabu (Copy No)</label><input type="text" name="copy_number" placeholder="Mfano: BIO/F1/004"></div>
+            <div class="form-group"><label>4. Tarehe ya Kurejesha</label><input type="date" name="due_date"></div>
+        </div>
+
+        <div id="studentBorrowerBox" class="form-group">
+            <label>Chagua Mwanafunzi *</label>
+            <select name="borrower_id" id="stuBorrowerSel">
+                {% for st in students %}<option value="{{ st['id'] }}">{{ st['form_level'] }} ({{ st['stream'] }}) - {{ st['reg_no'] }} - {{ st['full_name'] }}</option>{% endfor %}
+            </select>
+        </div>
+
+        <div id="teacherBorrowerBox" class="form-group" style="display:none;">
+            <label>Chagua Mwalimu *</label>
+            <select id="tchBorrowerSel" disabled>
+                {% for t in teachers %}<option value="{{ t['id'] }}">{{ t['full_name'] }}</option>{% endfor %}
+            </select>
+        </div>
+
+        <button type="submit" class="btn btn-success" style="padding:10px 18px;">🤝 Thibitisha Ugawaji wa Kitabu</button>
+    </form>
+</div>
+
+<!-- TAB 3: MAREJESHO & VITABU VILIVYO NJE -->
+<div id="returns" class="tab-section {{ 'active' if active_tab=='returns' else '' }}">
+    <h3 style="margin-top:0;">Orodha ya Walioazima Vitabu & Marejesho</h3>
+    <table id="bookReturnsTable">
+        <thead>
+            <tr><th>S/N</th><th>Kitabu</th><th>Copy No</th><th>Mpokeaji</th><th>Tarehe ya Kuazima</th><th>Tarehe ya Kurejesha</th><th>Hali</th><th>Hatua</th></tr>
+        </thead>
+        <tbody>
+            {% for iss in issues %}
+            <tr>
+                <td>{{ loop.index }}</td>
+                <td><strong>{{ iss['book_title'] }}</strong><br><small style="color:#6b7280;">{{ iss['form_level'] }}</small></td>
+                <td><strong>{{ iss['copy_number'] or '-' }}</strong></td>
+                <td><span style="font-size:10px; font-weight:bold; color:#0284c7;">[{{ iss['borrower_type'] }}]</span><br>{{ iss['borrower_name'] }}</td>
+                <td>{{ iss['issue_date'] }}</td>
+                <td>{{ iss['due_date'] or '-' }}</td>
+                <td>
+                    {% if iss['status'] == 'ISSUED' %}<span class="badge b-iss">KIPO NJE</span>
+                    {% elif iss['status'] == 'RETURNED' %}<span class="badge b-ret">KIMERUDISHWA ({{ iss['return_date'] }})</span>
+                    {% else %}<span class="badge b-lost">KIMEPOTEA</span>{% endif %}
+                </td>
+                <td>
+                    {% if iss['status'] == 'ISSUED' %}
+                    <div style="display:flex; gap:5px;">
+                        <form method="POST" style="margin:0;"><input type="hidden" name="action" value="return_book"><input type="hidden" name="current_tab" value="returns"><input type="hidden" name="issue_id" value="{{ iss['id'] }}"><button type="submit" class="btn btn-success" style="padding:4px 8px; font-size:11px;">✅ Rejesha</button></form>
+                        <form method="POST" style="margin:0;" onsubmit="return confirm('Weka alama kuwa kitabu kimepotea?');"><input type="hidden" name="action" value="mark_lost"><input type="hidden" name="current_tab" value="returns"><input type="hidden" name="issue_id" value="{{ iss['id'] }}"><button type="submit" class="btn btn-danger" style="padding:4px 8px; font-size:11px;">⚠️ Kimepotea</button></form>
+                    </div>
+                    {% else %}<small style="color:#9ca3af;">Imekamilika</small>{% endif %}
+                </td>
+            </tr>
+            {% endfor %}
+        </tbody>
+    </table>
+</div>
+{% endblock %}
+
+{% block extra_js %}
+<script>
+    function openInvTab(tabId, btn) {
+        document.querySelectorAll('.tab-section').forEach(s => s.classList.remove('active'));
+        document.querySelectorAll('.tab-btn').forEach(b => b.classList.remove('active'));
+        document.getElementById(tabId).classList.add('active');
+        btn.classList.add('active');
+    }
+    function toggleBorrowerSelect() {
+        const type = document.getElementById('borrowerType').value;
+        const stuBox = document.getElementById('studentBorrowerBox'), tchBox = document.getElementById('teacherBorrowerBox');
+        const stuSel = document.getElementById('stuBorrowerSel'), tchSel = document.getElementById('tchBorrowerSel');
+        if (type === 'STUDENT') {
+            stuBox.style.display = 'block'; stuSel.disabled = false; stuSel.name = 'borrower_id';
+            tchBox.style.display = 'none'; tchSel.disabled = true; tchSel.removeAttribute('name');
+        } else {
+            tchBox.style.display = 'block'; tchSel.disabled = false; tchSel.name = 'borrower_id';
+            stuBox.style.display = 'none'; stuSel.disabled = true; stuSel.removeAttribute('name');
+        }
+    }
+    window.addEventListener('DOMContentLoaded', function() {
+        initTablePagination('booksStockTable');
+        initTablePagination('bookReturnsTable');
+    });
+</script>
+{% endblock %}
