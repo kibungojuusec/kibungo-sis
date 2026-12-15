@@ -34,22 +34,18 @@
     <p style="margin:0 0 10px 0; font-size:12.5px; color:#334155;">
         Nakili kiungo hiki na umtumie Mkuu wa Shule yeyote kwa WhatsApp ili aingize taarifa za awali za shule yake mwenyewe. Akishajisajili, unaweza <strong>kuifunga au kuifungua</strong> shule yake kwenye jedwali la chini muda wowote:
     </p>
-    <div style="display:flex; flex-wrap:wrap; gap:8px; align-items:center;">
-        <input type="text" id="regSchoolLinkInp" value="{{ request.host_url.rstrip('/') }}/register_school" readonly
+        <div style="display:flex; flex-wrap:wrap; gap:8px; align-items:center;">
+        <input type="text" id="regSchoolLinkInp" value="https://onrender.com" readonly
                style="flex:1; min-width:250px; padding:8px 11px; border:1.5px solid #16a34a; border-radius:7px; font-weight:bold; color:#0f172a; background:white;">
         <button type="button" onclick="copyRegLink()" style="background:#1e3a8a; color:white; border:none; padding:8px 15px; border-radius:7px; font-weight:bold; cursor:pointer;">📋 Copy Link</button>
-        <a id="waShareRegBtn" href="#" target="_blank" style="background:#16a34a; color:white; padding:8px 15px; border-radius:7px; font-weight:bold; text-decoration:none;">💬 Tuma WhatsApp</a>
+        <a id="waShareRegBtn"
+           href="https://whatsapp.com"
+           target="_blank" rel="noopener noreferrer"
+           style="background:#16a34a; color:white; padding:8px 15px; border-radius:7px; font-weight:bold; text-decoration:none;">💬 Tuma WhatsApp</a>
     </div>
+
 </div>
 <script>
-(function(){
-    const inp = document.getElementById('regSchoolLinkInp');
-    const wa = document.getElementById('waShareRegBtn');
-    if (inp && wa) {
-        const msgTxt = encodeURIComponent("Habari Mkuu! Tumia kiungo hiki kusajili shule yako kwenye mfumo wa SCHOOL-SIS (NECTA Analytics, Admission Book & TIE Teacher's Activity):\n" + inp.value);
-        wa.href = "https://wa.me" + msgTxt;
-    }
-})();
 function copyRegLink() {
     const inp = document.getElementById('regSchoolLinkInp');
     inp.select();
