@@ -23,7 +23,7 @@
 
 {% block content %}
 <div class="top-header">
-    <h2>🛡️ Admin: Usimamizi wa Watumiaji & Vyeo Vingi (Multi-Role Groups)</h2>
+    <h2>🛡️ Admin: Usimamizi wa Watumiaji &amp; Vyeo Vingi (Multi-Role Groups)</h2>
 </div>
 
 {% if msg %}<div class="alert-msg">🔔 {{ msg }}</div>{% endif %}
@@ -47,20 +47,23 @@
 
             <label style="color:#0369a1;">Chagua Vyeo / Makundi (Unaweza kuchagua zaidi ya kimoja):</label>
             <div class="role-box">
-                <label class="role-item"><input type="checkbox" name="roles" value="HEAD" style="width:auto;"> 👑 MKUU WA SHULE (Anaona & Kufanya Yote)</label>
+                <label class="role-item"><input type="checkbox" name="roles" value="HEAD" style="width:auto;"> 👑 MKUU WA SHULE (Anaona &amp; Kufanya Yote)</label>
                 <label class="role-item"><input type="checkbox" name="roles" value="ACADEMIC" style="width:auto;"> 📚 MTAALUMA (Haoni Sajili Shule)</label>
                 <label class="role-item"><input type="checkbox" name="roles" value="CLASS_TEACHER" style="width:auto;"> 🏫 MWALIMU WA DARASA (Darasa Lake Tu)</label>
-                <label class="role-item"><input type="checkbox" name="roles" value="SUBJECT_TEACHER" style="width:auto;" checked> 📝 MWALIMU WA SOMO (Somo & Kidato Chake Tu)</label>
-                <label class="role-item"><input type="checkbox" name="roles" value="ADMIN" style="width:auto;"> 🛡️ SYSTEM ADMIN (Users, Groups & Final Delete)</label>
+                <label class="role-item"><input type="checkbox" name="roles" value="SUBJECT_TEACHER" style="width:auto;" checked> 📝 MWALIMU WA SOMO (Somo &amp; Kidato Chake Tu)</label>
+                <label class="role-item"><input type="checkbox" name="roles" value="ADMIN" style="width:auto;"> 🛡️ SYSTEM ADMIN (Users, Backup &amp; Restore ya Shule)</label>
+                {% if 'SUPER_ADMIN' in session.get('role', '').upper() or session.get('username', '').lower() == 'admin' or session.get('user_id') == 1 %}
+                <label class="role-item" style="background:#fef3c7; border:1px solid #d97706; color:#92400e;"><input type="checkbox" name="roles" value="SUPER_ADMIN" style="width:auto;"> 🌐 SUPER_ADMIN (Mmiliki wa Mfumo — Shule Zote)</label>
+                {% endif %}
             </div>
             <button type="submit" class="btn btn-primary" style="width:100%;">+ Unda Akaunti ya Mtumiaji</button>
         </form>
     </div>
 
     <div class="card">
-        <h3>2. Watumiaji Waliosajiliwa & Vyeo Vyao (Edit Multi-Roles)</h3>
+        <h3>2. Watumiaji Waliosajiliwa &amp; Vyeo Vyao (Edit Multi-Roles)</h3>
         <table>
-            <thead><tr><th>Mtumiaji & Username</th><th>Mwalimu Aliyeunganishwa</th><th>Vyeo (Roles) & Mabadiliko</th></tr></thead>
+            <thead><tr><th>Mtumiaji &amp; Username</th><th>Mwalimu Aliyeunganishwa</th><th>Vyeo (Roles) &amp; Mabadiliko</th></tr></thead>
             <tbody>
                 {% for u in users_list %}
                 {% set u_r = u['role'].upper().split(',') %}
@@ -80,7 +83,11 @@
                                 {% for t in teachers_list %}<option value="{{ t['id'] }}" {{ 'selected' if u['teacher_id']==t['id'] else '' }}>{{ t['full_name'] }}</option>{% endfor %}
                             </select>
                             <div style="display:flex; flex-wrap:wrap; gap:6px; font-size:11px; margin-bottom:5px;">
-                                {% for r_code, r_lbl in [('HEAD','Mkuu'),('ACADEMIC','Mtaaluma'),('CLASS_TEACHER','Mwl. Darasa'),('SUBJECT_TEACHER','Mwl. Somo'),('ADMIN','Admin')] %}
+                                {% set role_choices = [('HEAD','Mkuu'),('ACADEMIC','Mtaaluma'),('CLASS_TEACHER','Mwl. Darasa'),('SUBJECT_TEACHER','Mwl. Somo'),('ADMIN','Admin')] %}
+                                {% if 'SUPER_ADMIN' in session.get('role', '').upper() or session.get('username', '').lower() == 'admin' or session.get('user_id') == 1 %}
+                                    {% set role_choices = role_choices + [('SUPER_ADMIN','Super Admin')] %}
+                                {% endif %}
+                                {% for r_code, r_lbl in role_choices %}
                                 <label style="display:inline-flex; align-items:center; gap:3px; margin:0; cursor:pointer;">
                                     <input type="checkbox" name="edit_roles" value="{{ r_code }}" {{ 'checked' if r_code in u_r else '' }} style="width:auto; margin:0;"> {{ r_lbl }}
                                 </label>
@@ -100,25 +107,24 @@
             </tbody>
         </table>
     </div>
-	<div class="card" style="background:#f0f9ff; border:1.5px solid #0284c7; margin-bottom:14px;">
-		<h3 style="margin-top:0; color:#0369a1;">💾 Hifadhi Nakala ya Mfumo (Database Backup & Restore)</h3>
-		<p style="font-size:12px; color:#334155; margin:4px 0 10px 0;">
-			Pakua nakala ya taarifa zote (Wanafunzi, Alama, Watumiaji na Mipangilio) mara kwa mara baada ya kuingiza matokeo mtandaoni.
-		</p>
-		<div style="display:flex; flex-wrap:wrap; gap:14px; align-items:center;">
-			<a href="/admin/backup_db" class="btn btn-success" style="padding:9px 16px; font-weight:bold;">📥 Pakua Backup (.db) Sasa</a>
-
-			{% if session.get('role') == 'ADMIN' %}
-			<form method="POST" action="/admin/restore_db" enctype="multipart/form-data" style="display:flex; flex-wrap:wrap; gap:8px; align-items:center; background:white; padding:6px 10px; border-radius:6px; border:1px solid #cbd5e1;">
-				<label style="font-size:11.5px; font-weight:bold;">Rejesha Backup (.db):</label>
-				<input type="file" name="backup_file" accept=".db" required style="font-size:11.5px;">
-				<button type="submit" class="btn btn-primary" onclick="return confirm('Je, una uhakika unataka kurejesha database kutoka kwenye faili hili?')">📤 Rejesha</button>
-			</form>
-			{% endif %}
-		</div>
-	</div>
-		
 </div>
+
+{% if 'ADMIN' in session.get('role', '').upper() %}
+<div class="card" style="background:#f0f9ff; border:1.5px solid #0284c7; margin:14px 0;">
+    <h3 style="margin-top:0; color:#0369a1;">💾 Hifadhi Nakala ya Mfumo (Database Backup &amp; Restore — Admin wa Shule Pekee)</h3>
+    <p style="font-size:12px; color:#334155; margin:4px 0 10px 0;">
+        Pakua nakala ya taarifa zote (Wanafunzi, Alama, Watumiaji na Mipangilio) mara kwa mara baada ya kuingiza matokeo mtandaoni.
+    </p>
+    <div style="display:flex; flex-wrap:wrap; gap:14px; align-items:center;">
+        <a href="/admin/backup_db" class="btn btn-success" style="padding:9px 16px; font-weight:bold;">📥 Pakua Backup (.db) Sasa</a>
+        <form method="POST" action="/admin/restore_db" enctype="multipart/form-data" style="display:flex; flex-wrap:wrap; gap:8px; align-items:center; background:white; padding:6px 10px; border-radius:6px; border:1px solid #cbd5e1;">
+            <label style="font-size:11.5px; font-weight:bold;">Rejesha Backup (.db):</label>
+            <input type="file" name="backup_file" accept=".db" required style="font-size:11.5px;">
+            <button type="submit" class="btn btn-primary" onclick="return confirm('Je, una uhakika unataka kurejesha database kutoka kwenye faili hili?')">📤 Rejesha</button>
+        </form>
+    </div>
+</div>
+
 <div style="background:#eff6ff; border:1px solid #93c5fd; border-radius:12px; padding:16px; margin:16px 0;">
     <h4 style="margin:0 0 6px; color:#1e3a8a;">☁️ Hamishia Database ya Kompyuta (SQLite .db) Kwenda PostgreSQL (Render)</h4>
     <p style="margin:0 0 10px; font-size:12.5px; color:#334155;">Chagua faili lako la <strong>kibungo_school.db</strong> ili kuhamisha wanafunzi, walimu, masomo, na mitihani yote kwenda seva ya PostgreSQL moja kwa moja.</p>
@@ -127,5 +133,6 @@
         <button type="submit" style="background:#1e3a8a; color:white; border:none; padding:9px 18px; border-radius:8px; font-weight:bold; cursor:pointer;">🚀 Hamisha Data Zote Kwenda PostgreSQL</button>
     </form>
 </div>
+{% endif %}
 
 {% endblock %}
