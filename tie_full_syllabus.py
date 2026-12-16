@@ -3,6 +3,36 @@
 # ==============================================================================
 
 TIE_CURRICULUM_TOPICS = {
+    "037": {
+        "Form One": [
+            ("Term I", "Demonstrate mastery of the basic concepts of Computer Science", "1.1 Demonstrate an understanding of the concept of Computer Science", "1.1.1 Describe the concept of Computer Science (meaning, importance, application)", "March", "Week 1-2", 6),
+            ("Term I", "Demonstrate mastery of the basic concepts of Computer Science", "1.1 Demonstrate an understanding of the concept of Computer Science", "1.1.2 Describe fields related to Computer Science (IT, ICT, IS, Computer Engineering)", "March", "Week 3-4", 6),
+            ("Term I", "Demonstrate mastery of the basic concepts of Computer Science", "1.2 Demonstrate an understanding of computer systems", "1.2.1 Describe computer systems (meaning, types, functions, and significance)", "April", "Week 2", 3),
+            ("Term I", "Demonstrate mastery of the basic concepts of Computer Science", "1.2 Demonstrate an understanding of computer systems", "1.2.2 Describe computer hardware (meaning, components, functions, computer generations)", "April", "Week 3-4", 6),
+            ("Term I", "Demonstrate mastery of the basic concepts of Computer Science", "1.2 Demonstrate an understanding of computer systems", "1.2.3 Describe computer software (meaning, types, functions)", "May", "Week 1-2", 6),
+            ("Term I", "Demonstrate mastery of the basic concepts of Computer Science", "1.2 Demonstrate an understanding of computer systems", "1.2.4 Describe and observe principles of computer system handling (safety measures, management, cleanliness, data backup and utilities)", "May", "Week 3-4", 6),
+            ("Term II", "Demonstrate mastery of the basic concepts of Computer Science", "1.3 Demonstrate mastery of maintenance and troubleshooting of computer systems", "1.3.1 Install simple computer software", "July - August", "Week 3-1", 9),
+            ("Term II", "Demonstrate mastery of the basic concepts of Computer Science", "1.3 Demonstrate mastery of maintenance and troubleshooting of computer systems", "1.3.2 Organize computer files in different operating systems (Windows, Linux, etc.)", "August - September", "Week 2-4", 9),
+            ("Term II", "Demonstrate mastery of the basic principles of Computer Science", "2.1 Demonstrate mastery of the basic principles in problem solving", "2.1.1 Describe the steps in solving a problem using computers", "September - October", "Week 5-3", 9),
+            ("Term II", "Demonstrate mastery of the basic principles of Computer Science", "2.1 Demonstrate mastery of the basic principles in problem solving", "2.1.2 Demonstrate an understanding of basic principles of algorithms", "October - November", "Week 4-2", 9),
+            ("Term II", "Demonstrate mastery of the basic principles of Computer Science", "2.1 Demonstrate mastery of the basic principles in problem solving", "2.1.3 Design and present a single algorithm using flowcharts and pseudocode", "November", "Week 3-4", 6),
+        ],
+        "Form Two": [
+            ("Term I", "Demonstrate mastery of the basic concepts of Computer Science", "1.5 Demonstrate mastery of the Internet and basics of cyber security", "1.5.1 Describe the concept of Internet and cyber security (ethics, security, and privacy)", "January", "Week 2", 2),
+            ("Term I", "Demonstrate mastery of the basic concepts of Computer Science", "1.5 Demonstrate mastery of the Internet and basics of cyber security", "1.5.2 Use Internet services (searching information, WWW, electronic mail)", "January", "Week 3", 2),
+            ("Term I", "Demonstrate mastery of the basic concepts of Computer Science", "1.5 Demonstrate mastery of the Internet and basics of cyber security", "1.5.3 Understand cyber security threats and related countermeasures", "January - February", "Week 4-1", 4),
+            ("Term I", "Demonstrate mastery of the basic concepts of Computer Science", "1.5 Demonstrate mastery of the Internet and basics of cyber security", "1.5.4 Evaluate ethical issues, related principles, and practices of cyber security", "February", "Week 2-4", 6),
+            ("Term I", "Demonstrate mastery of the basic concepts of Computer Science", "1.5 Demonstrate mastery of the Internet and basics of cyber security", "1.5.5 Apply basic cyber security measures (passwords, safe browsing, netiquette)", "March", "Week 1-3", 6),
+            ("Term I", "Demonstrate mastery of the basic principles of Computer Science", "2.2 Demonstrate an understanding of basic principles of computer programming", "2.2.1 Describe concepts of programming languages (categories, paradigms, generic structures)", "April", "Week 2-3", 4),
+            ("Term I", "Demonstrate mastery of the basic principles of Computer Science", "2.2 Demonstrate an understanding of basic principles of computer programming", "2.2.2 Describe programming tools (compiler, interpreter, text editor, IDE, debugger)", "April - May", "Week 4-1", 4),
+            ("Term I", "Demonstrate mastery of the basic principles of Computer Science", "2.2 Demonstrate an understanding of basic principles of computer programming", "2.2.3 Install and configure the selected programming language tools", "May", "Week 2-4", 6),
+            ("Term II", "Demonstrate mastery of the basic principles of Computer Science", "2.2 Demonstrate an understanding of basic principles of computer programming", "2.2.4 Use programming tools to write, compile, run and debug a simple program", "July", "Week 3-5", 6),
+            ("Term II", "Demonstrate mastery of the basic principles of Computer Science", "2.2 Demonstrate an understanding of basic principles of computer programming", "2.2.5 Use variables, constants, data types, operators and expressions in a program", "August", "Week 1-3", 6),
+            ("Term II", "Demonstrate mastery of the basic principles of Computer Science", "2.2 Demonstrate an understanding of basic principles of computer programming", "2.2.6 Use syntax and constructs of a programming language to write branching programs", "September - October", "Week 4-1", 6),
+            ("Term II", "Demonstrate mastery of the basic principles of Computer Science", "2.2 Demonstrate an understanding of basic principles of computer programming", "2.2.7 Debug computer programs accurately", "October", "Week 2", 2),
+        ],
+    },
+
     "043": {
         "Form One": [
             ("Term I", "Apply mathematical concepts in daily life", "1.1 Explain the concept of Mathematics", "1.1.1 Brainstorm and discuss the meaning and branches of Mathematics", "January", "Week 2", 3),
