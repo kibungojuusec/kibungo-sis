@@ -463,12 +463,38 @@ function showLauncherSub(idx) {
                     <option value="Term I">Term I</option><option value="Term II">Term II</option>
                 </select>
             </div>
-            <div><label class="lbl">Mwaka</label><input type="text" name="academic_year" value="2026" class="inp"></div>
+            <div><label class="lbl">Mwaka wa Masomo *</label><input type="text" name="academic_year" value="2027" class="inp"></div>
         </div>
+
+        <div style="margin-top:12px; background:#ffffff; border:1px solid #bfdbfe; border-radius:8px; padding:10px 12px;">
+            <div style="font-size:12px; font-weight:bold; color:#1e3a8a; margin-bottom:8px;">
+                📅 Tarehe / Wiki za Mitihani na Mapumziko (Badili endapo kalenda ya mwaka husika imebadilika):
+            </div>
+            <div class="grid-3">
+                <div>
+                    <label class="lbl">1. Midterm Test &amp; Break I (Muhula I)</label>
+                    <input type="text" name="break_mt1" value="25/03/2027 – 05/04/2027" placeholder="Mf. 25/03/2027 – 05/04/2027" class="inp">
+                </div>
+                <div>
+                    <label class="lbl">2. Terminal Assessment &amp; Break</label>
+                    <input type="text" name="break_term1" value="08/06/2027 – 12/07/2027" placeholder="Mf. 08/06/2027 – 12/07/2027" class="inp">
+                </div>
+                <div>
+                    <label class="lbl">3. Midterm Test &amp; Break II (Muhula II)</label>
+                    <input type="text" name="break_mt2" value="10/09/2027 – 20/09/2027" placeholder="Mf. 10/09/2027 – 20/09/2027" class="inp">
+                </div>
+                <div>
+                    <label class="lbl">4. Annual / National Exams &amp; Break II</label>
+                    <input type="text" name="break_annual" value="15/11/2027 – 03/12/2027" placeholder="Mf. 15/11/2027 – 03/12/2027" class="inp">
+                </div>
+            </div>
+        </div>
+
         <button type="submit" style="margin-top:12px; background:#1e3a8a; color:white; border:none; padding:10px 20px; border-radius:8px; font-weight:bold; cursor:pointer;">⚡ Jaza Scheme of Work Kiotomatiki (Next ➡️)</button>
     </form>
     {% endif %}
-<script>
+            
+			<script>
 function filterSchemeSubjects() {
     const fl = document.getElementById('schemeFormSel').value;
     const subSel = document.getElementById('schemeSubSel');
@@ -572,8 +598,14 @@ document.addEventListener('DOMContentLoaded', filterSchemeSubjects);
             <table style="width:100%; border-collapse:collapse; font-size:12px; min-width:1480px;">
                 <thead style="position:sticky; top:0; z-index:10; background:#0f172a; color:white;">
                     <tr>
-                        <th style="padding:7px; border:1px solid #334155;">1. Main Competences</th><th style="padding:7px; border:1px solid #334155;">2. Specific Competences</th><th style="padding:7px; border:1px solid #334155;">3. Main Learning Activities</th><th style="padding:7px; border:1px solid #334155;">4. Specific Learning Activities</th><th style="padding:7px; border:1px solid #334155;">5. Month</th><th style="padding:7px; border:1px solid #334155;">6. Week</th><th style="padding:7px; border:1px solid #334155;">7. Periods</th><th style="padding:7px; border:1px solid #334155;">8. T/L Methods</th><th style="padding:7px; border:1px solid #334155;">9. T/L Resources</th><th style="padding:7px; border:1px solid #334155;">10. Assessment Tools</th><th style="padding:7px; border:1px solid #334155;">11. References</th><th style="padding:7px; border:1px solid #334155; background:#1e3a8a;">12. Remarks</th>
-                    </tr>
+                         {% if active_scheme['form_level'] == 'Form Four' %}
+                        <th style="padding:7px; border:1px solid #334155;">1. Competence</th><th style="padding:7px; border:1px solid #334155;">2. General Objectives</th><th style="padding:7px; border:1px solid #334155;">3. Main Topic</th><th style="padding:7px; border:1px solid #334155;">4. Sub-Topic</th>
+                        {% else %}
+                        <th style="padding:7px; border:1px solid #334155;">1. Main Competences</th><th style="padding:7px; border:1px solid #334155;">2. Specific Competences</th><th style="padding:7px; border:1px solid #334155;">3. Main Learning Activities</th><th style="padding:7px; border:1px solid #334155;">4. Specific Learning Activities</th>
+                        {% endif %}
+                        <th style="padding:7px; border:1px solid #334155;">5. Month</th><th style="padding:7px; border:1px solid #334155;">6. Week</th><th style="padding:7px; border:1px solid #334155;">7. Periods</th><th style="padding:7px; border:1px solid #334155;">8. T/L Methods</th><th style="padding:7px; border:1px solid #334155;">9. T/L Resources</th><th style="padding:7px; border:1px solid #334155;">10. Assessment Tools</th><th style="padding:7px; border:1px solid #334155;">11. References</th><th style="padding:7px; border:1px solid #334155; background:#1e3a8a;">12. Remarks</th>
+                  
+				   </tr>
                 </thead>
                 <tbody>
                     {% for r in scheme_rows %}
@@ -674,7 +706,12 @@ document.addEventListener('DOMContentLoaded', filterSchemeSubjects);
 
     <table id="schemePrintTable" style="width:100%; min-height:152mm; border-collapse:collapse; font-size:11px; line-height:1.35;">
         <thead><tr>
-            <th style="border:1px solid #000; padding:6px;">Main Comp.</th><th style="border:1px solid #000; padding:6px;">Specific Comp.</th><th style="border:1px solid #000; padding:6px;">Main Learning Act.</th><th style="border:1px solid #000; padding:6px;">Specific Learning Act.</th><th style="border:1px solid #000; padding:6px;">Month</th><th style="border:1px solid #000; padding:6px;">Week</th><th style="border:1px solid #000; padding:6px;">Pds</th><th style="border:1px solid #000; padding:6px;">Methods</th><th style="border:1px solid #000; padding:6px;">Resources</th><th style="border:1px solid #000; padding:6px;">Assessment</th><th style="border:1px solid #000; padding:6px;">References</th><th style="border:1px solid #000; padding:6px;">Remarks</th>
+            {% if active_scheme['form_level'] == 'Form Four' %}
+            <th style="border:1px solid #000; padding:6px;">Competence</th><th style="border:1px solid #000; padding:6px;">General Objectives</th><th style="border:1px solid #000; padding:6px;">Main Topic</th><th style="border:1px solid #000; padding:6px;">Sub-Topic</th>
+            {% else %}
+            <th style="border:1px solid #000; padding:6px;">Main Comp.</th><th style="border:1px solid #000; padding:6px;">Specific Comp.</th><th style="border:1px solid #000; padding:6px;">Main Learning Act.</th><th style="border:1px solid #000; padding:6px;">Specific Learning Act.</th>
+            {% endif %}
+            <th style="border:1px solid #000; padding:6px;">Month</th><th style="border:1px solid #000; padding:6px;">Week</th><th style="border:1px solid #000; padding:6px;">Pds</th><th style="border:1px solid #000; padding:6px;">Methods</th><th style="border:1px solid #000; padding:6px;">Resources</th><th style="border:1px solid #000; padding:6px;">Assessment</th><th style="border:1px solid #000; padding:6px;">References</th><th style="border:1px solid #000; padding:6px;">Remarks</th>
         </tr></thead>
         <tbody>
             {% for r in scheme_rows %}
@@ -697,6 +734,7 @@ document.addEventListener('DOMContentLoaded', filterSchemeSubjects);
                 <td style="border:1px solid #000; padding:6px;">{{ r['references_txt'] }}</td>
                 <td style="border:1px solid #000; padding:6px;">{{ r['remarks'] }}</td>
             </tr>
+   
             {% endif %}
             {% endfor %}
         </tbody>
