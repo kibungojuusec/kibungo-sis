@@ -155,6 +155,23 @@
         {% endif %}
     {% endif %}
 
+{% if has_dual_role %}
+<div class="no-print" style="background:#fefce8; border:1.5px solid #ca8a04; padding:8px 14px; border-radius:10px; margin-bottom:10px; display:flex; flex-wrap:wrap; justify-content:space-between; align-items:center; gap:8px;">
+    <div style="font-size:12.5px; color:#854d0e;">
+        <strong>🔄 Vyeo Vingi Vimetambuliwa:</strong> Chagua hali ya kazi unayofanya sasa:
+    </div>
+    <div style="display:flex; gap:8px; flex-wrap:wrap;">
+        <a href="{{ url_for('teachers_activity', tab=active_tab, slide=slide_no, wmode='teacher') }}"
+           style="padding:6px 13px; border-radius:7px; font-size:12px; font-weight:bold; text-decoration:none; {{ 'background:#1e3a8a; color:white;' if work_mode=='teacher' else 'background:white; color:#1e3a8a; border:1px solid #1e3a8a;' }}">
+            📝 1. Hali ya Mwalimu wa Somo (Jaza Scheme / Lesson Plan)
+        </a>
+        <a href="{{ url_for('teachers_activity', tab=active_tab, slide=slide_no, wmode='leader') }}"
+           style="padding:6px 13px; border-radius:7px; font-size:12px; font-weight:bold; text-decoration:none; {{ 'background:#b45309; color:white;' if work_mode=='leader' else 'background:white; color:#b45309; border:1px solid #b45309;' }}">
+            🛡️ 2. Hali ya Ukaguzi &amp; Uongozi (Kagua / Approve)
+        </a>
+    </div>
+</div>
+{% endif %}
 
 <div class="top-bar no-print">
     <div style="font-size:16px; font-weight:bold;">📚 TEACHER'S ACTIVITY (TIE CBC) — {{ school['name'] }}</div>
@@ -408,11 +425,12 @@ function showLauncherSub(idx) {
 {% if slide_no == 1 %}
 <div class="card-box">
     <div style="display:flex; justify-content:space-between; align-items:center; border-bottom:1px solid #e2e8f0; padding-bottom:10px; margin-bottom:14px;">
-        <h3 style="margin:0; color:#1e3a8a;">📋 SLIDE 1 / 3: Utambulisho & Kutengeneza Scheme of Work (TIE 2025)</h3>
-        href="{{ url_for('teachers_activity', tab='launcher', sub=1) }}"
-		
+        <h3 style="margin:0; color:#1e3a8a;">📋 SLIDE 1 / 3: Utambulisho &amp; Kutengeneza Scheme of Work (TIE 2025)</h3>
+        <a href="{{ url_for('teachers_activity', tab='launcher', wmode=work_mode) }}" class="nav-btn" style="background:#475569; color:white;">⬅️ Rudi</a>
+    </div>
+
     {% if can_create_docs %}
-    <form method="POST" action="{{ url_for('teachers_activity', tab='tab1', slide=2) }}" style="background:#eff6ff; padding:14px; border-radius:10px; border:1px solid #93c5fd; margin-bottom:16px;">
+    <form method="POST" action="{{ url_for('teachers_activity', tab='tab1', slide=2, wmode='teacher') }}" style="background:#eff6ff; padding:14px; border-radius:10px; border:1px solid #93c5fd; margin-bottom:16px;">
         <input type="hidden" name="action" value="create_auto_scheme">
         <input type="hidden" name="current_tab" value="tab1"><input type="hidden" name="current_slide" value="2">
         <h4 style="margin:0 0 10px; color:#1e3a8a;">⚡ Unda Azimio Jipya Kiotomatiki (Auto-Fill Safu 11 za TIE)</h4>
@@ -428,13 +446,14 @@ function showLauncherSub(idx) {
             <div><label class="lbl">2. Chagua Somo (Linajichuja kwa Kidato) *</label>
                 <select name="subject_id" id="schemeSubSel" required class="inp">
                     {% for s in all_subjects %}
-                    <option value="{{ s['id'] }}" data-code="{{ s['code'] }}">{{ s['code'] }} - {{ s['name'] }}</option>
+                    {% set f_allowed = sub_forms_map.get(s['id'], []) if sub_forms_map else [] %}
+                    <option value="{{ s['id'] }}" data-code="{{ s['code'] }}" data-forms="|{{ f_allowed|join('|') }}|">{{ s['code'] }} - {{ s['name'] }}</option>
                     {% endfor %}
                 </select>
             </div>
             <div><label class="lbl">Muhula (Term)</label>
                 <select name="term" class="inp">
-                    <option value="ALL">Terms I & II (Mwaka Mzima)</option>
+                    <option value="ALL">Terms I &amp; II (Mwaka Mzima)</option>
                     <option value="Term I">Term I</option><option value="Term II">Term II</option>
                 </select>
             </div>
@@ -444,6 +463,31 @@ function showLauncherSub(idx) {
     </form>
     {% endif %}
 <script>
+function filterSchemeSubjects() {
+    const fl = document.getElementById('schemeFormSel').value;
+    const subSel = document.getElementById('schemeSubSel');
+    if (!subSel) return;
+    const isAdmin = {{ 'true' if is_admin else 'false' }};
+    const oldOnly = ['011', '041', '061', '062', '036'];
+    const newOnly = ['043', '060', '065', '037'];
+    let firstValid = null;
+    Array.from(subSel.options).forEach(opt => {
+        const c = (opt.getAttribute('data-code') || '').trim();
+        const fStr = opt.getAttribute('data-forms') || '||';
+        let show = true;
+        if (fl === 'Form Four' && newOnly.includes(c)) show = false;
+        if (fl !== 'Form Four' && oldOnly.includes(c)) show = false;
+        if (!isAdmin && fStr !== '||' && !fStr.includes('|' + fl + '|')) show = false;
+        opt.style.display = show ? '' : 'none';
+        opt.disabled = !show;
+        if (show && !firstValid) firstValid = opt.value;
+    });
+    if (firstValid && subSel.options[subSel.selectedIndex]?.disabled) {
+        subSel.value = firstValid;
+    }
+}
+document.addEventListener('DOMContentLoaded', filterSchemeSubjects);
+</script>
 
 function filterSchemeSubjects() {
     const fl = document.getElementById('schemeFormSel').value;
