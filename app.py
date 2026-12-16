@@ -3877,15 +3877,24 @@ def teachers_activity():
     scope = get_user_scope(conn, sid)
 
     # Vuta masomo aliyopangiwa mwalimu husika na madarasa anayosimamia (Class Teacher)
-    tch_row = conn.execute("SELECT id FROM teachers WHERE school_id=? AND UPPER(full_name)=UPPER(?)", (sid, u_name)).fetchone()    
-    real_tid = int(tch_row['id']) if tch_row else uid
-    my_sub_rows = conn.execute("SELECT DISTINCT subject_id, form_level FROM teacher_subjects WHERE school_id=? AND (teacher_id=? OR teacher_id=?)", (sid, real_tid, uid)).fetchall()
+    u_rec = conn.execute("SELECT teacher_id, full_name FROM users WHERE id=?", (uid,)).fetchone()
+    real_tid = int(u_rec['teacher_id']) if (u_rec and u_rec['teacher_id']) else 0
+    if not real_tid:
+        tch_row = conn.execute("SELECT id FROM teachers WHERE school_id=? AND UPPER(TRIM(full_name))=UPPER(TRIM(?))", (sid, u_name)).fetchone()
+        real_tid = int(tch_row['id']) if tch_row else 0
+
+    my_sub_rows = conn.execute("SELECT DISTINCT subject_id, form_level FROM teacher_subjects WHERE school_id=? AND teacher_id=?", (sid, real_tid)).fetchall() if real_tid else []
     allowed_sub_ids = {int(r['subject_id']) for r in my_sub_rows}
     allowed_pairs = {(int(r['subject_id']), r['form_level']) for r in my_sub_rows}
-    class_tch_rows = conn.execute("SELECT DISTINCT form_level, stream FROM class_teachers WHERE school_id=? AND (teacher_id=? OR teacher_id=?)", (sid, real_tid, uid)).fetchall()
+    sub_forms_map = {}
+    for r in my_sub_rows:
+        sub_forms_map.setdefault(int(r['subject_id']), set()).add(r['form_level'])
+    class_tch_rows = conn.execute("SELECT DISTINCT form_level, stream FROM class_teachers WHERE school_id=? AND teacher_id=?", (sid, real_tid)).fetchall() if real_tid else []
     my_class_forms = {r['form_level'] for r in class_tch_rows}
-    can_create_docs = is_admin or (not is_leadership and len(allowed_sub_ids) > 0)
-
+    can_create_docs = is_admin or (len(allowed_sub_ids) > 0)
+    has_dual_role = is_leadership and (len(allowed_sub_ids) > 0 or len(my_class_forms) > 0)
+    work_mode = request.args.get('wmode', 'teacher' if (len(allowed_sub_ids) > 0 and not is_head_or_admin) else ('leader' if is_leadership else 'teacher'))
+    
     active_tab = request.args.get('tab', 'launcher')
     slide_no = int(request.args.get('slide') or 1)
     sel_scheme_id = int(request.args.get('scheme_id') or 0)
@@ -4746,7 +4755,8 @@ def teachers_activity():
                            sel_date=sel_date, day_str=day_str, audit_docs=audit_docs,
                            is_leadership=is_leadership, is_academic=is_academic,
                            is_head_or_admin=is_head_or_admin, is_admin=is_admin, can_create_docs=can_create_docs,
-                           allowed_sub_ids=allowed_sub_ids, reg_b_cnt=reg_b_cnt, reg_g_cnt=reg_g_cnt, msg=msg)
+                           allowed_sub_ids=allowed_sub_ids, reg_b_cnt=reg_b_cnt, reg_g_cnt=reg_g_cnt,sub_forms_map=sub_forms_map, has_dual_role=has_dual_role, work_mode=work_mode,
+                           msg=msg)
    
 #==============================================================================
 # SECTION YA 9: USER PROFILE, SMS GATEWAY, REPORTS, REPORT CARDS, RBAC & BACKUP
