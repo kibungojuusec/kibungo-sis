@@ -272,7 +272,7 @@
                 </td>
                     <td style="padding:7px; display:flex; gap:5px; flex-wrap:wrap;">
                         <a href="{{ url_for('teachers_activity', tab='tab1', slide=3, scheme_id=sc['id']) }}" class="nav-btn" style="padding:4px 9px; font-size:11px; background:#0284c7; color:white;">👁️ View</a>
-                        {% set can_del_sc = is_admin or (sc['status'] in ('DRAFT','RETURNED') and sc['teacher_id']==session.get('user_id') ) or (sc['status']=='SUBMITTED_ACADEMIC' and is_academic) or (sc['status'] in ('SUBMITTED_HEAD','APPROVED') and is_head_or_admin) %}
+                        {% set can_del_sc = is_admin or (work_mode=='teacher' and sc['status'] in ('DRAFT','RETURNED') and sc['teacher_id']==session.get('user_id')) or (work_mode=='leader' and is_head_or_admin and sc['status']=='SUBMITTED_HEAD') %}
                         {% if can_del_sc %}
                         <form method="POST" action="{{ url_for('teachers_activity', tab='launcher') }}" onsubmit="return confirm('Una uhakika unataka kufuta Scheme of Work hii?')" style="margin:0;">
                             <input type="hidden" name="action" value="delete_teacher_doc"><input type="hidden" name="current_tab" value="launcher"><input type="hidden" name="doc_type" value="scheme"><input type="hidden" name="doc_id" value="{{ sc['id'] }}">
@@ -308,7 +308,7 @@
 
 				   <td style="padding:7px; display:flex; gap:5px; flex-wrap:wrap;">
                         <a href="{{ url_for('teachers_activity', tab='tab2', slide=3, lp_id=lp['id']) }}" class="nav-btn" style="padding:4px 9px; font-size:11px; background:#0284c7; color:white;">👁️ View</a>
-                        {% set can_del_lp = is_admin or (lp['status'] in ('DRAFT','RETURNED') and lp['teacher_id']==session.get('user_id') ) or (lp['status']=='SUBMITTED_ACADEMIC' and is_academic) or (lp['status'] in ('SUBMITTED_HEAD','APPROVED') and is_head_or_admin) %}
+                        {% set can_del_lp = is_admin or (work_mode=='teacher' and lp['status'] in ('DRAFT','RETURNED') and lp['teacher_id']==session.get('user_id')) or (work_mode=='leader' and is_head_or_admin and lp['status']=='SUBMITTED_HEAD') %}
                         {% if can_del_lp %}
                         <form method="POST" action="{{ url_for('teachers_activity', tab='launcher') }}" onsubmit="return confirm('Una uhakika unataka kufuta Lesson Plan hii?')" style="margin:0;">
                             <input type="hidden" name="action" value="delete_teacher_doc"><input type="hidden" name="current_tab" value="launcher"><input type="hidden" name="doc_type" value="lp"><input type="hidden" name="doc_id" value="{{ lp['id'] }}">
@@ -338,7 +338,7 @@
                     <td style="padding:7px;"><span style="padding:2px 8px; border-radius:999px; font-size:10.5px; font-weight:bold; color:white; background:{{ '#16a34a' if cj['monitor_status']=='APPROVED' else ('#dc2626' if cj['monitor_status']=='RETURNED' else '#d97706') }};">{{ cj['monitor_status'] }}</span></td>
                     <td style="padding:7px; display:flex; gap:5px; flex-wrap:wrap;">
                         <a href="{{ url_for('teachers_activity', tab='tab3', form=cj['form_level'], stream=cj['stream'], date=cj['journal_date']) }}" class="nav-btn" style="padding:4px 9px; font-size:11px; background:#0284c7; color:white;">👁️ View</a>
-                        {% set can_del_cj = is_admin or (cj['monitor_status'] in ('DRAFT','RETURNED') and cj['teacher_id']==session.get('user_id') ) or (cj['monitor_status']=='SUBMITTED_ACADEMIC' and is_academic) or (cj['monitor_status'] in ('SUBMITTED_HEAD','APPROVED') and is_head_or_admin) %}
+                        {% set can_del_cj = is_admin or (work_mode=='teacher' and cj['monitor_status'] in ('DRAFT','RETURNED') and cj['teacher_id']==session.get('user_id')) or (work_mode=='leader' and is_head_or_admin and cj['monitor_status']=='SUBMITTED_HEAD') %}
                         {% if can_del_cj %}
                         <form method="POST" action="{{ url_for('teachers_activity', tab='launcher') }}" onsubmit="return confirm('Una uhakika unataka kufuta kipindi hiki?')" style="margin:0;">
                             <input type="hidden" name="action" value="delete_teacher_doc"><input type="hidden" name="current_tab" value="launcher"><input type="hidden" name="doc_type" value="journal"><input type="hidden" name="doc_id" value="{{ cj['id'] }}">
