@@ -3851,7 +3851,24 @@ def seed_tie_scheme_bank(conn):
 
 def generate_smart_scheme_rows(conn, sub_code, sub_name, form_level, term_filter='ALL'):
     from tie_full_syllabus import get_full_tie_topics
-    return get_full_tie_topics(sub_code, sub_name, form_level, term_filter)
+    c_str = str(sub_code or '').strip()
+    if form_level == 'Form Four' and c_str in ('043', '060', '065', '037'):
+        return []
+    if form_level != 'Form Four' and c_str in ('011', '041', '061', '062', '036'):
+        return []
+    res = get_full_tie_topics(c_str, sub_name, form_level, term_filter)
+    if not res and c_str == '037':
+        res = get_full_tie_topics('036', sub_name, form_level, term_filter)
+    if res:
+        return res
+    ref_yr = '2010' if form_level == 'Form Four' else '2023'
+    s_title = str(sub_name or 'SUBJECT').strip().title()
+    months = [('January','Week 2-4',6),('February','Week 1-4',8),('March','Week 1-4',8),('April','Week 1-4',6),('May','Week 1-3',6),('July','Week 1-4',8),('August','Week 1-4',8),('September','Week 1-4',8),('October','Week 1-4',6)]
+    if term_filter == 'Term I':
+        months = months[:5]
+    elif term_filter == 'Term II':
+        months = months[5:]
+    return [{'main_competence': f'Demonstrate mastery of {s_title} concepts (Competence {i})', 'specific_competence': f'{i}.1 Apply core {s_title} skills in real-life contexts ({form_level})', 'teaching_activities': f'Guide students through demonstration and practical tasks on {s_title} Topic {i}', 'learning_activities': f'Discuss in groups and perform practical exercises on {s_title} Topic {i}', 'specific_activities': f'Execute practical tasks under {s_title} competence {i}.1', 'month_name': m, 'week_no': w, 'periods_cnt': pd, 'methods': 'Brainstorming, Group discussion, Demonstration, Practical work', 'resources': f'TIE {s_title} {form_level} Textbook, Computer Lab, Charts', 'assessment_tools': 'Practical rubric, Observation checklist, Written quiz', 'references_txt': f'TIE ({ref_yr}). {s_title} for Secondary Schools {form_level}.'} for i,(m,w,pd) in enumerate(months, 1)]
 
 _TA_DDL_READY = False
 
@@ -3877,7 +3894,15 @@ def teachers_activity():
     scope = get_user_scope(conn, sid)
 
     # Vuta masomo aliyopangiwa mwalimu husika na madarasa anayosimamia (Class Teacher)
-    u_rec = conn.execute("SELECT teacher_id, full_name FROM users WHERE id=?", (uid,)).fetchone()
+    u_rec = conn.execute("SELECT teacher_id, full_name, role FROM users WHERE id=?", (uid,)).fetchone()
+    if u_rec and u_rec['role']:
+        session['role'] = u_rec['role']
+        u_roles = [r.strip() for r in str(u_rec['role']).upper().split(',')]
+        is_admin = any(r in ('ADMIN', 'SUPER_ADMIN') for r in u_roles)
+        is_head_or_admin = any(r in ('HEAD', 'MKUU', 'ADMIN', 'SUPER_ADMIN') for r in u_roles)
+        is_academic = ('ACADEMIC' in u_roles)
+        is_leadership = is_head_or_admin or is_academic
+
     real_tid = int(u_rec['teacher_id']) if (u_rec and u_rec['teacher_id']) else 0
     if not real_tid:
         tch_row = conn.execute("SELECT id FROM teachers WHERE school_id=? AND UPPER(TRIM(full_name))=UPPER(TRIM(?))", (sid, u_name)).fetchone()
@@ -3891,10 +3916,23 @@ def teachers_activity():
         sub_forms_map.setdefault(int(r['subject_id']), set()).add(r['form_level'])
     class_tch_rows = conn.execute("SELECT DISTINCT form_level, stream FROM class_teachers WHERE school_id=? AND teacher_id=?", (sid, real_tid)).fetchall() if real_tid else []
     my_class_forms = {r['form_level'] for r in class_tch_rows}
-    can_create_docs = is_admin or (len(allowed_sub_ids) > 0)
-    has_dual_role = is_leadership and (len(allowed_sub_ids) > 0 or len(my_class_forms) > 0)
-    work_mode = request.args.get('wmode', 'teacher' if (len(allowed_sub_ids) > 0 and not is_head_or_admin) else ('leader' if is_leadership else 'teacher'))
+
+    is_leader_any = is_leadership or (len(my_class_forms) > 0)
+    is_teacher_any = is_admin or (len(allowed_sub_ids) > 0)
+    has_dual_role = is_leader_any and (len(allowed_sub_ids) > 0)
+
+    req_wmode = request.args.get('wmode', '').strip().lower()
+    if req_wmode in ('teacher', 'leader'):
+        session['ta_work_mode'] = req_wmode
+    saved_wmode = session.get('ta_work_mode', '')
+    if saved_wmode in ('teacher', 'leader'):
+        work_mode = saved_wmode
+    else:
+        work_mode = 'teacher' if len(allowed_sub_ids) > 0 else ('leader' if is_leader_any else 'teacher')
     
+    view_as_leader = (work_mode == 'leader') and is_leader_any
+    can_create_docs = (work_mode == 'teacher') and is_teacher_any
+   
     active_tab = request.args.get('tab', 'launcher')
     slide_no = int(request.args.get('slide') or 1)
     sel_scheme_id = int(request.args.get('scheme_id') or 0)
@@ -3914,9 +3952,7 @@ def teachers_activity():
             fl = request.form.get('form_level', 'Form One')
             yr = request.form.get('academic_year', str(datetime.now().year))
             tm = request.form.get('term', 'ALL')
-            if is_leadership and not is_admin:
-                msg = "⛔ ZUIO LA MADARAKA: Mkuu wa Shule na Mtaaluma wanakagua na kuidhinisha tu; hawatengenezi Scheme of Work."
-            elif not is_admin and (sub_id, fl) not in allowed_pairs:
+            if not is_admin and (sub_id, fl) not in allowed_pairs:
                 msg = "⛔ ZUIO LA MADARAKA: Hujapangiwa kufundisha somo hili katika kidato hiki!"
             else:
                 confirm_dup_sc = request.form.get('confirm_dup', '0')
@@ -3963,7 +3999,7 @@ def teachers_activity():
                 if row_d:
                     st_val = row_d['st'] or 'DRAFT'
                     can_del = is_admin or (
-                        (st_val in ('DRAFT', 'RETURNED') and row_d['teacher_id'] == uid and not is_leadership) or
+                        (st_val in ('DRAFT', 'RETURNED') and row_d['teacher_id'] == uid ) or
                         (st_val == 'SUBMITTED_ACADEMIC' and is_academic) or
                         (st_val in ('SUBMITTED_HEAD', 'APPROVED') and is_head_or_admin)
                     )
@@ -3983,7 +4019,7 @@ def teachers_activity():
                 st_sc = sc_obj['status'] or 'DRAFT'
                 is_locked_sc = (st_sc == 'APPROVED')
                 can_edit_sc = is_admin or is_locked_sc or (
-                    (st_sc in ('DRAFT', 'RETURNED') and sc_obj['teacher_id'] == uid and not is_leadership) or
+                    (st_sc in ('DRAFT', 'RETURNED') and sc_obj['teacher_id'] == uid ) or
                     (st_sc == 'SUBMITTED_ACADEMIC' and is_academic) or
                     (st_sc == 'SUBMITTED_HEAD' and is_head_or_admin)
                 )
@@ -4151,7 +4187,7 @@ def teachers_activity():
             lp_obj = conn.execute("SELECT * FROM teacher_lesson_plans WHERE id=? AND school_id=?", (lp_id, sid)).fetchone()
             st_lp = (lp_obj['status'] or 'DRAFT') if lp_obj else 'DRAFT'
             can_edit_lp = is_admin or (
-                (st_lp in ('DRAFT', 'RETURNED') and lp_obj and lp_obj['teacher_id'] == uid and not is_leadership) or
+                (st_lp in ('DRAFT', 'RETURNED') and lp_obj and lp_obj['teacher_id'] == uid ) or
                 (st_lp == 'SUBMITTED_ACADEMIC' and is_academic) or
                 (st_lp == 'SUBMITTED_HEAD' and is_head_or_admin)
             )
@@ -4481,7 +4517,7 @@ def teachers_activity():
             j_date_ct = request.form.get('target_date', sel_date)
             fl_ct = request.form.get('form_level', sel_form)
             strm_ct = request.form.get('stream', sel_stream)
-            if fl_ct not in my_class_forms and not is_leadership:
+            if fl_ct not in my_class_forms :
                 msg = "⛔ ZUIO: Mwalimu wa darasa husika pekee ndiye anayeweza kuweka maoni ya darasa hili!"
             else:
                 ct_comm = request.form.get('monitor_remarks', '').strip() or 'Vipindi vimefundishwa vizuri.'
@@ -4631,11 +4667,14 @@ def teachers_activity():
     if not school_periods:
         school_periods = [{'period_no': i, 'start_time': '', 'end_time': ''} for i in range(1, 11)]
 
-    if is_leadership:
-        schemes_list = conn.execute("SELECT * FROM teacher_schemes WHERE school_id=? ORDER BY id DESC", (sid,)).fetchall()
-    elif my_class_forms:
-        ph_f = ','.join('?' for _ in my_class_forms)
-        schemes_list = conn.execute(f"SELECT * FROM teacher_schemes WHERE school_id=? AND (teacher_id=? OR form_level IN ({ph_f})) ORDER BY id DESC", (sid, uid, *my_class_forms)).fetchall()
+    if view_as_leader:
+        if is_leadership:
+            schemes_list = conn.execute("SELECT * FROM teacher_schemes WHERE school_id=? ORDER BY id DESC", (sid,)).fetchall()
+        elif my_class_forms:
+            ph_f = ','.join('?' for _ in my_class_forms)
+            schemes_list = conn.execute(f"SELECT * FROM teacher_schemes WHERE school_id=? AND (teacher_id=? OR form_level IN ({ph_f})) ORDER BY id DESC", (sid, uid, *my_class_forms)).fetchall()
+        else:
+            schemes_list = conn.execute("SELECT * FROM teacher_schemes WHERE school_id=? AND teacher_id=? ORDER BY id DESC", (sid, uid)).fetchall()
     else:
         schemes_list = conn.execute("SELECT * FROM teacher_schemes WHERE school_id=? AND teacher_id=? ORDER BY id DESC", (sid, uid)).fetchall()
 
@@ -4645,14 +4684,17 @@ def teachers_activity():
     scheme_rows = conn.execute("SELECT * FROM teacher_scheme_rows WHERE scheme_id=? ORDER BY row_order ASC", (sel_scheme_id,)).fetchall() if sel_scheme_id else []
     approved_schemes = [s for s in schemes_list if s['status'] == 'APPROVED' and (is_admin or int(s['subject_id']) in allowed_sub_ids)]
 
-    if is_leadership:
-        lesson_plans = conn.execute("SELECT * FROM teacher_lesson_plans WHERE school_id=? ORDER BY id DESC", (sid,)).fetchall()
-    elif my_class_forms:
-        ph_f = ','.join('?' for _ in my_class_forms)
-        lesson_plans = conn.execute(f"SELECT * FROM teacher_lesson_plans WHERE school_id=? AND (teacher_id=? OR form_level IN ({ph_f})) ORDER BY id DESC", (sid, uid, *my_class_forms)).fetchall()
+    if view_as_leader:
+        if is_leadership:
+            lesson_plans = conn.execute("SELECT * FROM teacher_lesson_plans WHERE school_id=? ORDER BY id DESC", (sid,)).fetchall()
+        elif my_class_forms:
+            ph_f = ','.join('?' for _ in my_class_forms)
+            lesson_plans = conn.execute(f"SELECT * FROM teacher_lesson_plans WHERE school_id=? AND (teacher_id=? OR form_level IN ({ph_f})) ORDER BY id DESC", (sid, uid, *my_class_forms)).fetchall()
+        else:
+            lesson_plans = conn.execute("SELECT * FROM teacher_lesson_plans WHERE school_id=? AND teacher_id=? ORDER BY id DESC", (sid, uid)).fetchall()
     else:
         lesson_plans = conn.execute("SELECT * FROM teacher_lesson_plans WHERE school_id=? AND teacher_id=? ORDER BY id DESC", (sid, uid)).fetchall()
-  
+
     if not sel_lp_id and lesson_plans:
         sel_lp_id = lesson_plans[0]['id']
     active_lp = next((lp for lp in lesson_plans if lp['id'] == sel_lp_id), None)
@@ -4694,19 +4736,23 @@ def teachers_activity():
     journal_entries = conn.execute("SELECT * FROM class_journals WHERE school_id=? AND journal_date=? AND form_level=? AND stream=? ORDER BY period_no ASC", (sid, sel_date, sel_form, sel_stream)).fetchall()
     logbook_entries = conn.execute("SELECT * FROM subject_logbooks WHERE school_id=? AND form_level=? ORDER BY id ASC", (sid, sel_form)).fetchall()
 
-    if is_leadership:
-        all_journals = conn.execute("SELECT * FROM class_journals WHERE school_id=? ORDER BY journal_date DESC, period_no ASC LIMIT 80", (sid,)).fetchall()
-        all_logbooks = conn.execute("SELECT * FROM subject_logbooks WHERE school_id=? ORDER BY id DESC LIMIT 80", (sid,)).fetchall()
-    elif my_class_forms:
-        ph_f = ','.join('?' for _ in my_class_forms)
-        all_journals = conn.execute(f"SELECT * FROM class_journals WHERE school_id=? AND (teacher_id=? OR form_level IN ({ph_f})) ORDER BY journal_date DESC, period_no ASC LIMIT 80", (sid, uid, *my_class_forms)).fetchall()
-        all_logbooks = conn.execute(f"SELECT * FROM subject_logbooks WHERE school_id=? AND (teacher_id=? OR form_level IN ({ph_f})) ORDER BY id DESC LIMIT 80", (sid, uid, *my_class_forms)).fetchall()
+    if view_as_leader:
+        if is_leadership:
+            all_journals = conn.execute("SELECT * FROM class_journals WHERE school_id=? ORDER BY journal_date DESC, period_no ASC LIMIT 80", (sid,)).fetchall()
+            all_logbooks = conn.execute("SELECT * FROM subject_logbooks WHERE school_id=? ORDER BY id DESC LIMIT 80", (sid,)).fetchall()
+        elif my_class_forms:
+            ph_f = ','.join('?' for _ in my_class_forms)
+            all_journals = conn.execute(f"SELECT * FROM class_journals WHERE school_id=? AND (teacher_id=? OR form_level IN ({ph_f})) ORDER BY journal_date DESC, period_no ASC LIMIT 80", (sid, uid, *my_class_forms)).fetchall()
+            all_logbooks = conn.execute(f"SELECT * FROM subject_logbooks WHERE school_id=? AND (teacher_id=? OR form_level IN ({ph_f})) ORDER BY id DESC LIMIT 80", (sid, uid, *my_class_forms)).fetchall()
+        else:
+            all_journals = conn.execute("SELECT * FROM class_journals WHERE school_id=? AND teacher_id=? ORDER BY journal_date DESC, period_no ASC LIMIT 80", (sid, uid)).fetchall()
+            all_logbooks = conn.execute("SELECT * FROM subject_logbooks WHERE school_id=? AND teacher_id=? ORDER BY id DESC LIMIT 80", (sid, uid)).fetchall()
     else:
         all_journals = conn.execute("SELECT * FROM class_journals WHERE school_id=? AND teacher_id=? ORDER BY journal_date DESC, period_no ASC LIMIT 80", (sid, uid)).fetchall()
         all_logbooks = conn.execute("SELECT * FROM subject_logbooks WHERE school_id=? AND teacher_id=? ORDER BY id DESC LIMIT 80", (sid, uid)).fetchall()
-
+   
     # Hesabu za Kisasa za Asilimia (%) za Maandalizi na Ufuatiliaji
-    target_sub_cnt = max(1, conn.execute("SELECT COUNT(DISTINCT subject_id || '-' || form_level) FROM teacher_subjects WHERE school_id=?", (sid,)).fetchone()[0] if is_leadership else len(allowed_pairs))
+    target_sub_cnt = max(1, conn.execute("SELECT COUNT(DISTINCT subject_id || '-' || form_level) FROM teacher_subjects WHERE school_id=?", (sid,)).fetchone()[0] if (view_as_leader and is_leadership) else len(allowed_pairs))
     sc_app_cnt = sum(1 for s in schemes_list if s['status'] == 'APPROVED')
     sc_pct = min(100, round((len(schemes_list) / target_sub_cnt) * 100)) if target_sub_cnt else 0
     lp_denom = max(1, len(all_journals), len(lesson_plans))
@@ -4717,7 +4763,7 @@ def teachers_activity():
     lb_pct = min(100, round((lb_done_cnt / max(1, len(all_logbooks))) * 100)) if all_logbooks else 0
 
     teacher_analytics = []
-    if is_leadership:
+    if view_as_leader and is_leadership:
         tch_all = conn.execute("SELECT id, full_name FROM teachers WHERE school_id=? ORDER BY full_name ASC", (sid,)).fetchall()
         for t_r in tch_all:
             tnm = t_r['full_name']
@@ -4729,20 +4775,20 @@ def teachers_activity():
             teacher_analytics.append({'name': tnm, 'schemes': t_sc, 'lps': t_lp, 'journals': t_cj, 'logbooks': t_lb, 'pct': t_score})
 
     audit_docs = []
-    if is_leadership:
+    if view_as_leader:
         for s in schemes_list[:10]:
-            audit_docs.append({'type': 'Scheme of Work', 'teacher': s['teacher_name'], 'detail': f"{s['subject_name']} ({s['form_level']})", 'status': s['status'], 'is_cust': int(s['is_customized'] or 0), 'url': url_for('teachers_activity', tab='tab1', slide=3, scheme_id=s['id'])})
+            audit_docs.append({'type': 'Scheme of Work', 'teacher': s['teacher_name'], 'detail': f"{s['subject_name']} ({s['form_level']})", 'status': s['status'], 'is_cust': int(s['is_customized'] or 0), 'url': url_for('teachers_activity', tab='tab1', slide=3, scheme_id=s['id'], wmode=work_mode)})
         for lp in lesson_plans[:10]:
-            audit_docs.append({'type': 'Lesson Plan', 'teacher': lp['teacher_name'], 'detail': f"{lp['subject_name']} ({lp['form_level']} {lp['stream']})", 'status': lp['status'], 'is_cust': int(lp['is_customized'] or 0), 'url': url_for('teachers_activity', tab='tab2', slide=3, lp_id=lp['id'])})
+            audit_docs.append({'type': 'Lesson Plan', 'teacher': lp['teacher_name'], 'detail': f"{lp['subject_name']} ({lp['form_level']} {lp['stream']})", 'status': lp['status'], 'is_cust': int(lp['is_customized'] or 0), 'url': url_for('teachers_activity', tab='tab2', slide=3, lp_id=lp['id'], wmode=work_mode)})
         for j in all_journals[:10]:
-            audit_docs.append({'type': 'Class Journal', 'teacher': j['teacher_name'], 'detail': f"{j['subject_name']} ({j['form_level']} {j['stream']}) - {j['journal_date']}", 'status': j['monitor_status'], 'is_cust': 1, 'url': url_for('teachers_activity', tab='tab3', form=j['form_level'], stream=j['stream'], date=j['journal_date'])})
+            audit_docs.append({'type': 'Class Journal', 'teacher': j['teacher_name'], 'detail': f"{j['subject_name']} ({j['form_level']} {j['stream']}) - {j['journal_date']}", 'status': j['monitor_status'], 'is_cust': 1, 'url': url_for('teachers_activity', tab='tab3', form=j['form_level'], stream=j['stream'], date=j['journal_date'], wmode=work_mode)})
         for lb in all_logbooks[:10]:
-            audit_docs.append({'type': 'Subject Log-Book', 'teacher': lb['teacher_name'], 'detail': f"{lb['subject_name']} ({lb['form_level']})", 'status': lb['status'], 'is_cust': 1, 'url': url_for('teachers_activity', tab='tab4', form=lb['form_level'])})
+            audit_docs.append({'type': 'Subject Log-Book', 'teacher': lb['teacher_name'], 'detail': f"{lb['subject_name']} ({lb['form_level']})", 'status': lb['status'], 'is_cust': 1, 'url': url_for('teachers_activity', tab='tab4', form=lb['form_level'], wmode=work_mode)})
 
     reg_b_cnt = conn.execute("SELECT COUNT(*) FROM students WHERE school_id=? AND form_level=? AND stream=? AND UPPER(COALESCE(gender,'')) IN ('M','MALE','ME','BOY','BOYS') AND COALESCE(status,'ACTIVE')='ACTIVE'", (sid, sel_form, sel_stream)).fetchone()[0]
     reg_g_cnt = conn.execute("SELECT COUNT(*) FROM students WHERE school_id=? AND form_level=? AND stream=? AND UPPER(COALESCE(gender,'')) IN ('F','FEMALE','KE','GIRL','GIRLS') AND COALESCE(status,'ACTIVE')='ACTIVE'", (sid, sel_form, sel_stream)).fetchone()[0]
     conn.close()
-    return render_template('teachers_activity.html', school=school,my_class_forms=my_class_forms, active_tab=active_tab, slide_no=slide_no,
+    return render_template('teachers_activity.html', school=school, my_class_forms=my_class_forms, active_tab=active_tab, slide_no=slide_no,
                            all_subjects=all_subjects, streams_list=streams_list,
                            school_periods=school_periods, weekly_journal_days=weekly_journal_days,
                            schemes_list=schemes_list, active_scheme=active_scheme, scheme_rows=scheme_rows,
@@ -4755,8 +4801,9 @@ def teachers_activity():
                            sel_date=sel_date, day_str=day_str, audit_docs=audit_docs,
                            is_leadership=is_leadership, is_academic=is_academic,
                            is_head_or_admin=is_head_or_admin, is_admin=is_admin, can_create_docs=can_create_docs,
-                           allowed_sub_ids=allowed_sub_ids, reg_b_cnt=reg_b_cnt, reg_g_cnt=reg_g_cnt,sub_forms_map=sub_forms_map, has_dual_role=has_dual_role, work_mode=work_mode,
-                           msg=msg)
+                           allowed_sub_ids=allowed_sub_ids, reg_b_cnt=reg_b_cnt, reg_g_cnt=reg_g_cnt,
+                           sub_forms_map=sub_forms_map, has_dual_role=has_dual_role, work_mode=work_mode,
+                           view_as_leader=view_as_leader, msg=msg)
    
 #==============================================================================
 # SECTION YA 9: USER PROFILE, SMS GATEWAY, REPORTS, REPORT CARDS, RBAC & BACKUP
@@ -5620,11 +5667,11 @@ def users_admin():
             msg = "Vyeo (Roles) na taarifa za mtumiaji vimesasishwa!"
 
         elif act == 'delete_user':
-            uid_del = request.form['del_user_id']
-            if str(uid_del) != str(session.get('user_id')):
-                conn.execute("DELETE FROM users WHERE id=? AND school_id=?", (uid_del, sid))
+            uid_del = int(request.form.get('del_user_id') or 0)
+            if uid_del and uid_del != int(session.get('user_id') or 0):
+                conn.execute("DELETE FROM users WHERE id=? AND school_id=?", (uid_del, int(sid)))
                 conn.commit()
-                msg = "Akaunti ya mtumiaji imefutwa."
+                msg = "🗑️ Akaunti ya mtumiaji imefutwa kabisa!"
 
         conn.close()
         return redirect(url_for('users_admin', msg=msg))

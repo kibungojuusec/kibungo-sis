@@ -93,13 +93,15 @@
                                 </label>
                                 {% endfor %}
                             </div>
-                            <div style="display:flex; gap:5px;">
+                             <div style="display:flex; gap:5px;">
                                 <input type="text" name="edit_password" placeholder="Nywila mpya (hiari)" style="margin:0; padding:4px 6px; font-size:11px;">
                                 <button type="submit" class="btn btn-success" style="padding:4px 10px; font-size:11px;">💾 Hifadhi</button>
                                 {% if u['id'] != session.get('user_id') %}
-                                <button type="submit" name="action" value="delete_user" onclick="this.form.innerHTML='<input type=hidden name=action value=delete_user><input type=hidden name=del_user_id value={{ u['id'] }}>'; return confirm('Futa akaunti hii?');" class="btn btn-danger">✖</button>
+                                <input type="hidden" name="del_user_id" value="{{ u['id'] }}">
+                                <button type="submit" name="action" value="delete_user" onclick="if(!confirm('⚠️ Futa kabisa akaunti ya {{ u['full_name'] }}?')) return false; this.form.querySelector('input[name=action]').value='delete_user';" class="btn btn-danger">✖</button>
                                 {% endif %}
                             </div>
+
                         </form>
                     </td>
                 </tr>

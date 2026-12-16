@@ -156,18 +156,18 @@
     {% endif %}
 
 {% if has_dual_role %}
-<div class="no-print" style="background:#fefce8; border:1.5px solid #ca8a04; padding:8px 14px; border-radius:10px; margin-bottom:10px; display:flex; flex-wrap:wrap; justify-content:space-between; align-items:center; gap:8px;">
+<div class="no-print" style="background:#fefce8; border:2px solid #ca8a04; padding:10px 14px; border-radius:10px; margin-bottom:10px; display:flex; flex-wrap:wrap; justify-content:space-between; align-items:center; gap:8px;">
     <div style="font-size:12.5px; color:#854d0e;">
-        <strong>🔄 Vyeo Vingi Vimetambuliwa:</strong> Chagua hali ya kazi unayofanya sasa:
+        <strong>🔄 Vyeo Vingi Vimetambuliwa:</strong> Chagua eneo la kufanyia kazi hapa:
     </div>
     <div style="display:flex; gap:8px; flex-wrap:wrap;">
-        <a href="{{ url_for('teachers_activity', tab=active_tab, slide=slide_no, wmode='teacher') }}"
-           style="padding:6px 13px; border-radius:7px; font-size:12px; font-weight:bold; text-decoration:none; {{ 'background:#1e3a8a; color:white;' if work_mode=='teacher' else 'background:white; color:#1e3a8a; border:1px solid #1e3a8a;' }}">
-            📝 1. Hali ya Mwalimu wa Somo (Jaza Scheme / Lesson Plan)
+        <a href="{{ url_for('teachers_activity', tab='launcher', wmode='teacher') }}"
+           style="padding:7px 14px; border-radius:7px; font-size:12px; font-weight:bold; text-decoration:none; {{ 'background:#1e3a8a; color:white;' if work_mode=='teacher' else 'background:white; color:#1e3a8a; border:1.5px solid #1e3a8a;' }}">
+            📝 1. INGIA KAMA MWALIMU WA SOMO HAPA
         </a>
-        <a href="{{ url_for('teachers_activity', tab=active_tab, slide=slide_no, wmode='leader') }}"
-           style="padding:6px 13px; border-radius:7px; font-size:12px; font-weight:bold; text-decoration:none; {{ 'background:#b45309; color:white;' if work_mode=='leader' else 'background:white; color:#b45309; border:1px solid #b45309;' }}">
-            🛡️ 2. Hali ya Ukaguzi &amp; Uongozi (Kagua / Approve)
+        <a href="{{ url_for('teachers_activity', tab='launcher', wmode='leader') }}"
+           style="padding:7px 14px; border-radius:7px; font-size:12px; font-weight:bold; text-decoration:none; {{ 'background:#b45309; color:white;' if work_mode=='leader' else 'background:white; color:#b45309; border:1.5px solid #b45309;' }}">
+            🛡️ 2. INGIA KAMA KIONGOZI HAPA
         </a>
     </div>
 </div>
@@ -207,10 +207,16 @@
 <div class="card-box">
     <div style="display:flex; flex-wrap:wrap; justify-content:space-between; align-items:center; gap:8px; border-bottom:1px solid #e2e8f0; padding-bottom:10px; margin-bottom:12px;">
         <div>
-            <h3 style="margin:0; color:#0f172a;">📊 Kituo Kikuu cha Nyaraka za Ufundishaji &amp; Takwimu</h3>
-            <span style="font-size:12px; color:#64748b;">
-                {% if is_leadership %}Wigo: <strong>Shule Nzima (Mkuu / Mtaaluma / Admin)</strong>{% else %}Wigo: <strong>Masomo Yako &amp; Darasa Lako</strong>{% endif %}
-            </span>
+            <h3 style="margin:0 0 6px 0; color:#0f172a; font-size:18px; letter-spacing:0.3px;">📊 KITUO CHA KUKUSANYA NYARAKA ZA UFUNDISHAJI NA TAKWIMU</h3>
+            {% if view_as_leader %}
+            <div style="display:inline-block; background:#fef3c7; border:1.5px solid #d97706; color:#92400e; padding:6px 14px; border-radius:8px; font-size:14px; font-weight:800;">
+                🛡️ WIGO: UMEINGIA KAMA KIONGOZI:- Hakiki taarifa na kuidhinisha maombi.
+            </div>
+            {% else %}
+            <div style="display:inline-block; background:#dbeafe; border:1.5px solid #1d4ed8; color:#1e3a8a; padding:6px 14px; border-radius:8px; font-size:14px; font-weight:800;">
+                📝 WIGO: UMEINGIA KAMA MWALIMU WA SOMO. Fanya majukumu yako
+            </div>
+            {% endif %}
         </div>
     </div>
 
@@ -244,7 +250,7 @@
         <button type="button" id="lsubBtn2" onclick="showLauncherSub(2)" class="nav-btn" style="font-size:12px;">📘 2. Lesson Plan ({{ lesson_plans|length }} | {{ lp_pct }}%)</button>
         <button type="button" id="lsubBtn3" onclick="showLauncherSub(3)" class="nav-btn" style="font-size:12px;">📓 3. Class Journal ({{ all_journals|length }} | {{ cj_pct }}%)</button>
         <button type="button" id="lsubBtn4" onclick="showLauncherSub(4)" class="nav-btn" style="font-size:12px;">📚 4. Subject Log-Book ({{ all_logbooks|length }} | {{ lb_pct }}%)</button>
-        {% if is_leadership and teacher_analytics %}
+        {% if view_as_leader and teacher_analytics %}
         <button type="button" id="lsubBtn5" onclick="showLauncherSub(5)" class="nav-btn" style="font-size:12px; background:#fefce8; border-color:#facc15; color:#854d0e;">📈 5. Uchambuzi wa Walimu ({{ teacher_analytics|length }})</button>
         {% endif %}
     </div>
@@ -266,7 +272,7 @@
                 </td>
                     <td style="padding:7px; display:flex; gap:5px; flex-wrap:wrap;">
                         <a href="{{ url_for('teachers_activity', tab='tab1', slide=3, scheme_id=sc['id']) }}" class="nav-btn" style="padding:4px 9px; font-size:11px; background:#0284c7; color:white;">👁️ View</a>
-                        {% set can_del_sc = is_admin or (sc['status'] in ('DRAFT','RETURNED') and sc['teacher_id']==session.get('user_id') and not is_leadership) or (sc['status']=='SUBMITTED_ACADEMIC' and is_academic) or (sc['status'] in ('SUBMITTED_HEAD','APPROVED') and is_head_or_admin) %}
+                        {% set can_del_sc = is_admin or (sc['status'] in ('DRAFT','RETURNED') and sc['teacher_id']==session.get('user_id') ) or (sc['status']=='SUBMITTED_ACADEMIC' and is_academic) or (sc['status'] in ('SUBMITTED_HEAD','APPROVED') and is_head_or_admin) %}
                         {% if can_del_sc %}
                         <form method="POST" action="{{ url_for('teachers_activity', tab='launcher') }}" onsubmit="return confirm('Una uhakika unataka kufuta Scheme of Work hii?')" style="margin:0;">
                             <input type="hidden" name="action" value="delete_teacher_doc"><input type="hidden" name="current_tab" value="launcher"><input type="hidden" name="doc_type" value="scheme"><input type="hidden" name="doc_id" value="{{ sc['id'] }}">
@@ -302,7 +308,7 @@
 
 				   <td style="padding:7px; display:flex; gap:5px; flex-wrap:wrap;">
                         <a href="{{ url_for('teachers_activity', tab='tab2', slide=3, lp_id=lp['id']) }}" class="nav-btn" style="padding:4px 9px; font-size:11px; background:#0284c7; color:white;">👁️ View</a>
-                        {% set can_del_lp = is_admin or (lp['status'] in ('DRAFT','RETURNED') and lp['teacher_id']==session.get('user_id') and not is_leadership) or (lp['status']=='SUBMITTED_ACADEMIC' and is_academic) or (lp['status'] in ('SUBMITTED_HEAD','APPROVED') and is_head_or_admin) %}
+                        {% set can_del_lp = is_admin or (lp['status'] in ('DRAFT','RETURNED') and lp['teacher_id']==session.get('user_id') ) or (lp['status']=='SUBMITTED_ACADEMIC' and is_academic) or (lp['status'] in ('SUBMITTED_HEAD','APPROVED') and is_head_or_admin) %}
                         {% if can_del_lp %}
                         <form method="POST" action="{{ url_for('teachers_activity', tab='launcher') }}" onsubmit="return confirm('Una uhakika unataka kufuta Lesson Plan hii?')" style="margin:0;">
                             <input type="hidden" name="action" value="delete_teacher_doc"><input type="hidden" name="current_tab" value="launcher"><input type="hidden" name="doc_type" value="lp"><input type="hidden" name="doc_id" value="{{ lp['id'] }}">
@@ -332,7 +338,7 @@
                     <td style="padding:7px;"><span style="padding:2px 8px; border-radius:999px; font-size:10.5px; font-weight:bold; color:white; background:{{ '#16a34a' if cj['monitor_status']=='APPROVED' else ('#dc2626' if cj['monitor_status']=='RETURNED' else '#d97706') }};">{{ cj['monitor_status'] }}</span></td>
                     <td style="padding:7px; display:flex; gap:5px; flex-wrap:wrap;">
                         <a href="{{ url_for('teachers_activity', tab='tab3', form=cj['form_level'], stream=cj['stream'], date=cj['journal_date']) }}" class="nav-btn" style="padding:4px 9px; font-size:11px; background:#0284c7; color:white;">👁️ View</a>
-                        {% set can_del_cj = is_admin or (cj['monitor_status'] in ('DRAFT','RETURNED') and cj['teacher_id']==session.get('user_id') and not is_leadership) or (cj['monitor_status']=='SUBMITTED_ACADEMIC' and is_academic) or (cj['monitor_status'] in ('SUBMITTED_HEAD','APPROVED') and is_head_or_admin) %}
+                        {% set can_del_cj = is_admin or (cj['monitor_status'] in ('DRAFT','RETURNED') and cj['teacher_id']==session.get('user_id') ) or (cj['monitor_status']=='SUBMITTED_ACADEMIC' and is_academic) or (cj['monitor_status'] in ('SUBMITTED_HEAD','APPROVED') and is_head_or_admin) %}
                         {% if can_del_cj %}
                         <form method="POST" action="{{ url_for('teachers_activity', tab='launcher') }}" onsubmit="return confirm('Una uhakika unataka kufuta kipindi hiki?')" style="margin:0;">
                             <input type="hidden" name="action" value="delete_teacher_doc"><input type="hidden" name="current_tab" value="launcher"><input type="hidden" name="doc_type" value="journal"><input type="hidden" name="doc_id" value="{{ cj['id'] }}">
@@ -363,7 +369,7 @@
                     <td style="padding:7px;"><span style="padding:2px 8px; border-radius:999px; font-size:10.5px; font-weight:bold; color:white; background:{{ '#16a34a' if lb['status']=='APPROVED' else ('#dc2626' if lb['status']=='RETURNED' else '#d97706') }};">{{ lb['status'] }}</span></td>
                     <td style="padding:7px; display:flex; gap:5px; flex-wrap:wrap;">
                         <a href="{{ url_for('teachers_activity', tab='tab4', form=lb['form_level'], view_only=1) }}" class="nav-btn" style="padding:4px 9px; font-size:11px; background:#0284c7; color:white;">👁️ View</a>
-                        {% set can_del_lb = is_admin or (lb['status'] in ('DRAFT','RETURNED','SUBMITTED') and lb['teacher_id']==session.get('user_id') and not is_leadership) or (lb['status']=='SUBMITTED_ACADEMIC' and is_academic) or (lb['status'] in ('SUBMITTED_HEAD','APPROVED') and is_head_or_admin) %}
+                        {% set can_del_lb = is_admin or (lb['status'] in ('DRAFT','RETURNED','SUBMITTED') and lb['teacher_id']==session.get('user_id') ) or (lb['status']=='SUBMITTED_ACADEMIC' and is_academic) or (lb['status'] in ('SUBMITTED_HEAD','APPROVED') and is_head_or_admin) %}
                         {% if can_del_lb %}
                         <form method="POST" action="{{ url_for('teachers_activity', tab='launcher') }}" onsubmit="return confirm('Una uhakika unataka kufuta rekodi hii ya Log-Book?')" style="margin:0;">
                             <input type="hidden" name="action" value="delete_teacher_doc"><input type="hidden" name="current_tab" value="launcher"><input type="hidden" name="doc_type" value="logbook"><input type="hidden" name="doc_id" value="{{ lb['id'] }}">
@@ -381,7 +387,7 @@
     </div>
  
     <!-- SUB-TAB 5: UCHAMBUZI WA TAKWIMU ZA WALIMU (KWA MKUU & MTAALUMA) -->
-    {% if is_leadership and teacher_analytics %}
+   {% if view_as_leader and teacher_analytics %}
     <div id="lsubPane5" style="display:none;">
         <table style="width:100%; border-collapse:collapse; font-size:12px;">
             <thead><tr style="background:#0f172a; color:white; text-align:left;"><th style="padding:7px;">Mwalimu</th><th>Schemes</th><th>Lesson Plans</th><th>Class Journal</th><th>Log-Book</th><th>Ufanisi (%)</th></tr></thead>
@@ -489,6 +495,7 @@ function filterSchemeSubjects() {
 document.addEventListener('DOMContentLoaded', filterSchemeSubjects);
 </script>
 
+<script>
 function filterSchemeSubjects() {
     const fl = document.getElementById('schemeFormSel').value;
     const subSel = document.getElementById('schemeSubSel');
@@ -547,7 +554,7 @@ document.addEventListener('DOMContentLoaded', filterSchemeSubjects);
             <h3 style="margin:0; color:#1e3a8a;">📋 SLIDE 2 / 3: {{ active_scheme['subject_code'] }} - {{ active_scheme['subject_name'] }} ({{ active_scheme['form_level'] }} — {{ active_scheme['academic_year'] }})</h3>
             <span style="font-size:12px; color:#475569;">Hali: <strong>{{ active_scheme['status'] }}</strong> {% if is_sc_locked %}— 🔒 <strong>Safu 11 zimefungwa; jaza REMARKS pekee.</strong>{% endif %}</span>
         </div>
-        {% if is_sc_locked and not is_leadership %}
+        {% if is_sc_locked  %}
         <form method="POST" action="{{ url_for('teachers_activity', tab='tab1', slide=2, scheme_id=active_scheme['id']) }}" style="margin:0;">
             <input type="hidden" name="action" value="request_scheme_unlock"><input type="hidden" name="current_tab" value="tab1"><input type="hidden" name="current_slide" value="2"><input type="hidden" name="scheme_id" value="{{ active_scheme['id'] }}">
             <button type="submit" style="background:#f59e0b; color:#0f172a; border:none; padding:7px 14px; border-radius:7px; font-weight:bold; font-size:12px; cursor:pointer;">🔔 Omba Kibali cha Marekebisho</button>
@@ -738,7 +745,7 @@ document.addEventListener('DOMContentLoaded', filterSchemeSubjects);
 <div class="card-box">
     <div style="display:flex; justify-content:space-between; align-items:center; border-bottom:1px solid #e2e8f0; padding-bottom:10px; margin-bottom:12px;">
         <h3 style="margin:0; color:#059669;">📘 SLIDE 1 / 3: Andalio la Somo (Lesson Plan — Preliminary)</h3>
-        href="{{ url_for('teachers_activity', tab='launcher', sub=2) }}"
+        <a href="{{ url_for('teachers_activity', tab='launcher') }}" class="nav-btn" style="background:#475569; color:white;">Rudi</a></div>
     </div>
 
     {% if not approved_schemes %}
@@ -1140,7 +1147,7 @@ document.addEventListener('DOMContentLoaded', filterSchemeSubjects);
             {% if ns_cj.has_head or ns_cj.all_app %}
             <button type="button" onclick="printLandscapeBook()" class="nav-btn" style="background:#0f172a; color:white;">🖨️ Print Class Journal (A4 Landscape)</button>
             {% endif %}
-            href="{{ url_for('teachers_activity', tab='launcher', sub=3) }}"
+            <a href="{{ url_for('teachers_activity', tab='launcher') }}" class="nav-btn" style="background:#475569; color:white;">Rudi</a></div>
 
         </div>
     </div>
@@ -1360,7 +1367,7 @@ function calcCjAttendance() {
         </div>
         <div style="display:flex; gap:8px;">
             <button type="button" onclick="printLandscapeBook()" class="nav-btn" style="background:#0f172a; color:white;">🖨️ Print Subject Log-Book (Landscape)</button>
-            href="{{ url_for('teachers_activity', tab='launcher', sub=4) }}"
+            <a href="{{ url_for('teachers_activity', tab='launcher') }}" class="nav-btn" style="background:#475569; color:white;">Rudi</a></div>
         </div>
     </div>
 
