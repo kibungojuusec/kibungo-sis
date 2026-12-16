@@ -158,10 +158,13 @@ class PgCursorWrapper:
     def fetchall(self): return [PgRow(r) for r in self._cur.fetchall()]
     @property
     def lastrowid(self):
+        if getattr(self, '_cached_lastrowid', None) is not None:
+            return self._cached_lastrowid
         try:
             r = self._cur.fetchone()
             return list(r.values())[0] if r else None
-        except Exception: return None
+        except Exception:
+            return None
 
 class PgConnWrapper:
     def __init__(self, pg_conn): self._conn, self._lastrowid = pg_conn, None
@@ -385,6 +388,19 @@ def register_school_public():
 
         if not (s_name and reg_no and head_user and len(head_pass) >= 4):
             err = "⚠️ Jaza taarifa zote muhimu (Jina la Shule, Namba ya Usajili, Username, na Password yenye herufi/namba 4+)."
+        if not (s_name and reg_no and head_user and len(head_pass) >= 4):
+            err = "⚠️ Jaza taarifa zote muhimu (Jina la Shule, Namba ya Usajili, Username, na Password yenye herufi/namba 4+)."
+        elif conn.execute("""
+            SELECT name FROM schools
+            WHERE UPPER(TRIM(COALESCE(reg_number,''))) IN (?,?)
+               OR (TRIM(COALESCE(necta_reg_no,''))!='' AND UPPER(TRIM(necta_reg_no)) IN (?,?))
+        """, (reg_no, necta_no, reg_no, necta_no)).fetchone():
+            dup_s = conn.execute("""
+                SELECT name FROM schools
+                WHERE UPPER(TRIM(COALESCE(reg_number,''))) IN (?,?)
+                   OR (TRIM(COALESCE(necta_reg_no,''))!='' AND UPPER(TRIM(necta_reg_no)) IN (?,?))
+            """, (reg_no, necta_no, reg_no, necta_no)).fetchone()
+            err = f"⚠️ Shule ya {dup_s['name']} (Reg: {reg_no} / NECTA: {necta_no}) TAYARI IMESAJILIWA kwenye mfumo!"
         elif conn.execute("SELECT id FROM users WHERE LOWER(username)=LOWER(?)", (head_user,)).fetchone():
             err = f"⚠️ Jina la mtumiaji (Username) '{head_user}' tayari linatumika! Chagua jingine."
         else:
@@ -3987,7 +4003,6 @@ def teachers_activity():
                             conn.commit()
                             sel_scheme_id, slide_no = new_sid, 2
                             msg = f"✅ Scheme of Work ya {sub_r['name']} ({fl}) imeundwa! Tafadhali hakiki kisha ubofye SAVE kabla ya kutuma."
-       
         elif act == 'delete_teacher_doc':
             doc_t = request.form.get('doc_type', '')
             doc_id = int(request.form.get('doc_id') or 0)
@@ -3999,18 +4014,18 @@ def teachers_activity():
                 if row_d:
                     st_val = row_d['st'] or 'DRAFT'
                     can_del = is_admin or (
-                        (st_val in ('DRAFT', 'RETURNED') and row_d['teacher_id'] == uid ) or
-                        (st_val == 'SUBMITTED_ACADEMIC' and is_academic) or
-                        (st_val in ('SUBMITTED_HEAD', 'APPROVED') and is_head_or_admin)
+                        (work_mode == 'teacher' and st_val in ('DRAFT', 'RETURNED') and row_d['teacher_id'] == uid) or
+                        (work_mode == 'leader' and is_head_or_admin and st_val == 'SUBMITTED_HEAD')
                     )
                     if can_del:
                         if doc_t == 'scheme':
                             conn.execute("DELETE FROM teacher_scheme_rows WHERE scheme_id=?", (doc_id,))
                         conn.execute(f"DELETE FROM {t_name} WHERE id=? AND school_id=?", (doc_id, sid))
                         conn.commit()
-                        msg = "🗑️ Nyaraka imefutwa kikamilifu katika ngazi husika!"
+                        msg = "🗑️ Nyaraka imefutwa kikamilifu!"
                     else:
-                        msg = f"🔒 ZUIO LA NGAZI ({st_val}): Nyaraka hii inaweza kufutwa na mamlaka ya ngazi iliyopo pekee!"
+                        msg = "🔒 ZUIO LA MADARAKA: Mtaaluma na Mwalimu wa Darasa hawaruhusiwi kufuta kazi za walimu wengine; Mkuu anafuta zilizotumwa kwake (SUBMITTED_HEAD) pekee!"
+     
 
         elif act == 'save_scheme_rows':
             sc_id = int(request.form.get('scheme_id') or 0)
@@ -4670,11 +4685,8 @@ def teachers_activity():
     if view_as_leader:
         if is_leadership:
             schemes_list = conn.execute("SELECT * FROM teacher_schemes WHERE school_id=? ORDER BY id DESC", (sid,)).fetchall()
-        elif my_class_forms:
-            ph_f = ','.join('?' for _ in my_class_forms)
-            schemes_list = conn.execute(f"SELECT * FROM teacher_schemes WHERE school_id=? AND (teacher_id=? OR form_level IN ({ph_f})) ORDER BY id DESC", (sid, uid, *my_class_forms)).fetchall()
         else:
-            schemes_list = conn.execute("SELECT * FROM teacher_schemes WHERE school_id=? AND teacher_id=? ORDER BY id DESC", (sid, uid)).fetchall()
+            schemes_list = []
     else:
         schemes_list = conn.execute("SELECT * FROM teacher_schemes WHERE school_id=? AND teacher_id=? ORDER BY id DESC", (sid, uid)).fetchall()
 
@@ -4687,11 +4699,8 @@ def teachers_activity():
     if view_as_leader:
         if is_leadership:
             lesson_plans = conn.execute("SELECT * FROM teacher_lesson_plans WHERE school_id=? ORDER BY id DESC", (sid,)).fetchall()
-        elif my_class_forms:
-            ph_f = ','.join('?' for _ in my_class_forms)
-            lesson_plans = conn.execute(f"SELECT * FROM teacher_lesson_plans WHERE school_id=? AND (teacher_id=? OR form_level IN ({ph_f})) ORDER BY id DESC", (sid, uid, *my_class_forms)).fetchall()
         else:
-            lesson_plans = conn.execute("SELECT * FROM teacher_lesson_plans WHERE school_id=? AND teacher_id=? ORDER BY id DESC", (sid, uid)).fetchall()
+            lesson_plans = []
     else:
         lesson_plans = conn.execute("SELECT * FROM teacher_lesson_plans WHERE school_id=? AND teacher_id=? ORDER BY id DESC", (sid, uid)).fetchall()
 
@@ -4722,7 +4731,7 @@ def teachers_activity():
             'head_name': first_rec.get('head_name', ''),
             'is_approved': (first_rec.get('monitor_status') == 'APPROVED')
         })
-
+   
     timetable_slots = conn.execute("""
         SELECT st.period_no, COALESCE(tp.start_time,'') || ' - ' || COALESCE(tp.end_time,'') AS time_range,
                COALESCE(sb.name, st.custom_label) AS sub_name, COALESCE(t.full_name,'') AS t_name
@@ -4742,15 +4751,14 @@ def teachers_activity():
             all_logbooks = conn.execute("SELECT * FROM subject_logbooks WHERE school_id=? ORDER BY id DESC LIMIT 80", (sid,)).fetchall()
         elif my_class_forms:
             ph_f = ','.join('?' for _ in my_class_forms)
-            all_journals = conn.execute(f"SELECT * FROM class_journals WHERE school_id=? AND (teacher_id=? OR form_level IN ({ph_f})) ORDER BY journal_date DESC, period_no ASC LIMIT 80", (sid, uid, *my_class_forms)).fetchall()
-            all_logbooks = conn.execute(f"SELECT * FROM subject_logbooks WHERE school_id=? AND (teacher_id=? OR form_level IN ({ph_f})) ORDER BY id DESC LIMIT 80", (sid, uid, *my_class_forms)).fetchall()
+            all_journals = conn.execute(f"SELECT * FROM class_journals WHERE school_id=? AND form_level IN ({ph_f}) ORDER BY journal_date DESC, period_no ASC LIMIT 80", (sid, *my_class_forms)).fetchall()
+            all_logbooks = []
         else:
-            all_journals = conn.execute("SELECT * FROM class_journals WHERE school_id=? AND teacher_id=? ORDER BY journal_date DESC, period_no ASC LIMIT 80", (sid, uid)).fetchall()
-            all_logbooks = conn.execute("SELECT * FROM subject_logbooks WHERE school_id=? AND teacher_id=? ORDER BY id DESC LIMIT 80", (sid, uid)).fetchall()
+            all_journals, all_logbooks = [], []
     else:
         all_journals = conn.execute("SELECT * FROM class_journals WHERE school_id=? AND teacher_id=? ORDER BY journal_date DESC, period_no ASC LIMIT 80", (sid, uid)).fetchall()
         all_logbooks = conn.execute("SELECT * FROM subject_logbooks WHERE school_id=? AND teacher_id=? ORDER BY id DESC LIMIT 80", (sid, uid)).fetchall()
-   
+    
     # Hesabu za Kisasa za Asilimia (%) za Maandalizi na Ufuatiliaji
     target_sub_cnt = max(1, conn.execute("SELECT COUNT(DISTINCT subject_id || '-' || form_level) FROM teacher_subjects WHERE school_id=?", (sid,)).fetchone()[0] if (view_as_leader and is_leadership) else len(allowed_pairs))
     sc_app_cnt = sum(1 for s in schemes_list if s['status'] == 'APPROVED')
