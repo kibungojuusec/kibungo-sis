@@ -120,7 +120,7 @@
                     <input type="hidden" name="subject_id" value="{{ ds[1] }}"><input type="hidden" name="form_level" value="{{ ds[2] }}"><input type="hidden" name="academic_year" value="{{ ds[3] }}"><input type="hidden" name="term" value="{{ ds[4] }}">
                     <button type="submit" style="background:#16a34a; color:white; border:none; padding:7px 14px; border-radius:7px; font-weight:bold; cursor:pointer;">✅ Ndiyo, Tengeneza Tena</button>
                 </form>
-                <a href="{{ url_for('teachers_activity', tab='tab1', slide=1) }}" class="nav-btn" style="background:#dc2626; color:white;">❌ Ghairi</a>
+                <a href="{{ url_for('teachers_activity', tab='tab1', slide=3, scheme_id=active_scheme['id']) if is_sc_locked else url_for('teachers_activity', tab='tab1', slide=1) }}" class="nav-btn" style="background:#dc2626; color:white;">❌ Ghairi</a>
             </div>
         </div>
         {% elif msg.startswith('DUP_LP_90|') %}
@@ -177,7 +177,7 @@
     <div style="font-size:16px; font-weight:bold;">📚 TEACHER'S ACTIVITY (TIE CBC) — {{ school['name'] }}</div>
     <div style="display:flex; flex-wrap:wrap; gap:6px;">
         <a href="{{ url_for('teachers_activity', tab='launcher') }}" class="nav-btn {% if active_tab == 'launcher' %}active{% endif %}">🏠 ACTIVITIES SAMMARY(All 4-TABS)</a>
-        <a href="{{ url_for('teachers_activity', tab='tab1', slide=1) }}" class="nav-btn {% if active_tab == 'tab1' %}active{% endif %}">1. Scheme of Work</a>
+        <a href="{{ url_for('teachers_activity', tab='tab1', slide=3, scheme_id=active_scheme['id']) if is_sc_locked else url_for('teachers_activity', tab='tab1', slide=1) }}" class="nav-btn {% if active_tab == 'tab1' %}active{% endif %}">1. Scheme of Work</a>
         <a href="{{ url_for('teachers_activity', tab='tab2', slide=1) }}" class="nav-btn {% if active_tab == 'tab2' %}active{% endif %}">2. Lesson Plan</a>
         <a href="{{ url_for('teachers_activity', tab='tab3') }}" class="nav-btn {% if active_tab == 'tab3' %}active{% endif %}">3. Class Journal</a>
         <a href="{{ url_for('teachers_activity', tab='tab4') }}" class="nav-btn {% if active_tab == 'tab4' %}active{% endif %}">4. Subject Log Book</a>
@@ -622,14 +622,17 @@ document.addEventListener('DOMContentLoaded', filterSchemeSubjects);
                         <td style="padding:4px; border:1px solid #cbd5e1;"><textarea name="rs_{{ r['id'] }}" rows="3" {% if is_sc_locked %}readonly{% endif %} class="inp">{{ r['resources'] }}</textarea></td>
                         <td style="padding:4px; border:1px solid #cbd5e1;"><textarea name="as_{{ r['id'] }}" rows="3" {% if is_sc_locked %}readonly{% endif %} class="inp">{{ r['assessment_tools'] }}</textarea></td>
                         <td style="padding:4px; border:1px solid #cbd5e1;"><textarea name="rf_{{ r['id'] }}" rows="3" {% if is_sc_locked %}readonly{% endif %} class="inp">{{ r['references_txt'] }}</textarea></td>
-                        <td style="padding:4px; border:1px solid #cbd5e1; background:#fffbeb;"><textarea name="remarks_{{ r['id'] }}" rows="3" placeholder="Jaza baada ya kufundisha..." class="inp" style="background:#fffbeb; border-color:#f59e0b;">{{ r['remarks'] }}</textarea></td>
-                    </tr>
+                        {% set rem_locked = (is_sc_locked and (r['remarks'] or '').strip() != '') or view_as_leader %}
+                        <td style="padding:4px; border:1px solid #cbd5e1; background:{{ '#f1f5f9' if rem_locked else '#fffbeb' }};">
+                            <textarea name="remarks_{{ r['id'] }}" rows="3" placeholder="{{ 'Imehifadhiwa (Imefungwa)' if rem_locked else 'Jaza baada ya kufundisha...' }}" {% if rem_locked %}readonly{% endif %} class="inp" style="background:{{ '#f1f5f9' if rem_locked else '#fffbeb' }}; border-color:{{ '#94a3b8' if rem_locked else '#f59e0b' }}; {{ 'color:#334155; cursor:not-allowed;' if rem_locked else '' }}">{{ r['remarks'] }}</textarea>
+                        </td>
+					</tr>
                     {% endfor %}
                 </tbody>
             </table>
         </div>
         <div class="wizard-bar">
-            <a href="{{ url_for('teachers_activity', tab='tab1', slide=1) }}" class="nav-btn">⬅️ Back</a>
+            <a href="{{ url_for('teachers_activity', tab='tab1', slide=3, scheme_id=active_scheme['id']) if is_sc_locked else url_for('teachers_activity', tab='tab1', slide=1) }}" class="nav-btn">⬅️ Back</a>
             {% set sc_save_bg = '#16a34a' if active_scheme['is_saved'] else '#0284c7' %}
             {% set sc_save_lbl = '✅ Imehifadhiwa (Save Tena)' if active_scheme['is_saved'] else '💾 Save Mabadiliko / Remarks' %}
             <button type="submit" style="background:{{ sc_save_bg }}; color:white; border:none; padding:9px 20px; border-radius:8px; font-weight:bold; cursor:pointer;">{{ sc_save_lbl }}</button>
@@ -659,10 +662,10 @@ document.addEventListener('DOMContentLoaded', filterSchemeSubjects);
         <h3 style="margin:0; color:#1e3a8a;">👁️ SLIDE 3 / 3: Preview &amp; Uidhinishaji ({{ active_scheme['status'] }})</h3>
         <div style="display:flex; flex-wrap:wrap; gap:6px; align-items:center;">
             {% if active_scheme['teacher_id'] == session.get('user_id') or is_admin %}
-                {% if active_scheme['status'] in ('DRAFT', 'RETURNED') or is_admin %}
+                {% if work_mode == 'teacher' and active_scheme['teacher_id'] == session.get('user_id') and active_scheme['status'] in ('DRAFT', 'RETURNED') %}
                 <a href="{{ url_for('teachers_activity', tab='tab1', slide=2, scheme_id=active_scheme['id']) }}" class="nav-btn" style="background:#0284c7; color:white;">✏️ Edit Scheme</a>
-                {% elif active_scheme['status'] == 'APPROVED' %}
-                <a href="{{ url_for('teachers_activity', tab='tab1', slide=2, scheme_id=active_scheme['id']) }}" class="nav-btn" style="background:#f59e0b; color:#0f172a;">🔔 Omba Kibali / Jaza Remarks</a>
+                {% elif work_mode == 'teacher' and active_scheme['teacher_id'] == session.get('user_id') and active_scheme['status'] == 'APPROVED' %}
+                {% if request.args.get('edit_remarks') == '1' %}<a href="{{ url_for('teachers_activity', tab='tab1', slide=3, scheme_id=active_scheme['id']) }}" class="nav-btn" style="background:#475569; color:white;">Funga Ujazaji Remarks</a>{% else %}<a href="{{ url_for('teachers_activity', tab='tab1', slide=3, scheme_id=active_scheme['id'], edit_remarks=1) }}" class="nav-btn" style="background:#f59e0b; color:#0f172a;">📝 Jaza Remarks</a>{% endif %}
                 {% endif %}
             {% endif %}
 		
@@ -704,6 +707,8 @@ document.addEventListener('DOMContentLoaded', filterSchemeSubjects);
         <div style="font-size:10.5pt; font-weight:bold;">SUBJECT: {{ active_scheme['subject_code'] }} - {{ active_scheme['subject_name'] }} | CLASS: {{ active_scheme['form_level'] }} | TEACHER: {{ active_scheme['teacher_name'] }}</div>
     </div>
 
+    {% set edit_rem_s3 = (request.args.get('edit_remarks') == '1' and work_mode == 'teacher' and active_scheme['teacher_id'] == session.get('user_id') and active_scheme['status'] == 'APPROVED') %}
+    {% if edit_rem_s3 %}<form method="POST" action="{{ url_for('teachers_activity', tab='tab1', slide=3, scheme_id=active_scheme['id']) }}"><input type="hidden" name="action" value="save_scheme_rows"><input type="hidden" name="current_tab" value="tab1"><input type="hidden" name="current_slide" value="3"><input type="hidden" name="scheme_id" value="{{ active_scheme['id'] }}"><div class="no-print" style="background:#fef3c7; border:1.5px solid #d97706; padding:8px 12px; border-radius:8px; margin-bottom:8px; display:flex; justify-content:space-between; align-items:center;"><span style="font-size:12px; font-weight:bold; color:#92400e;">Jaza safu tupu za REMARKS kisha ubofye Save (Zilizokwisha hifadhiwa zimefungwa):</span><button type="submit" style="background:#16a34a; color:white; border:none; padding:7px 16px; border-radius:7px; font-weight:bold; cursor:pointer;">Save Remarks</button></div>{% endif %}
     <table id="schemePrintTable" style="width:100%; min-height:152mm; border-collapse:collapse; font-size:11px; line-height:1.35;">
         <thead><tr>
             {% if active_scheme['form_level'] == 'Form Four' %}
@@ -732,13 +737,14 @@ document.addEventListener('DOMContentLoaded', filterSchemeSubjects);
                 <td style="border:1px solid #000; padding:6px;">{{ r['resources'] }}</td>
                 <td style="border:1px solid #000; padding:6px;">{{ r['assessment_tools'] }}</td>
                 <td style="border:1px solid #000; padding:6px;">{{ r['references_txt'] }}</td>
-                <td style="border:1px solid #000; padding:6px;">{{ r['remarks'] }}</td>
+                <td style="border:1px solid #000; padding:6px;">{% if edit_rem_s3 and not (r['remarks'] or '').strip() %}<input type="hidden" name="row_ids" value="{{ r['id'] }}"><textarea name="remarks_{{ r['id'] }}" rows="2" placeholder="Jaza remarks..." style="width:100%; min-width:120px; border:1.5px solid #d97706; background:#fffbeb; border-radius:4px; padding:4px; font-size:11px;"></textarea>{% else %}{{ r['remarks'] }}{% endif %}</td>
             </tr>
    
             {% endif %}
             {% endfor %}
         </tbody>
     </table>
+    {% if edit_rem_s3 %}<div class="no-print" style="text-align:right; margin-top:10px;"><button type="submit" style="background:#16a34a; color:white; border:none; padding:9px 20px; border-radius:8px; font-weight:bold; cursor:pointer;">Save Remarks</button></div></form>{% endif %}
 
     <script>
     document.addEventListener('DOMContentLoaded', function() {
