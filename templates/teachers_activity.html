@@ -369,7 +369,7 @@
                     <td style="padding:7px;"><span style="padding:2px 8px; border-radius:999px; font-size:10.5px; font-weight:bold; color:white; background:{{ '#16a34a' if lb['status']=='APPROVED' else ('#dc2626' if lb['status']=='RETURNED' else '#d97706') }};">{{ lb['status'] }}</span></td>
                     <td style="padding:7px; display:flex; gap:5px; flex-wrap:wrap;">
                         <a href="{{ url_for('teachers_activity', tab='tab4', form=lb['form_level'], view_only=1) }}" class="nav-btn" style="padding:4px 9px; font-size:11px; background:#0284c7; color:white;">👁️ View</a>
-                        {% set can_del_lb = is_admin or (lb['status'] in ('DRAFT','RETURNED','SUBMITTED') and lb['teacher_id']==session.get('user_id') ) or (lb['status']=='SUBMITTED_ACADEMIC' and is_academic) or (lb['status'] in ('SUBMITTED_HEAD','APPROVED') and is_head_or_admin) %}
+                        {% set can_del_lb = is_admin or (work_mode=='teacher' and lb['status'] in ('DRAFT','RETURNED','SUBMITTED') and lb['teacher_id']==session.get('user_id')) or (work_mode=='leader' and is_head_or_admin and lb['status']=='SUBMITTED_HEAD') %}
                         {% if can_del_lb %}
                         <form method="POST" action="{{ url_for('teachers_activity', tab='launcher') }}" onsubmit="return confirm('Una uhakika unataka kufuta rekodi hii ya Log-Book?')" style="margin:0;">
                             <input type="hidden" name="action" value="delete_teacher_doc"><input type="hidden" name="current_tab" value="launcher"><input type="hidden" name="doc_type" value="logbook"><input type="hidden" name="doc_id" value="{{ lb['id'] }}">
@@ -669,26 +669,26 @@ document.addEventListener('DOMContentLoaded', filterSchemeSubjects);
             {% if active_scheme['status'] in ('SUBMITTED_HEAD', 'APPROVED') %}
             <button type="button" onclick="printSchemeBook()" class="nav-btn" style="background:#0f172a; color:white;">🖨️ Print Scheme (A4 Landscape)</button>
             {% endif %}
-            {% if active_scheme['status'] in ('DRAFT', 'RETURNED') %}
+            {% if work_mode == 'teacher' and active_scheme['teacher_id'] == session.get('user_id') and active_scheme['status'] in ('DRAFT', 'RETURNED') %}
             <form method="POST" action="{{ url_for('teachers_activity', tab='tab1', slide=3, scheme_id=active_scheme['id']) }}" style="margin:0;">
                 <input type="hidden" name="action" value="submit_scheme_academic"><input type="hidden" name="current_tab" value="tab1"><input type="hidden" name="current_slide" value="3"><input type="hidden" name="scheme_id" value="{{ active_scheme['id'] }}">
                 <button type="button" onclick="certifyDoc(this, 'scSubBtn')" style="background:#dc2626; color:white; border:none; padding:7px 13px; border-radius:7px; font-weight:bold; cursor:pointer;">⚠️ Nimejiridhisha (Bofya)</button>
                 <button type="submit" id="scSubBtn" disabled style="background:#94a3b8; color:white; border:none; padding:7px 13px; border-radius:7px; font-weight:bold; cursor:not-allowed;">📤 Tuma kwa Mtaaluma</button>
             </form>
             {% endif %}
-            {% if is_leadership and active_scheme['status'] == 'SUBMITTED_ACADEMIC' %}
+            {% if view_as_leader and is_academic and active_scheme['status'] == 'SUBMITTED_ACADEMIC' %}
             <form method="POST" action="{{ url_for('teachers_activity', tab='tab1', slide=3, scheme_id=active_scheme['id']) }}" style="margin:0;">
                 <input type="hidden" name="action" value="academic_forward_scheme"><input type="hidden" name="current_tab" value="tab1"><input type="hidden" name="current_slide" value="3"><input type="hidden" name="scheme_id" value="{{ active_scheme['id'] }}">
                 <button type="submit" style="background:#0284c7; color:white; border:none; padding:7px 13px; border-radius:7px; font-weight:bold; cursor:pointer;">✅ Tuma kwa Mkuu</button>
             </form>
             {% endif %}
-            {% if is_head_or_admin and active_scheme['status'] in ('SUBMITTED_HEAD', 'SUBMITTED_ACADEMIC') %}
+            {% if view_as_leader and is_head_or_admin and active_scheme['status'] == 'SUBMITTED_HEAD' %}
             <form method="POST" action="{{ url_for('teachers_activity', tab='tab1', slide=3, scheme_id=active_scheme['id']) }}" style="margin:0;">
                 <input type="hidden" name="action" value="head_approve_scheme"><input type="hidden" name="current_tab" value="tab1"><input type="hidden" name="current_slide" value="3"><input type="hidden" name="scheme_id" value="{{ active_scheme['id'] }}">
                 <button type="submit" style="background:#16a34a; color:white; border:none; padding:7px 15px; border-radius:7px; font-weight:bold; cursor:pointer;">🏆 Mkuu: Approve</button>
             </form>
             {% endif %}
-            {% if is_leadership and active_scheme['status'] in ('SUBMITTED_ACADEMIC', 'SUBMITTED_HEAD', 'APPROVED') %}
+            {% if view_as_leader and ((is_academic and active_scheme['status'] == 'SUBMITTED_ACADEMIC') or (is_head_or_admin and active_scheme['status'] in ('SUBMITTED_HEAD', 'APPROVED'))) %}
             <form method="POST" action="{{ url_for('teachers_activity', tab='tab1', slide=3, scheme_id=active_scheme['id']) }}" style="display:flex; gap:4px; margin:0;">
                 <input type="hidden" name="action" value="rollback_scheme"><input type="hidden" name="current_tab" value="tab1"><input type="hidden" name="current_slide" value="3"><input type="hidden" name="scheme_id" value="{{ active_scheme['id'] }}">
                 <input type="text" name="rollback_reason" placeholder="Sababu ya Roll Back..." required class="inp" style="width:155px; padding:5px 8px;">
@@ -939,10 +939,10 @@ document.addEventListener('DOMContentLoaded', filterSchemeSubjects);
         <h3 style="margin:0; color:#059669;">👁️ SLIDE 3 / 3: Preview &amp; Uidhinishaji ({{ active_lp['status'] }})</h3>
         <div style="display:flex; flex-wrap:wrap; gap:6px; align-items:center;">
             {% if active_lp['teacher_id'] == session.get('user_id') or is_admin %}
-                {% if active_lp['status'] in ('DRAFT', 'RETURNED') or is_admin %}
+                {% if work_mode == 'teacher' and active_lp['teacher_id'] == session.get('user_id') and active_lp['status'] in ('DRAFT', 'RETURNED') %}
                 <a href="{{ url_for('teachers_activity', tab='tab2', slide=2, lp_id=active_lp['id']) }}" class="nav-btn" style="background:#0284c7; color:white;">✏️ Edit Lesson Plan</a>
                 {% endif %}
-                {% if not active_lp['is_signed'] %}
+                {% if work_mode == 'teacher' and active_lp['teacher_id'] == session.get('user_id') and not active_lp['is_signed'] %}
                 <form method="POST" action="{{ url_for('teachers_activity', tab='tab2', slide=3, lp_id=active_lp['id']) }}" style="margin:0;">
                     <input type="hidden" name="action" value="teacher_sign_lp"><input type="hidden" name="current_tab" value="tab2"><input type="hidden" name="current_slide" value="3"><input type="hidden" name="lp_id" value="{{ active_lp['id'] }}">
                     <button type="submit" style="background:#0d9488; color:white; border:none; padding:7px 13px; border-radius:7px; font-weight:bold; cursor:pointer;">✍️ Saini Lesson Plan</button>
@@ -958,19 +958,19 @@ document.addEventListener('DOMContentLoaded', filterSchemeSubjects);
             <button type="button" onclick="printSingleLessonPlan()" class="nav-btn" style="background:#0f172a; color:white;">🖨️ Print Lesson Plan (1 Page)</button>
             <button type="button" onclick="printLessonPlanBooklet()" class="nav-btn" style="background:#6d28d9; color:white;">📚 Print Booklet</button>
             {% endif %}
-            {% if is_leadership and active_lp['status'] == 'SUBMITTED_ACADEMIC' %}
+            {% if view_as_leader and is_academic and active_lp['status'] == 'SUBMITTED_ACADEMIC' %}
             <form method="POST" action="{{ url_for('teachers_activity', tab='tab2', slide=3, lp_id=active_lp['id']) }}" style="margin:0;">
                 <input type="hidden" name="action" value="academic_forward_lp"><input type="hidden" name="current_tab" value="tab2"><input type="hidden" name="current_slide" value="3"><input type="hidden" name="lp_id" value="{{ active_lp['id'] }}">
                 <button type="submit" style="background:#0284c7; color:white; border:none; padding:7px 13px; border-radius:7px; font-weight:bold; cursor:pointer;">✅ Tuma kwa Mkuu</button>
             </form>
             {% endif %}
-            {% if is_head_or_admin and active_lp['status'] in ('SUBMITTED_HEAD', 'SUBMITTED_ACADEMIC') %}
+            {% if view_as_leader and is_head_or_admin and active_lp['status'] == 'SUBMITTED_HEAD' %}
             <form method="POST" action="{{ url_for('teachers_activity', tab='tab2', slide=3, lp_id=active_lp['id']) }}" style="margin:0;">
                 <input type="hidden" name="action" value="head_approve_lp"><input type="hidden" name="current_tab" value="tab2"><input type="hidden" name="current_slide" value="3"><input type="hidden" name="lp_id" value="{{ active_lp['id'] }}">
                 <button type="submit" style="background:#16a34a; color:white; border:none; padding:7px 15px; border-radius:7px; font-weight:bold; cursor:pointer;">🏆 Mkuu: Approve &amp; Funga</button>
             </form>
             {% endif %}
-            {% if is_leadership and active_lp['status'] in ('SUBMITTED_ACADEMIC', 'SUBMITTED_HEAD', 'APPROVED') %}
+            {% if view_as_leader and ((is_academic and active_lp['status'] == 'SUBMITTED_ACADEMIC') or (is_head_or_admin and active_lp['status'] in ('SUBMITTED_HEAD', 'APPROVED'))) %}
             <form method="POST" action="{{ url_for('teachers_activity', tab='tab2', slide=3, lp_id=active_lp['id']) }}" style="display:flex; gap:4px; margin:0;">
                 <input type="hidden" name="action" value="rollback_lp"><input type="hidden" name="current_tab" value="tab2"><input type="hidden" name="current_slide" value="3"><input type="hidden" name="lp_id" value="{{ active_lp['id'] }}">
                 <input type="text" name="rollback_reason" placeholder="Sababu ya Roll Back..." required class="inp" style="width:155px; padding:5px 8px;">
@@ -1238,7 +1238,7 @@ document.addEventListener('DOMContentLoaded', filterSchemeSubjects);
                 <button type="submit" style="background:#ea580c; color:white; border:none; padding:7px 14px; border-radius:7px; font-weight:bold; cursor:pointer;">📤 Tuma kwa Mwalimu wa Darasa</button>
             </form>
             {% endif %}
-            {% if ns_cj.any_row and (sel_form in my_class_forms or is_leadership) and not ns_cj.all_app %}
+            {% if view_as_leader and ns_cj.any_row and (sel_form in my_class_forms or is_leadership) and not ns_cj.all_app %}
             <form method="POST" action="{{ url_for('teachers_activity', tab='tab3', form=sel_form, stream=sel_stream, date=sel_date) }}" style="display:flex; gap:5px; align-items:center; margin:0;">
                 <input type="hidden" name="action" value="class_teacher_comment_journal"><input type="hidden" name="current_tab" value="tab3"><input type="hidden" name="target_date" value="{{ sel_date }}"><input type="hidden" name="form_level" value="{{ sel_form }}"><input type="hidden" name="stream" value="{{ sel_stream }}">
                 <input type="text" name="monitor_remarks" value="{{ ns_cj.first_rec['monitor_remarks'] if ns_cj.first_rec else '' }}" placeholder="Comment ya Mwalimu wa Darasa..." required class="inp" style="width:210px;">
@@ -1247,7 +1247,7 @@ document.addEventListener('DOMContentLoaded', filterSchemeSubjects);
                 <button type="submit" style="background:{{ ct_btn_bg }}; color:white; border:none; padding:7px 13px; border-radius:7px; font-weight:bold; cursor:pointer;">{{ ct_btn_lbl }}</button>
             </form>
             {% endif %}
-            {% if ns_cj.any_row and (sel_form in my_class_forms or is_leadership) and not ns_cj.has_draft %}
+            {% if view_as_leader and ns_cj.any_row and (sel_form in my_class_forms or is_leadership) and not ns_cj.has_draft %}
             <form method="POST" action="{{ url_for('teachers_activity', tab='tab3', form=sel_form, stream=sel_stream, date=sel_date) }}" style="display:flex; gap:4px; margin:0;">
                 <input type="hidden" name="action" value="rollback_journal"><input type="hidden" name="current_tab" value="tab3"><input type="hidden" name="target_date" value="{{ sel_date }}"><input type="hidden" name="form_level" value="{{ sel_form }}"><input type="hidden" name="stream" value="{{ sel_stream }}">
                 <input type="text" name="rollback_reason" placeholder="Sababu ya Roll Back..." required class="inp" style="width:145px; padding:5px 8px;">
@@ -1352,7 +1352,7 @@ document.addEventListener('DOMContentLoaded', filterSchemeSubjects);
                         ACADEMIC MASTER SIGNATURE:
                         {% if cur_day['academic_name'] %}
                             {{ cur_day['academic_name'] | initials }} ({{ cur_day['academic_name'] }})
-                        {% elif (is_academic or is_admin) and ns_sig.any_row and ns_sig.all_tch_signed %}
+                        {% elif view_as_leader and is_academic and ns_sig.any_row and ns_sig.all_tch_signed %}
                             <form method="POST" action="{{ url_for('teachers_activity', tab='tab3', form=sel_form, stream=sel_stream, date=sel_date) }}" class="no-print" style="display:inline-flex; gap:4px; margin:0;">
                                 <input type="hidden" name="action" value="academic_comment_journal"><input type="hidden" name="current_tab" value="tab3"><input type="hidden" name="target_date" value="{{ sel_date }}"><input type="hidden" name="form_level" value="{{ sel_form }}"><input type="hidden" name="stream" value="{{ sel_stream }}">
                                 <input type="text" name="academic_comment" placeholder="Maoni ya Mtaaluma..." class="inp" style="width:160px; padding:2px 6px; font-size:8.5pt;">
@@ -1366,7 +1366,7 @@ document.addEventListener('DOMContentLoaded', filterSchemeSubjects);
                             {{ cur_day['head_name'] }}
                             {% if school['head_sign'] %}<img src="/static/{{ school['head_sign'] }}" style="height:26px; vertical-align:middle; margin-left:4px;">{% endif %}
                             {% if school['school_stamp'] %}<img src="/static/{{ school['school_stamp'] }}" style="height:34px; vertical-align:middle; margin-left:4px;">{% endif %}
-                        {% elif is_head_or_admin and ns_sig.any_row and ns_sig.has_acad %}
+                        {% elif view_as_leader and is_head_or_admin and ns_sig.any_row and ns_sig.has_acad %}
                             <form method="POST" action="{{ url_for('teachers_activity', tab='tab3', form=sel_form, stream=sel_stream, date=sel_date) }}" class="no-print" style="display:inline; margin:0;">
                                 <input type="hidden" name="action" value="head_approve_journal"><input type="hidden" name="current_tab" value="tab3"><input type="hidden" name="target_date" value="{{ sel_date }}"><input type="hidden" name="form_level" value="{{ sel_form }}"><input type="hidden" name="stream" value="{{ sel_stream }}">
                                 <button type="submit" style="background:#16a34a; color:white; border:none; border-radius:5px; padding:3px 10px; font-size:8.5pt; font-weight:bold; cursor:pointer;">🏆 Saini &amp; Muhuri (Head)</button>
@@ -1477,7 +1477,7 @@ function calcCjAttendance() {
                     <td style="border:1px solid #0f172a; padding:6px; text-align:center; font-weight:bold;">{{ lb['teacher_name'] | initials }}</td>
                     <td style="border:1px solid #0f172a; padding:6px; text-align:center;">
                         {% if lb['hod_name'] %}<strong>{{ lb['hod_name'] | initials }}</strong><br><small>{{ lb['hod_signed_at'] }}</small>
-                        {% elif is_leadership %}
+                        {% elif view_as_leader and is_academic %}
                         <form method="POST" action="{{ url_for('teachers_activity', tab='tab4', form=sel_form) }}" class="no-print" style="margin:0;">
                             <input type="hidden" name="action" value="hod_sign_logbook"><input type="hidden" name="current_tab" value="tab4"><input type="hidden" name="logbook_id" value="{{ lb['id'] }}">
                             <button type="submit" style="background:#0284c7; color:white; border:none; border-radius:4px; padding:3px 7px; font-size:10px; cursor:pointer;">✍️ Saini HOD</button>
@@ -1487,7 +1487,7 @@ function calcCjAttendance() {
                         {% if lb['head_name'] %}
                             {% if school['head_sign'] %}<img src="/static/{{ school['head_sign'] }}" style="height:24px; display:block; margin:0 auto;">{% else %}<strong>{{ lb['head_name'] | initials }}</strong>{% endif %}
                             <small>{{ lb['head_signed_at'] }}</small>
-                        {% elif is_head_or_admin and lb['hod_name'] %}
+                        {% elif view_as_leader and is_head_or_admin and lb['hod_name'] %}
                         <form method="POST" action="{{ url_for('teachers_activity', tab='tab4', form=sel_form) }}" class="no-print" style="margin:0;">
                             <input type="hidden" name="action" value="head_approve_logbook"><input type="hidden" name="current_tab" value="tab4"><input type="hidden" name="logbook_id" value="{{ lb['id'] }}">
                             <button type="submit" style="background:#16a34a; color:white; border:none; border-radius:4px; padding:3px 7px; font-size:10px; cursor:pointer;">✅ Saini Mkuu</button>
