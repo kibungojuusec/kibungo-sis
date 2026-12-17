@@ -3931,21 +3931,22 @@ def teachers_activity():
         seed_tie_scheme_bank(conn)
         _TA_DDL_READY = True
    
-    is_admin = any(r in ('ADMIN', 'SUPER_ADMIN') for r in u_roles)
-    is_head_or_admin = any(r in ('HEAD', 'MKUU', 'ADMIN', 'SUPER_ADMIN') for r in u_roles)
+    is_admin = any(r in ('ADMIN', 'SUPER_ADMIN', 'SUPERADMIN') for r in u_roles)
+    is_head = any(r in ('HEAD', 'MKUU') for r in u_roles)
+    is_head_or_admin = is_head
     is_academic = ('ACADEMIC' in u_roles)
-    is_leadership = is_head_or_admin or is_academic
+    is_leadership = is_head or is_academic
     scope = get_user_scope(conn, sid)
 
-    # Vuta masomo aliyopangiwa mwalimu husika na madarasa anayosimamia (Class Teacher)
     u_rec = conn.execute("SELECT teacher_id, full_name, role FROM users WHERE id=?", (uid,)).fetchone()
     if u_rec and u_rec['role']:
         session['role'] = u_rec['role']
         u_roles = [r.strip() for r in str(u_rec['role']).upper().split(',')]
-        is_admin = any(r in ('ADMIN', 'SUPER_ADMIN') for r in u_roles)
-        is_head_or_admin = any(r in ('HEAD', 'MKUU', 'ADMIN', 'SUPER_ADMIN') for r in u_roles)
+        is_admin = any(r in ('ADMIN', 'SUPER_ADMIN', 'SUPERADMIN') for r in u_roles)
+        is_head = any(r in ('HEAD', 'MKUU') for r in u_roles)
+        is_head_or_admin = is_head
         is_academic = ('ACADEMIC' in u_roles)
-        is_leadership = is_head_or_admin or is_academic
+        is_leadership = is_head or is_academic
 
     real_tid = int(u_rec['teacher_id']) if (u_rec and u_rec['teacher_id']) else 0
     if not real_tid:
@@ -3962,7 +3963,6 @@ def teachers_activity():
     my_class_forms = {r['form_level'] for r in class_tch_rows}
 
     is_leader_any = is_leadership or (len(my_class_forms) > 0)
-    is_teacher_any = is_admin or (len(allowed_sub_ids) > 0)
     has_dual_role = is_leader_any and (len(allowed_sub_ids) > 0)
 
     req_wmode = request.args.get('wmode', '').strip().lower()
@@ -3973,10 +3973,10 @@ def teachers_activity():
         work_mode = saved_wmode
     else:
         work_mode = 'teacher' if len(allowed_sub_ids) > 0 else ('leader' if is_leader_any else 'teacher')
-    
+
     view_as_leader = (work_mode == 'leader') and is_leader_any
-    can_create_docs = (work_mode == 'teacher') and is_teacher_any
-   
+    can_create_docs = (work_mode == 'teacher') and (len(allowed_sub_ids) > 0)
+
     active_tab = request.args.get('tab', 'launcher')
     slide_no = int(request.args.get('slide') or 1)
     sel_scheme_id = int(request.args.get('scheme_id') or 0)
@@ -4717,11 +4717,21 @@ def teachers_activity():
     if not school_periods:
         school_periods = [{'period_no': i, 'start_time': '', 'end_time': ''} for i in range(1, 11)]
 
+    leader_allowed_st = []
+    if is_head:
+        leader_allowed_st.extend(['SUBMITTED_HEAD', 'APPROVED'])
+    if is_academic:
+        leader_allowed_st.extend(['SUBMITTED_ACADEMIC', 'APPROVED'])
+    leader_allowed_st = list(dict.fromkeys(leader_allowed_st))
+
     if view_as_leader:
-        if is_leadership:
-            schemes_list = conn.execute("SELECT * FROM teacher_schemes WHERE school_id=? ORDER BY id DESC", (sid,)).fetchall()
+        if leader_allowed_st:
+            ph_st = ','.join('?' for _ in leader_allowed_st)
+            schemes_list = conn.execute(f"SELECT * FROM teacher_schemes WHERE school_id=? AND status IN ({ph_st}) ORDER BY id DESC", (sid, *leader_allowed_st)).fetchall()
         else:
             schemes_list = []
+    elif is_admin and not allowed_sub_ids:
+        schemes_list = []
     else:
         schemes_list = conn.execute("SELECT * FROM teacher_schemes WHERE school_id=? AND teacher_id=? ORDER BY id DESC", (sid, uid)).fetchall()
 
@@ -4729,13 +4739,16 @@ def teachers_activity():
         sel_scheme_id = schemes_list[0]['id']
     active_scheme = next((s for s in schemes_list if s['id'] == sel_scheme_id), None)
     scheme_rows = conn.execute("SELECT * FROM teacher_scheme_rows WHERE scheme_id=? ORDER BY row_order ASC", (sel_scheme_id,)).fetchall() if sel_scheme_id else []
-    approved_schemes = [s for s in schemes_list if s['status'] == 'APPROVED' and (is_admin or int(s['subject_id']) in allowed_sub_ids)]
+    approved_schemes = [s for s in schemes_list if s['status'] == 'APPROVED' and int(s['subject_id']) in allowed_sub_ids]
 
     if view_as_leader:
-        if is_leadership:
-            lesson_plans = conn.execute("SELECT * FROM teacher_lesson_plans WHERE school_id=? ORDER BY id DESC", (sid,)).fetchall()
+        if leader_allowed_st:
+            ph_st = ','.join('?' for _ in leader_allowed_st)
+            lesson_plans = conn.execute(f"SELECT * FROM teacher_lesson_plans WHERE school_id=? AND status IN ({ph_st}) ORDER BY id DESC", (sid, *leader_allowed_st)).fetchall()
         else:
             lesson_plans = []
+    elif is_admin and not allowed_sub_ids:
+        lesson_plans = []
     else:
         lesson_plans = conn.execute("SELECT * FROM teacher_lesson_plans WHERE school_id=? AND teacher_id=? ORDER BY id DESC", (sid, uid)).fetchall()
 
@@ -4766,7 +4779,7 @@ def teachers_activity():
             'head_name': first_rec.get('head_name', ''),
             'is_approved': (first_rec.get('monitor_status') == 'APPROVED')
         })
-   
+
     timetable_slots = conn.execute("""
         SELECT st.period_no, COALESCE(tp.start_time,'') || ' - ' || COALESCE(tp.end_time,'') AS time_range,
                COALESCE(sb.name, st.custom_label) AS sub_name, COALESCE(t.full_name,'') AS t_name
@@ -4781,20 +4794,31 @@ def teachers_activity():
     logbook_entries = conn.execute("SELECT * FROM subject_logbooks WHERE school_id=? AND form_level=? ORDER BY id ASC", (sid, sel_form)).fetchall()
 
     if view_as_leader:
-        if is_leadership:
-            all_journals = conn.execute("SELECT * FROM class_journals WHERE school_id=? ORDER BY journal_date DESC, period_no ASC LIMIT 80", (sid,)).fetchall()
-            all_logbooks = conn.execute("SELECT * FROM subject_logbooks WHERE school_id=? ORDER BY id DESC LIMIT 80", (sid,)).fetchall()
-        elif my_class_forms:
-            ph_f = ','.join('?' for _ in my_class_forms)
-            all_journals = conn.execute(f"SELECT * FROM class_journals WHERE school_id=? AND form_level IN ({ph_f}) ORDER BY journal_date DESC, period_no ASC LIMIT 80", (sid, *my_class_forms)).fetchall()
-            all_logbooks = []
+        if leader_allowed_st:
+            all_logbooks = conn.execute("SELECT * FROM subject_logbooks WHERE school_id=? AND status IN ('SUBMITTED','APPROVED') ORDER BY id DESC LIMIT 80", (sid,)).fetchall()
         else:
-            all_journals, all_logbooks = [], []
+            all_logbooks = []
+
+        cj_clauses, cj_params = [], [sid]
+        if leader_allowed_st:
+            ph_st = ','.join('?' for _ in leader_allowed_st)
+            cj_clauses.append(f"monitor_status IN ({ph_st})")
+            cj_params.extend(leader_allowed_st)
+        if my_class_forms:
+            ph_f = ','.join('?' for _ in my_class_forms)
+            cj_clauses.append(f"(form_level IN ({ph_f}) AND monitor_status IN ('SUBMITTED_CLASS_TEACHER', 'APPROVED'))")
+            cj_params.extend(my_class_forms)
+        if cj_clauses:
+            all_journals = conn.execute(f"SELECT * FROM class_journals WHERE school_id=? AND ({' OR '.join(cj_clauses)}) ORDER BY journal_date DESC, period_no ASC LIMIT 80", tuple(cj_params)).fetchall()
+        else:
+            all_journals = []
+    elif is_admin and not allowed_sub_ids:
+        all_journals, all_logbooks = [], []
     else:
         all_journals = conn.execute("SELECT * FROM class_journals WHERE school_id=? AND teacher_id=? ORDER BY journal_date DESC, period_no ASC LIMIT 80", (sid, uid)).fetchall()
         all_logbooks = conn.execute("SELECT * FROM subject_logbooks WHERE school_id=? AND teacher_id=? ORDER BY id DESC LIMIT 80", (sid, uid)).fetchall()
-    
-    # Hesabu za Kisasa za Asilimia (%) za Maandalizi na Ufuatiliaji
+
+     # Hesabu za Kisasa za Asilimia (%) za Maandalizi na Ufuatiliaji
     target_sub_cnt = max(1, conn.execute("SELECT COUNT(DISTINCT subject_id || '-' || form_level) FROM teacher_subjects WHERE school_id=?", (sid,)).fetchone()[0] if (view_as_leader and is_leadership) else len(allowed_pairs))
     sc_app_cnt = sum(1 for s in schemes_list if s['status'] == 'APPROVED')
     sc_pct = min(100, round((len(schemes_list) / target_sub_cnt) * 100)) if target_sub_cnt else 0
@@ -5670,7 +5694,7 @@ def users_admin():
     if 'user_id' not in session:
         return redirect(url_for('login'))
     u_roles = [r.strip() for r in str(session.get('role', '')).upper().split(',')]
-    if not any(r in ('ADMIN', 'HEAD') for r in u_roles):
+    if not any(r in ('ADMIN', 'HEAD', 'SUPER_ADMIN', 'SUPERADMIN') for r in u_roles):
         return redirect(url_for('dashboard'))
 
     sid = session['school_id']
