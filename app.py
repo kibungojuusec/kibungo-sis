@@ -4080,7 +4080,8 @@ def teachers_activity():
                         rid = int(r_id_str)
                         rem_val = request.form.get(f'remarks_{rid}', '').strip()
                         if is_locked_sc:
-                            conn.execute("UPDATE teacher_scheme_rows SET remarks=? WHERE id=? AND scheme_id=?", (rem_val, rid, sc_id))
+                            if rem_val:
+                                conn.execute("UPDATE teacher_scheme_rows SET remarks=? WHERE id=? AND scheme_id=? AND COALESCE(TRIM(remarks), '')=''", (rem_val, rid, sc_id))                            
                         else:
                             conn.execute("""
                                 UPDATE teacher_scheme_rows SET
