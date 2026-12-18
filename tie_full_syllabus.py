@@ -52,30 +52,32 @@ TIE_CURRICULUM_TOPICS = {
             ("Term II", "Collect and interpret statistical data", "8.1 Collect, organize and present data in frequency tables", "8.1.1 Conduct simple surveys and organize raw data into frequency distribution tables", "September", "Week 2-3", 6),
             ("Term II", "Collect and interpret statistical data", "8.2 Draw and interpret bar graphs, pie charts and line graphs", "8.2.1 Construct and analyze bar charts, pie charts and pictograms from real data", "October", "Week 1-3", 6),
         ],
-                "Form Two": [
-            ('Term I', 'Demonstrate mastery of mathematical language', '1.1 Use rates and variations in different contexts', '1.1.1 Describe the concept of rate and exchange rate', 'January', 'Week 2-4', 18),
-            ('Term I', 'Demonstrate mastery of mathematical language', '1.1 Use rates and variations in different contexts', '1.1.2 Describe the concept of direct and inverse variation', 'February', 'Week 1-2', 12),
-            ('Term I', 'Demonstrate mastery of mathematical language', '1.1 Use rates and variations in different contexts', '1.1.3 Solve real-life problems on rates and variations', 'February', 'Week 3-4', 12),
-            ('Term I', 'Demonstrate mastery of basic concepts in geometry and algebra', '2.1 Use geometry, approximations, relations and functions in various contexts', '2.1.1 Describe the concept of similarities in geometric figures', 'March', 'Week 1', 6),
-            ('Term I', 'Demonstrate mastery of basic concepts in geometry and algebra', '2.1 Use geometry, approximations, relations and functions in various contexts', '2.1.2 Describe the concept of congruence in geometric figures', 'March', 'Week 2', 6),
-            ('Term I', 'Demonstrate mastery of basic concepts in geometry and algebra', '2.1 Use geometry, approximations, relations and functions in various contexts', '2.1.3 Recognize properties of similar triangles', 'March', 'Week 3', 6),
-            ('Term I', 'Demonstrate mastery of basic concepts in geometry and algebra', '2.1 Use geometry, approximations, relations and functions in various contexts', '2.1.4 Explain postulates, proofs, and theorems of congruent triangles', 'March', 'Week 4', 6),
-            ('Term I', 'Demonstrate mastery of basic concepts in geometry and algebra', '2.2 Use algebra and matrices in problem solving', '2.2.1 Explore binary operations and simplify algebraic expressions', 'April', 'Week 2-3', 12),
-            ('Term I', 'Demonstrate mastery of basic concepts in geometry and algebra', '2.2 Use algebra and matrices in problem solving', '2.2.2 Formulate and expand quadratic expressions', 'April', 'Week 4', 6),
-            ('Term I', 'Demonstrate mastery of basic concepts in geometry and algebra', '2.2 Use algebra and matrices in problem solving', '2.2.3 Discuss quadratic equations, exponents, radicals and logarithms', 'May', 'Week 1', 6),
-            ('Term I', 'Demonstrate mastery of basic concepts in geometry and algebra', '2.2 Use algebra and matrices in problem solving', '2.2.4 Solve quadratic equations by factorization, completing the square, and quadratic formula', 'May', 'Week 2', 6),
-            ('Term I', 'Demonstrate mastery of basic concepts in geometry and algebra', '2.2 Use algebra and matrices in problem solving', '2.2.5 Identify and use laws of exponents (positive, negative, and zero exponents)', 'May', 'Week 3', 6),
-            ('Term I', 'Demonstrate mastery of basic concepts in geometry and algebra', '2.2 Use algebra and matrices in problem solving', '2.2.6 Write numbers in standard form (scientific notation)', 'May', 'Week 4', 6),
-            ('Term II', 'Demonstrate mastery of basic concepts in geometry and algebra', '2.2 Use algebra and matrices in problem solving', '2.2.7 Use laws of logarithms to solve problems', 'July', 'Week 3-4', 12),
-            ('Term II', 'Demonstrate mastery of basic concepts in geometry and algebra', '2.2 Use algebra and matrices in problem solving', '2.2.8 Perform operations on radicals and rationalize denominators', 'July - August', 'Week 5-1', 12),
-            ('Term II', 'Demonstrate mastery of basic concepts in geometry and algebra', '2.3 Use sets, sequences and series in problem solving', '2.3.1 Explore types of sets, subsets, operations with sets, and Venn diagrams', 'August', 'Week 2-3', 12),
-            ('Term II', 'Demonstrate mastery of basic concepts in geometry and algebra', '2.3 Use sets, sequences and series in problem solving', '2.3.2 Distinguish among universal, equal, empty, finite, infinite, equivalent, and disjoint sets', 'August', 'Week 4', 6),
-            ('Term II', 'Demonstrate mastery of basic concepts in geometry and algebra', '2.3 Use sets, sequences and series in problem solving', '2.3.3 Compare sets (subsets and universal sets)', 'September', 'Week 4', 6),
-            ('Term II', 'Demonstrate mastery of basic concepts in geometry and algebra', '2.3 Use sets, sequences and series in problem solving', '2.3.4 Perform operations with sets (union, intersection, and complement) and represent in Venn diagrams', 'September', 'Week 5', 6),
-            ('Term II', 'Demonstrate mastery of basic concepts in geometry and algebra', '2.3 Use sets, sequences and series in problem solving', '2.3.5 Find the number of elements in a set', 'October', 'Week 1', 6),
-            ('Term II', 'Demonstrate mastery of basic concepts in coordinate geometry, trigonometry, circles, vectors, probability, and statistics', '3.1 Use basic coordinate geometry, trigonometry and vectors skills in daily life', '3.1.1 Explore trigonometric ratios and angles of elevation and depression', 'October', 'Week 2', 6),
-            ('Term II', 'Demonstrate mastery of basic concepts in coordinate geometry, trigonometry, circles, vectors, probability, and statistics', '3.1 Use basic coordinate geometry, trigonometry and vectors skills in daily life', '3.1.2 Determine trigonometric ratios of angles and special angles', 'October', 'Week 3', 6),
-            ('Term II', 'Demonstrate mastery of basic concepts in coordinate geometry, trigonometry, circles, vectors, probability, and statistics', '3.1 Use basic coordinate geometry, trigonometry and vectors skills in daily life', '3.1.3 Calculate angles of elevation and depression in real-life contexts', 'October', 'Week 4', 6),
+  
+        "Form Two": [
+            ("Term I", "Demonstrate mastery of mathematical language", "1.1 Use rates and variations in different contexts", "(a) Describe the concepts of rates and variations", "To describe the concept of rate and exchange rate", "January", "Week 2-4", 18, "Exploration: Organize students in manageable groups and guide them to explore real-life problems related to the concepts of rates and variations", "Mathematical sets, marker pens, calculators, charts of real life scenarios, graph papers", "Quiz, Exercise, Homework, Assignment", "TIE (2024) BASIC MATHEMATICS for Ordinary level Students book Form two, Dar-es-Salaam."),
+            ("Term I", "Demonstrate mastery of mathematical language", "1.1 Use rates and variations in different contexts", "(a) Describe the concepts of rates and variations", "To describe the concept of variation", "February", "Week 1-2", 12, "Exploration: Organise students in manageable groups and guide them to explore real-life problems related to the concepts of rates and variations", "Mathematical sets, marker pens, calculators, charts of real life scenarios, graph papers", "Quiz, Exercise, Homework, Assignment", "TIE (2024) BASIC MATHEMATICS for Ordinary level Students book Form two, Dar-es-Salaam."),
+            ("Term I", "Demonstrate mastery of mathematical language", "1.1 Use rates and variations in different contexts", "(b) Solve problems on rates and variations", "To solve problems on rates and variation", "February", "Week 3-4", 12, "Group discussion: In manageable groups, guide students to solve problems involving rates and variations", "Mathematical sets, marker pens, calculators, charts of real life scenarios", "Quiz, Exercise, Homework, Assignment", "TIE (2024) BASIC MATHEMATICS for Ordinary level Students book Form two, Dar-es-Salaam."),
+            ("Term I", "Demonstrate mastery of basic concepts in geometry and algebra", "2.1 Use geometry, approximations, relations and functions in various contexts", "(a) Describe the concepts of geometry (similarities and congruence)", "To describe the concept of similarities", "March", "Week 1", 6, "Exploration: Guide the students to explore shapes and identify congruent and similar figures through direct comparison", "Mathematical sets, marker pens, calculators, graph papers, geometrical figures", "Quiz, Exercise, Homework, Assignment", "TIE (2023) MATHEMATICS for Ordinary level Students book Form two, Dar-es-Salaam."),
+            ("Term I", "Demonstrate mastery of basic concepts in geometry and algebra", "2.1 Use geometry, approximations, relations and functions in various contexts", "(a) Describe the concepts of geometry (similarities and congruence)", "To describe the concept of congruence", "March", "Week 2", 6, "Group discussion: In manageable groups, guide students to discuss the concepts of congruences", "Mathematical sets, marker pens, calculators, graph papers", "Quiz, Exercise, Homework, Assignment", "TIE (2024) BASIC MATHEMATICS for Ordinary level Students book Form two, Dar-es-Salaam."),
+            ("Term I", "Demonstrate mastery of basic concepts in geometry and algebra", "2.1 Use geometry, approximations, relations and functions in various contexts", "(b) Recognize properties of similar triangles", "To explain the properties of similar triangles", "March", "Week 3", 6, "Jigsaw: Guide students to construct and manipulate similar and congruent triangles and associate them to real-life applications", "Mathematical sets, marker pens, calculators, graph papers", "Quiz, Exercise, Homework, Assignment", "TIE (2023) MATHEMATICS for Ordinary level Students book Form two, Dar-es-Salaam."),
+            ("Term I", "Demonstrate mastery of basic concepts in geometry and algebra", "2.1 Use geometry, approximations, relations and functions in various contexts", "(c) Explain postulates, proofs, and theorems of congruent triangles", "To explain the postulates, proofs and theorems of congruent triangles", "March", "Week 4", 6, "Group discussion: Guide students to discuss postulates, proofs, and theorems of congruent triangles", "Mathematical sets, marker pens, calculators, graph papers", "Quiz, Exercise, Homework, Assignment", "TIE (2023) MATHEMATICS for Ordinary level Students book Form two, Dar-es-Salaam."),
+            ("Term I", "Demonstrate mastery of basic concepts in geometry and algebra", "2.2 Use algebra and matrices in problem solving", "(a) Explore the basic tenets of algebra (binary operations, quadratic expressions and equations, radicals, exponents, and logarithms)", "To discuss about binary operations", "April", "Week 2-3", 12, "Jigsaw: Organize students in manageable groups to discuss the concepts of algebra (binary operations)", "Mathematical sets, marker pens, calculators, Mathematical software such as GeoGebra, MATLAB", "Quiz, Exercise, Homework, Assignment", "TIE (2023) MATHEMATICS for Ordinary level Students book Form two, Dar-es-Salaam."),
+            ("Term I", "Demonstrate mastery of basic concepts in geometry and algebra", "2.2 Use algebra and matrices in problem solving", "(a) Explore the basic tenets of algebra (binary operations, quadratic expressions and equations, radicals, exponents, and logarithms)", "To discuss about quadratic expression", "April", "Week 4", 6, "Problem solving: In manageable groups, guide students to apply binary operations to simplify quadratic expressions", "Mathematical sets, marker pens, calculators, Mathematical software such as GeoGebra, MATLAB", "Quiz, Exercise, Homework, Assignment", "TIE (2023) MATHEMATICS for Ordinary level Students book Form two, Dar-es-Salaam."),
+            ("Term I", "Demonstrate mastery of basic concepts in geometry and algebra", "2.2 Use algebra and matrices in problem solving", "(a) Explore the basic tenets of algebra (binary operations, quadratic expressions and equations, radicals, exponents, and logarithms)", "To discuss about quadratic equations, exponents, radicals and logarithms", "May", "Week 1", 6, "Graphical methods: Organize students in manageable groups and guide them to use graphs to solve quadratic equations", "Mathematical sets, marker pens, calculators, Mathematical software such as GeoGebra, MATLAB", "Quiz, Exercise, Homework, Assignment", "TIE (2023) MATHEMATICS for Ordinary level Students book Form two, Dar-es-Salaam."),
+            ("Term I", "Demonstrate mastery of basic concepts in geometry and algebra", "2.2 Use algebra and matrices in problem solving", "(b) Solve quadratic equations by using different methods (factorisation, completing the square, and quadratic formula)", "To solve quadratic equations by using different methods", "May", "Week 2", 6, "Group discussion: Guide students through solving quadratic equations by using factorisation, completing the square, and quadratic formula", "Mathematical sets, marker pens, calculators, Mathematical software such as GeoGebra, MATLAB", "Quiz, Exercise, Homework, Assignment", "TIE (2024) BASIC MATHEMATICS for Ordinary level Students book Form two, Dar-es-Salaam."),
+            ("Term I", "Demonstrate mastery of basic concepts in geometry and algebra", "2.2 Use algebra and matrices in problem solving", "(c) Identify and use laws of exponents involving positive, negative, and zero exponents (multiplication law, division law, power law, and zero index)", "To identify the laws of exponents", "May", "Week 3", 6, "Problem solving: Guide students to discuss and use laws of exponents involving positive, negative, and zero exponents to simplify and solve exponential equations", "Exponent games and applications, exponent puzzles, exponent rule posters, visual aids, exponent animations", "Quiz, Exercise, Homework, Assignment", "TIE (2023) MATHEMATICS for Ordinary level Students book Form two, Dar-es-Salaam."),
+            ("Term I", "Demonstrate mastery of basic concepts in geometry and algebra", "2.2 Use algebra and matrices in problem solving", "(d) Write numbers in standard form", "To write numbers in standard form", "May", "Week 4", 6, "Group discussion: In manageable groups, guide students to discuss and write numbers in standard form", "Calculators, exponent puzzles, exponent rule posters, visual aids, exponent animations", "Quiz, Exercise, Homework, Assignment", "TIE (2023) MATHEMATICS for Ordinary level Students book Form two, Dar-es-Salaam."),
+            ("Term II", "Demonstrate mastery of basic concepts in geometry and algebra", "2.2 Use algebra and matrices in problem solving", "(e) Use laws of logarithms to solve problems", "To use laws of logarithms to solve problems", "July", "Week 3-4", 12, "Interactive discussion: Guide students to discuss and use laws of logarithms to solve problems involving logarithms", "Calculators, exponent puzzles, exponent rule posters, visual aids, exponent animations", "Quiz, Exercise, Homework, Assignment", "TIE (2023) MATHEMATICS for Ordinary level Students book Form two, Dar-es-Salaam."),
+            ("Term II", "Demonstrate mastery of basic concepts in geometry and algebra", "2.2 Use algebra and matrices in problem solving", "(f) Perform operations on radicals and rationalize the denominators", "To perform operations on radicals and rationalize the denominator", "July - August", "Week 5-1", 12, "Problem solving: Guide students to discuss and perform operations on radicals and rationalize the denominators", "Calculators, exponent puzzles, exponent rule posters, visual aids, exponent animations", "Quiz, Exercise, Homework, Assignment", "TIE (2024) BASIC MATHEMATICS for Ordinary level Students book Form two, Dar-es-Salaam."),
+            ("Term II", "Demonstrate mastery of basic concepts in geometry and algebra", "2.3 Use sets, sequences and series in problem solving", "(a) Explore the basic tenets of sets (types of sets, subsets, operation with sets, and Venn diagrams of two sets)", "To explore the types of sets, subsets, operation with sets and Venn diagrams", "August", "Week 2-3", 12, "Exploration: Organise students in manageable groups to explore the concepts of sets, subsets, operations of sets, and Venn diagram of two sets", "Real objects, set simulations, charts of different sets, playing cards, coloured chalks", "Quiz, Exercise, Homework, Assignment", "TIE (2024) BASIC MATHEMATICS for Ordinary level Students book Form two, Dar-es-Salaam."),
+            ("Term II", "Demonstrate mastery of basic concepts in geometry and algebra", "2.3 Use sets, sequences and series in problem solving", "(b) Distinguish among different types of sets (universal set, equal sets, empty/null set, finite and infinite sets, equivalent sets, and disjoint sets)", "To distinguish between the types of sets", "August", "Week 4", 6, "Group discussion: Organise students in manageable groups to discuss the different types of sets", "Real objects, set simulations, charts of different sets, playing cards, coloured chalks", "Quiz, Exercise, Homework, Assignment", "TIE (2024) BASIC MATHEMATICS for Ordinary level Students book Form two, Dar-es-Salaam."),
+            ("Term II", "Demonstrate mastery of basic concepts in geometry and algebra", "2.3 Use sets, sequences and series in problem solving", "(c) Compare sets (subsets and universal sets)", "To compare sets", "September", "Week 4", 6, "Group discussion: Organise students in manageable groups to compare subsets and universal sets", "Real objects, set simulations, charts of different sets", "Quiz, Exercise, Homework, Assignment", "TIE (2024) BASIC MATHEMATICS for Ordinary level Students book Form two, Dar-es-Salaam."),
+            ("Term II", "Demonstrate mastery of basic concepts in geometry and algebra", "2.3 Use sets, sequences and series in problem solving", "(d) Perform operations with sets (union, intersection, and complement of a set)", "To perform operations with sets", "September", "Week 5", 6, "Group discussion: Organise students in manageable groups to perform operations with sets", "Real objects, set simulations, charts of different sets", "Quiz, Exercise, Homework, Assignment", "TIE (2024) BASIC MATHEMATICS for Ordinary level Students book Form two, Dar-es-Salaam."),
+            ("Term II", "Demonstrate mastery of basic concepts in geometry and algebra", "2.3 Use sets, sequences and series in problem solving", "(e) Represent two sets in a Venn diagram", "To represent two sets in a Venn diagram", "September", "Week 5", 6, "Visual representation: Guide students to use charts and tables to represent two sets in a Venn diagram", "Real objects, set simulations", "Quiz, Exercise, Homework, Assignment", "TIE (2024) BASIC MATHEMATICS for Ordinary level Students book Form two, Dar-es-Salaam."),
+            ("Term II", "Demonstrate mastery of basic concepts in geometry and algebra", "2.3 Use sets, sequences and series in problem solving", "(f) Find the number of elements in a set", "To find the number of elements in a set", "October", "Week 1", 6, "Group discussion: Organise students in manageable groups to discuss and determine the number of elements in a set", "Real objects, set simulations", "Quiz, Exercise, Homework, Assignment", "TIE (2024) BASIC MATHEMATICS for Ordinary level Students book Form two, Dar-es-Salaam."),
+            ("Term II", "Demonstrate mastery of basic concepts in coordinate geometry, trigonometry, circles, vectors, probability, and statistics", "3.1 Use basic coordinate geometry, trigonometry and vectors skills in daily life", "(a) Explore the basic tenets of trigonometry (trigonometric ratios, angles of elevation and depression)", "To explore the basic tenets of trigonometry (trigonometric ratios, angles of elevation and depression)", "October", "Week 2", 6, "Exploration: Organise students in manageable groups to explore the concepts of trigonometric ratios, angles of elevation and depression using real-life examples", "Geometry animations, Mathematical software such as GeoGebra, MATLAB, Maple, Mathematica, graph paper, mathematical set", "Quiz, Exercise, Homework, Assignment", "TIE (2024) BASIC MATHEMATICS for Ordinary level Students book Form two, Dar-es-Salaam."),
+            ("Term II", "Demonstrate mastery of basic concepts in coordinate geometry, trigonometry, circles, vectors, probability, and statistics", "3.1 Use basic coordinate geometry, trigonometry and vectors skills in daily life", "(b) Determine trigonometric ratios of angles and special angles", "To determine trigonometric ratios of angles and special angles", "October", "Week 3", 6, "Group discussion: In manageable groups, guide students to discuss and determine trigonometric ratios of angles and special angles", "Geometry animations, Mathematical software such as GeoGebra, MATLAB, Maple, Mathematica, graph paper, mathematical set", "Quiz, Exercise, Homework, Assignment", "TIE (2024) BASIC MATHEMATICS for Ordinary level Students book Form two, Dar-es-Salaam."),
+            ("Term II", "Demonstrate mastery of basic concepts in coordinate geometry, trigonometry, circles, vectors, probability, and statistics", "3.1 Use basic coordinate geometry, trigonometry and vectors skills in daily life", "(c) Calculate angles of elevation and depression", "To calculate angles of elevation and depression", "October", "Week 4", 6, "Jigsaw: Organise students in manageable groups to discuss and calculate angles of elevation and depression", "Geometry animations, Mathematical software such as GeoGebra, MATLAB, Maple, Mathematica, graph paper, mathematical set", "Quiz, Exercise, Homework, Assignment", "TIE (2023) MATHEMATICS for Ordinary level Students book Form two, Dar-es-Salaam."),   
         ],
         "Form Three": [
             ("Term I", "Analyze relations and functions", "1.1 Determine domain, range and graphs of relations", "1.1.1 Represent relations pictorially, as sets of ordered pairs and on graphs", "January", "Week 2-4", 7),
@@ -418,7 +420,11 @@ def get_full_tie_topics(sub_code, sub_name, form_level, term_filter='ALL'):
     mc_counter = 1
     normalized_rows = []
     for item in raw_units:
-        tm, mc, sc, spec_act, mo, wk, pds = item if len(item) == 7 else (*item[:3], item[2], *item[3:])
+        if len(item) == 12:
+            tm, mc, sc, main_la, spec_act, mo, wk, pds, mth, res_t, ass_t, ref_t = item
+        else:
+            tm, mc, sc, spec_act, mo, wk, pds = item if len(item) == 7 else (*item[:3], item[2], *item[3:])
+            main_la, mth, res_t, ass_t, ref_t = "", "", "", "", ""
         if term_filter and term_filter != 'ALL' and tm != term_filter:
             continue
         mc_clean = re.sub(r'^\d+\.\d+\s*', '', str(mc).strip())
@@ -426,34 +432,50 @@ def get_full_tie_topics(sub_code, sub_name, form_level, term_filter='ALL'):
             mc_num_map[mc_clean] = f"{mc_counter}.0 {mc_clean}"
             mc_counter += 1
         numbered_mc = mc_num_map[mc_clean]
-        normalized_rows.append((tm, numbered_mc, str(sc).strip(), str(spec_act).strip(), mo, wk, pds))
+        normalized_rows.append((tm, numbered_mc, str(sc).strip(), str(main_la).strip(), str(spec_act).strip(), mo, wk, pds, mth, res_t, ass_t, ref_t))
 
-    # 2. Tengeneza safu safi bila marudio ya maneno kati ya Safu ya 3 na ya 4
     out = []
     p_fn = (lambda x: x) if is_sw else polish_english_academic_text
-    for tm, mc, sc, spec_act, mo, wk, pds in normalized_rows:
-        sc_body = re.sub(r'^\d+\.\d+\s*', '', sc)
-        act_body = re.sub(r'^\d+\.\d+\.\d+\s*', '', spec_act)
-        t_act = (
-            f"Kuwaongoza wanafunzi katika majadiliano, maonyesho na mazoezi kuhusu {sc_body.lower()}."
-            if is_sw else
-            f"Facilitate brainstorming, demonstration and guided inquiry on {re.sub(r'^([A-Za-z]+)', lambda m: (m.group(1)[:-1] + 'ing' if m.group(1).lower().endswith('e') and m.group(1).lower() not in ('be','see') else m.group(1) + 'ing').lower(), sc_body)}."            
-        )
-        out.append({
-            'term': tm,
-            'main_competence': p_fn(mc),
-            'specific_competence': p_fn(sc),
-            'teaching_activities': p_fn(t_act),
-            'learning_activities': p_fn(spec_act),
-            'specific_activities': p_fn(spec_act),
-            'month_name': p_fn(mo),
-            'week_no': p_fn(wk),
-            'periods_cnt': pds,
-            'methods': "Majadiliano, Kazi vikundi, Igizo dhima, Uchunguzi" if is_sw else "Guided inquiry, Demonstration, Think-Pair-Share, Practical work",
-            'resources': f"Kitabu cha TIE {sub_name} {fl_s}, Chati, Vifaa halisi" if is_sw else f"TIE {sub_name} {fl_s} Textbook, Charts, Realia/Models",
-            'assessment_tools': "Maswali ya mdomo, Mazoezi, Kazi mradi, Jaribio" if is_sw else "Oral questions, Practical checklist, Project rubric, Written test",
-            'references_txt': ref_book
-        })
+    for tm, mc, sc, main_la, spec_act, mo, wk, pds, mth, res_t, ass_t, ref_t in normalized_rows:
+        if main_la:
+            out.append({
+                'term': tm,
+                'main_competence': mc,
+                'specific_competence': sc,
+                'teaching_activities': main_la,
+                'learning_activities': spec_act,
+                'specific_activities': spec_act,
+                'month_name': mo,
+                'week_no': wk,
+                'periods_cnt': pds,
+                'methods': mth,
+                'resources': res_t,
+                'assessment_tools': ass_t,
+                'references_txt': ref_t or ref_book
+            })
+        else:
+            sc_body = re.sub(r'^\d+\.\d+\s*', '', sc)
+            t_act = (
+                f"Kuwaongoza wanafunzi katika majadiliano, maonyesho na mazoezi kuhusu {sc_body.lower()}."
+                if is_sw else
+                f"Facilitate brainstorming, demonstration and guided inquiry on {re.sub(r'^([A-Za-z]+)', lambda m: (m.group(1)[:-1] + 'ing' if m.group(1).lower().endswith('e') and m.group(1).lower() not in ('be','see') else m.group(1) + 'ing').lower(), sc_body)}."
+            )
+            out.append({
+                'term': tm,
+                'main_competence': p_fn(mc),
+                'specific_competence': p_fn(sc),
+                'teaching_activities': p_fn(t_act),
+                'learning_activities': p_fn(spec_act),
+                'specific_activities': p_fn(spec_act),
+                'month_name': p_fn(mo),
+                'week_no': p_fn(wk),
+                'periods_cnt': pds,
+                'methods': "Majadiliano, Kazi vikundi, Igizo dhima, Uchunguzi" if is_sw else "Guided inquiry, Demonstration, Think-Pair-Share, Practical work",
+                'resources': f"Kitabu cha TIE {sub_name} {fl_s}, Chati, Vifaa halisi" if is_sw else f"TIE {sub_name} {fl_s} Textbook, Charts, Realia/Models",
+                'assessment_tools': "Maswali ya mdomo, Mazoezi, Kazi mradi, Jaribio" if is_sw else "Oral questions, Practical checklist, Project rubric, Written test",
+                'references_txt': ref_book
+            })
+
     if term_filter in ('ALL', '', None) and out:
         final_rows = []
         if fl_s == 'Form One':

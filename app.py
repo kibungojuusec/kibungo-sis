@@ -354,6 +354,20 @@ init_db()
 #   - normalize_form_lvl(), compute_f1_f4_statuses(), lookup_location_distance(), ensure_admission_columns()
 #   - run_student_promotion(), demote_student_repeater(), check_january_auto_promotion()
 # ==============================================================================
+@app.route('/sw.js')
+def pwa_sw():
+    from flask import send_from_directory
+    return send_from_directory('static', 'sw.js', mimetype='application/javascript')
+
+@app.after_request
+def pwa_inject(resp):
+    if resp.content_type and 'text/html' in resp.content_type:
+        html=resp.get_data(as_text=True)
+        if 'pwa_init.js' not in html:
+            tag=chr(60)+'script src="/static/pwa_init.js"'+chr(62)+chr(60)+'/script'+chr(62)
+            resp.set_data(html + tag)
+    return resp
+
 @app.route('/')
 def landing_page():
     if 'user_id' in session:
@@ -594,7 +608,7 @@ def logout():
 def enforce_security():
     if request.path == '/':
         return
-    open_paths = ('/login', '/logout', '/register_school', '/force_change_password', '/static/')
+    open_paths = ('/login', '/logout', '/register_school', '/force_change_password', '/static/', '/sw.js')
     if any(request.path.startswith(p) for p in open_paths):
         return
     if 'user_id' not in session:
