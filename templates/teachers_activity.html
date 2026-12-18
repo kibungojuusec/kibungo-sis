@@ -750,22 +750,33 @@ document.addEventListener('DOMContentLoaded', filterSchemeSubjects);
     document.addEventListener('DOMContentLoaded', function() {
         const tbl = document.getElementById('schemePrintTable');
         if (!tbl) return;
-        const cells = Array.from(tbl.querySelectorAll('tbody td.mc-merge-cell'));
-        let prev = null, span = 1;
-        cells.forEach(td => {
-            const txt = td.textContent.trim();
-            if (prev && prev.textContent.trim() === txt) {
-                span++;
-                prev.rowSpan = span;
-                td.remove();
-            } else {
-                prev = td;
-                span = 1;
-            }
+        const rows = Array.from(tbl.querySelectorAll('tbody tr'));
+        ['mc-merge-cell', 'sc-merge-cell', 'ta-merge-cell'].forEach(cls => {
+            let prev = null, span = 1, prevKey = '';
+            rows.forEach(tr => {
+                const td = tr.querySelector('td.' + cls);
+                if (!td) {
+                    // Mstari mpana wa Midterm / Terminal Break: anza upya muunganisho chini yake
+                    prev = null; span = 1; prevKey = '';
+                    return;
+                }
+                const norm = td.textContent.replace(/\s+/g, ' ').trim();
+                const mcTd = tr.querySelector('td.mc-merge-cell');
+                const mcNorm = mcTd ? mcTd.textContent.replace(/\s+/g, ' ').trim() : '';
+                const key = (cls === 'mc-merge-cell') ? norm : (mcNorm + '||' + norm);
+                if (prev && norm !== '' && prevKey === key) {
+                    span++;
+                    prev.rowSpan = span;
+                    td.style.display = 'none';
+                } else {
+                    prev = td;
+                    span = 1;
+                    prevKey = key;
+                }
+            });
         });
     });
     </script>
-  
 
     <div style="margin-top:12px; display:grid; grid-template-columns:1fr 1fr 1fr; gap:10px; border-top:1.5px solid #000; padding-top:8px; font-size:10.5px;">
         <div><strong>Prepared By (Teacher):</strong><br>{{ active_scheme['teacher_name'] }} ({{ active_scheme['created_at'] }})</div>
