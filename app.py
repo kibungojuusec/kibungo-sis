@@ -4154,7 +4154,15 @@ def teachers_activity():
         elif act == 'academic_forward_scheme':
             if is_leadership:
                 sc_id = int(request.form.get('scheme_id') or 0)
-                u_row = conn.execute("SELECT full_name, photo_url FROM users WHERE id=?", (uid,)).fetchone()
+                try:
+                    conn.execute("ALTER TABLE users ADD COLUMN photo_url TEXT DEFAULT ''")
+                    conn.commit()
+                except Exception:
+                    pass
+                try:
+                    u_row = conn.execute("SELECT full_name FROM users WHERE id=?", (uid,)).fetchone()
+                except Exception:
+                    u_row = conn.execute("SELECT full_name, '' AS photo_url FROM users WHERE id=?", (uid,)).fetchone()
                 ac_name = u_row['full_name'] if u_row else u_name
                 today_s = datetime.now().strftime('%d/%m/%Y')
                 conn.execute("UPDATE teacher_schemes SET status='SUBMITTED_HEAD', academic_name=?, academic_date=?, rollback_reason='' WHERE id=? AND school_id=?",
