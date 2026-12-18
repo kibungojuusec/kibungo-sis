@@ -120,11 +120,30 @@ init_advanced_exam_tables()
 
 @app.after_request
 def compress_response(response):
+    if _req.path.startswith('/static/'):
+        response.headers['Cache-Control'] = 'public, max-age=86400'
+        return response
     response.headers['Cache-Control'] = 'no-store, no-cache, must-revalidate, max-age=0, private'
     response.headers['Pragma'] = 'no-cache'
     response.headers['Expires'] = '0'
+    if response.content_type and 'text/html' in response.content_type and 200 <= response.status_code < 300:
+        html = response.get_data(as_text=True)
+        if 'pwa_init.js' not in html:
+            tag = chr(60)+'script src="/static/pwa_init.js" defer'+chr(62)+chr(60)+'/script'+chr(62)
+            html = html + tag
+            response.set_data(html)
     if (response.status_code < 200 or response.status_code >= 300 or 'Content-Encoding' in response.headers or 'gzip' not in _req.headers.get('Accept-Encoding', '').lower()):
         return response
+    if response.mimetype not in ('text/html', 'text/css', 'application/javascript', 'application/json'):
+        return response
+    data = response.get_data()
+    if len(data) < 500:
+        return response
+    gzip_data = gzip.compress(data, compresslevel=5)
+    response.set_data(gzip_data)
+    response.headers['Content-Encoding'] = 'gzip'
+    response.headers['Content-Length'] = len(gzip_data)
+    return response
     if response.mimetype not in ('text/html', 'text/css', 'application/javascript', 'application/json'):
         return response
     data = response.get_data()
@@ -358,15 +377,6 @@ init_db()
 def pwa_sw():
     from flask import send_from_directory
     return send_from_directory('static', 'sw.js', mimetype='application/javascript')
-
-@app.after_request
-def pwa_inject(resp):
-    if resp.content_type and 'text/html' in resp.content_type:
-        html=resp.get_data(as_text=True)
-        if 'pwa_init.js' not in html:
-            tag=chr(60)+'script src="/static/pwa_init.js"'+chr(62)+chr(60)+'/script'+chr(62)
-            resp.set_data(html + tag)
-    return resp
 
 @app.route('/')
 def landing_page():
@@ -1946,16 +1956,24 @@ def dashboard():
     conn = get_db()
     school = conn.execute("SELECT * FROM schools WHERE id=?", (sid,)).fetchone()
 
-    stats = {}
-    for f in ['Form One', 'Form Two', 'Form Three', 'Form Four']:
-        b = conn.execute("SELECT COUNT(*) AS cnt FROM students WHERE school_id=? AND form_level=? AND gender IN ('BOY','M','MALE') AND status IN ('ACTIVE','TRANSFERRED_IN')", (sid, f)).fetchone()['cnt']
-        g = conn.execute("SELECT COUNT(*) AS cnt FROM students WHERE school_id=? AND form_level=? AND gender IN ('GIRL','F','FEMALE') AND status IN ('ACTIVE','TRANSFERRED_IN')", (sid, f)).fetchone()['cnt']
-        stats[f] = {'boys': b, 'girls': g, 'total': b + g}
-
-    tot_s = conn.execute("SELECT COUNT(*) AS cnt FROM students WHERE school_id=? AND status IN ('ACTIVE','TRANSFERRED_IN')", (sid,)).fetchone()['cnt']
-    tot_t = conn.execute("SELECT COUNT(*) AS cnt FROM teachers WHERE school_id=?", (sid,)).fetchone()['cnt']
-    male_t = conn.execute("SELECT COUNT(*) AS cnt FROM teachers WHERE school_id=? AND gender IN ('MALE','M')", (sid,)).fetchone()['cnt']
-    female_t = conn.execute("SELECT COUNT(*) AS cnt FROM teachers WHERE school_id=? AND gender IN ('FEMALE','F')", (sid,)).fetchone()['cnt']
+    stats = {f: {'boys': 0, 'girls': 0, 'total': 0} for f in ['Form One', 'Form Two', 'Form Three', 'Form Four']}
+    tot_s = 0
+    for r_st in conn.execute("SELECT form_level, UPPER(COALESCE(gender,'')) AS g, COUNT(*) AS cnt FROM students WHERE school_id=? AND status IN ('ACTIVE','TRANSFERRED_IN') GROUP BY form_level, UPPER(COALESCE(gender,''))", (sid,)).fetchall():
+        fl_k = r_st['form_level']
+        c_n = int(r_st['cnt'] or 0)
+        tot_s += c_n
+        if fl_k in stats:
+            if r_st['g'] in ('BOY','M','MALE'):
+                stats[fl_k]['boys'] += c_n
+            elif r_st['g'] in ('GIRL','F','FEMALE'):
+                stats[fl_k]['girls'] += c_n
+            stats[fl_k]['total'] = stats[fl_k]['boys'] + stats[fl_k]['girls']
+    tot_t = male_t = female_t = 0
+    for r_tc in conn.execute("SELECT UPPER(COALESCE(gender,'')) AS g, COUNT(*) AS cnt FROM teachers WHERE school_id=? GROUP BY UPPER(COALESCE(gender,''))", (sid,)).fetchall():
+        c_t = int(r_tc['cnt'] or 0)
+        tot_t += c_t
+        if r_tc['g'] in ('MALE','M'): male_t += c_t
+        elif r_tc['g'] in ('FEMALE','F'): female_t += c_t
 
     try:
         u_pic_row = conn.execute("SELECT photo_url, full_name FROM users WHERE id=?", (session['user_id'],)).fetchone()
