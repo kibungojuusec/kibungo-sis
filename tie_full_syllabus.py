@@ -488,7 +488,8 @@ def get_full_tie_topics(sub_code, sub_name, form_level, term_filter='ALL'):
         inserted_mt1 = inserted_term1 = inserted_mt2 = False
         for idx_r, r_item in enumerate(out):
             m_low = r_item['month_name'].lower()
-            if not inserted_mt1 and ('april' in m_low or 'aprili' in m_low or 'may' in m_low or 'mei' in m_low):
+            same_mc_prev = (idx_r > 0 and r_item['main_competence'] == out[idx_r - 1]['main_competence'])
+            if not inserted_mt1 and not same_mc_prev and ('april' in m_low or 'aprili' in m_low or 'may' in m_low or 'mei' in m_low):
                 final_rows.append({
                     'term': 'Term I', 'is_milestone': 1, 'main_competence': 'MID-TERM TEST & MID-TERM BREAK (TERM I)',
                     'specific_competence': '', 'teaching_activities': '', 'learning_activities': '', 'specific_activities': '',
@@ -496,7 +497,7 @@ def get_full_tie_topics(sub_code, sub_name, form_level, term_filter='ALL'):
                     'methods': '', 'resources': '', 'assessment_tools': '', 'references_txt': ''
                 })
                 inserted_mt1 = True
-            if not inserted_term1 and ('july' in m_low or 'julai' in m_low):
+            if not inserted_term1 and not same_mc_prev and ('july' in m_low or 'julai' in m_low):
                 final_rows.append({
                     'term': 'Term I', 'is_milestone': 1, 'main_competence': 'TERMINAL EXAMINATIONS & TERMINAL LEAVE (JUNE — JULY)',
                     'specific_competence': '', 'teaching_activities': '', 'learning_activities': '', 'specific_activities': '',
@@ -504,7 +505,7 @@ def get_full_tie_topics(sub_code, sub_name, form_level, term_filter='ALL'):
                     'methods': '', 'resources': '', 'assessment_tools': '', 'references_txt': ''
                 })
                 inserted_term1 = True
-            if not inserted_mt2 and ('september' in m_low or 'septemba' in m_low or 'october' in m_low or 'oktoba' in m_low):
+            if not inserted_mt2 and not same_mc_prev and ('september' in m_low or 'septemba' in m_low or 'october' in m_low or 'oktoba' in m_low):
                 final_rows.append({
                     'term': 'Term II', 'is_milestone': 1, 'main_competence': 'MID-TERM TEST & MID-TERM BREAK (TERM II)',
                     'specific_competence': '', 'teaching_activities': '', 'learning_activities': '', 'specific_activities': '',
