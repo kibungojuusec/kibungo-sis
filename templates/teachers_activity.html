@@ -1,0 +1,1639 @@
+<!DOCTYPE html>
+<html lang="sw">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Teacher's Activity - {{ school['name'] }}</title>
+    <style>
+        body { margin: 0; padding: 14px; background: #f1f5f9; font-family: 'Segoe UI', Tahoma, sans-serif; color: #0f172a; }
+        .floating-overlay {
+            position: fixed; inset: 0; background: rgba(15, 23, 42, 0.76);
+            backdrop-filter: blur(6px); z-index: 900;
+            display: flex; align-items: center; justify-content: center; padding: 16px;
+        }
+        .floating-card {
+            background: #ffffff; border-radius: 16px; max-width: 860px; width: 100%;
+            padding: 22px; box-shadow: 0 25px 50px -12px rgba(0, 0, 0, 0.45);
+            border: 1px solid #cbd5e1; max-height: 90vh; overflow-y: auto;
+        }
+        .tab-grid-4 { display: grid; grid-template-columns: repeat(auto-fit, minmax(250px, 1fr)); gap: 14px; margin-top: 16px; }
+        .launch-tile {
+            display: flex; flex-direction: column; gap: 7px; padding: 18px;
+            border-radius: 14px; text-decoration: none; color: white;
+            transition: transform 0.18s ease; box-shadow: 0 6px 15px rgba(0,0,0,0.14);
+        }
+        .launch-tile:hover { transform: translateY(-3px); color: white; }
+        .top-bar {
+            display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center;
+            gap: 10px; background: #0f172a; color: white; padding: 12px 18px;
+            border-radius: 12px; margin-bottom: 14px;
+        }
+        .nav-btn {
+            padding: 7px 13px; border-radius: 8px; font-size: 12px; font-weight: bold;
+            text-decoration: none; color: #e2e8f0; background: #1e293b; border: 1px solid #334155; cursor: pointer;
+        }
+        .nav-btn.active, .nav-btn:hover { background: #38bdf8; color: #0f172a; border-color: #38bdf8; }
+        .card-box { background: #ffffff; border: 1px solid #cbd5e1; border-radius: 12px; padding: 16px; margin-bottom: 16px; box-shadow: 0 2px 8px rgba(15,23,42,0.05); }
+        .grid-3 { display: grid; grid-template-columns: repeat(auto-fit, minmax(195px, 1fr)); gap: 12px; }
+        .lbl { display: block; font-size: 11.5px; font-weight: bold; color: #334155; margin-bottom: 4px; }
+        .inp { width: 100%; padding: 7px 9px; border: 1px solid #94a3b8; border-radius: 7px; font-size: 12px; box-sizing: border-box; }
+        .wizard-bar { display: flex; justify-content: space-between; align-items: center; background: #f8fafc; padding: 10px 14px; border-radius: 10px; border: 1px solid #cbd5e1; margin-top: 14px; }
+        .book-cover { display: none; }
+		        .paper-desk {
+            background: #cbd5e1;
+            padding: 22px 14px;
+            border-radius: 12px;
+            overflow-x: auto;
+            margin-top: 16px;
+        }
+        .paper-sheet-portrait {
+            width: 210mm;
+            min-height: 297mm;
+            margin: 0 auto;
+            background: #fffdf9;
+            padding: 14mm 15mm;
+            box-sizing: border-box;
+            border: 1px solid #94a3b8;
+            box-shadow: 0 12px 30px rgba(15, 23, 42, 0.28), 3px 3px 0 #e2e8f0, 6px 6px 0 #cbd5e1;
+            font-family: 'Times New Roman', Georgia, serif;
+            color: #000000;
+        }
+        .paper-sheet-landscape {
+            width: 297mm;
+            min-height: 205mm;
+            margin: 0 auto;
+            background: #fffdf9;
+            padding: 11mm 13mm;
+            box-sizing: border-box;
+            border: 1px solid #94a3b8;
+            box-shadow: 0 12px 30px rgba(15, 23, 42, 0.28), 3px 3px 0 #e2e8f0, 6px 6px 0 #cbd5e1;
+            font-family: 'Times New Roman', Georgia, serif;
+            color: #000000;
+        }
+
+		@page {
+			margin: 11mm;
+			@bottom-left { content: "{{ school['name'] }} — Official Academic Document"; font-size: 9pt; color: #000; }
+			 @bottom-right { content: "Page " counter(page); font-size: 9pt; color: #000; font-weight: bold; }
+
+		}
+		@page :first {
+		counter-reset: page 0;
+		@bottom-left { content: none; }
+		@bottom-right { content: none; }
+            }
+        .print-only-year { display: none; }
+		        @media print {
+            .no-print { display: none !important; }
+            .print-only-year { display: inline !important; }
+            body { background: white !important; padding: 0 !important; margin: 0 !important; color: #000 !important; }
+            .card-box { border: none !important; box-shadow: none !important; padding: 0 !important; margin: 0 !important; }
+            .paper-desk { background: none !important; padding: 0 !important; margin: 0 !important; overflow: visible !important; }
+            .paper-sheet-portrait, .paper-sheet-landscape {
+                width: 100% !important; max-width: 100% !important; min-height: auto !important;
+                box-shadow: none !important; border: none !important; padding: 0 !important;
+                margin: 0 !important; background: #ffffff !important;
+            }
+            .page-break { page-break-after: always; }
+            .book-cover {
+                display: flex !important; flex-direction: column; justify-content: space-between; align-items: center;
+                text-align: center; height: 152mm; padding: 10mm; box-sizing: border-box;
+                border: 6px double #1e3a8a; background: linear-gradient(135deg, #eff6ff 0%, #fefce8 100%) !important;
+                -webkit-print-color-adjust: exact; print-color-adjust: exact; page-break-after: always;
+            }
+            .bw-interior, .bw-interior * { color: #000000 !important; background: #ffffff !important; border-color: #000000 !important; }
+            .bw-interior thead th { background: #e5e7eb !important; color: #000000 !important; -webkit-print-color-adjust: exact; }
+        }
+
+</style>
+        
+</head>
+<body>
+    {% if msg %}
+        {% if msg.startswith('DUP_SC_90|') %}
+        {% set ds = msg.split('|') %}
+        <div class="no-print" style="background:#fef3c7; border:2px solid #f59e0b; color:#92400e; padding:12px 16px; border-radius:10px; margin-bottom:12px; display:flex; flex-wrap:wrap; justify-content:space-between; align-items:center; gap:10px;">
+            <div><strong>⚠️ ONYO LA MFANANO (&gt; 90%):</strong> Unataka kutengeneza tena Scheme of Work inayofanana na hii kwa zaidi ya 90%? Tayari ipo!</div>
+            <div style="display:flex; gap:8px;">
+                <form method="POST" action="{{ url_for('teachers_activity', tab='tab1') }}" style="margin:0;">
+                    <input type="hidden" name="action" value="create_auto_scheme"><input type="hidden" name="current_tab" value="tab1"><input type="hidden" name="confirm_dup" value="1">
+                    <input type="hidden" name="subject_id" value="{{ ds[1] }}"><input type="hidden" name="form_level" value="{{ ds[2] }}"><input type="hidden" name="academic_year" value="{{ ds[3] }}"><input type="hidden" name="term" value="{{ ds[4] }}">
+                    <button type="submit" style="background:#16a34a; color:white; border:none; padding:7px 14px; border-radius:7px; font-weight:bold; cursor:pointer;">✅ Ndiyo, Tengeneza Tena</button>
+                </form>
+                <a href="{{ url_for('teachers_activity', tab='tab1', slide=3, scheme_id=active_scheme['id']) if is_sc_locked else url_for('teachers_activity', tab='tab1', slide=1) }}" class="nav-btn" style="background:#dc2626; color:white;">❌ Ghairi</a>
+            </div>
+        </div>
+        {% elif msg.startswith('DUP_LP_90|') %}
+        {% set dp = msg.split('|') %}
+        <div class="no-print" style="background:#fef3c7; border:2px solid #f59e0b; color:#92400e; padding:12px 16px; border-radius:10px; margin-bottom:12px; display:flex; flex-wrap:wrap; justify-content:space-between; align-items:center; gap:10px;">
+            <div><strong>⚠️ ONYO LA MFANANO (&gt; 90%):</strong> Unataka kutengeneza tena Lesson Plan inayofanana na hii kwa zaidi ya 90%? Tayari ipo!</div>
+            <div style="display:flex; gap:8px;">
+                <form method="POST" action="{{ url_for('teachers_activity', tab='tab2') }}" style="margin:0;">
+                    <input type="hidden" name="action" value="create_auto_lesson_plan"><input type="hidden" name="current_tab" value="tab2"><input type="hidden" name="confirm_dup" value="1">
+                    <input type="hidden" name="scheme_id" value="{{ dp[1] }}"><input type="hidden" name="scheme_row_id" value="{{ dp[2] }}"><input type="hidden" name="stream" value="{{ dp[3] }}">
+                    <input type="hidden" name="lesson_date" value="{{ dp[4] }}"><input type="hidden" name="time_slot" value="{{ dp[5] }}"><input type="hidden" name="duration_mins" value="{{ dp[6] }}">
+                    <button type="submit" style="background:#16a34a; color:white; border:none; padding:7px 14px; border-radius:7px; font-weight:bold; cursor:pointer;">✅ Ndiyo, Tengeneza Tena</button>
+                </form>
+                <a href="{{ url_for('teachers_activity', tab='tab2', slide=1) }}" class="nav-btn" style="background:#dc2626; color:white;">❌ Ghairi</a>
+            </div>
+        </div>
+        {% elif msg.startswith('DUP_CJ_90|') %}
+        {% set dc = msg.split('|') %}
+        <div class="no-print" style="background:#fef3c7; border:2px solid #f59e0b; color:#92400e; padding:12px 16px; border-radius:10px; margin-bottom:12px; display:flex; flex-wrap:wrap; justify-content:space-between; align-items:center; gap:10px;">
+            <div><strong>⚠️ ONYO LA MFANANO (&gt; 90%):</strong> Unataka kujaza tena Class Journal inayofanana na hii kwa zaidi ya 90%? Tayari ipo!</div>
+            <div style="display:flex; gap:8px;">
+                <form method="POST" action="{{ url_for('teachers_activity', tab='tab2', slide=3, lp_id=dc[1]) }}" style="margin:0;">
+                    <input type="hidden" name="action" value="teacher_sign_lp"><input type="hidden" name="current_tab" value="tab2"><input type="hidden" name="lp_id" value="{{ dc[1] }}"><input type="hidden" name="confirm_dup" value="1">
+                    <button type="submit" style="background:#16a34a; color:white; border:none; padding:7px 14px; border-radius:7px; font-weight:bold; cursor:pointer;">✅ Ndiyo, Jaza Tena</button>
+                </form>
+                <a href="{{ url_for('teachers_activity', tab='tab2', slide=3, lp_id=dc[1]) }}" class="nav-btn" style="background:#dc2626; color:white;">❌ Ghairi</a>
+            </div>
+        </div>
+        {% else %}
+        {% set clean_msg = msg.replace('OPEN_SUB3|', '') %}
+        <div class="no-print" style="background:#dcfce7; border:1px solid #86efac; color:#166534; padding:10px 14px; border-radius:8px; margin-bottom:12px; font-weight:bold; font-size:13px;">{{ clean_msg }}</div>
+        {% endif %}
+    {% endif %}
+
+{% if has_dual_role %}
+<div class="no-print" style="background:#fefce8; border:2px solid #ca8a04; padding:10px 14px; border-radius:10px; margin-bottom:10px; display:flex; flex-wrap:wrap; justify-content:space-between; align-items:center; gap:8px;">
+    <div style="font-size:12.5px; color:#854d0e;">
+        <strong>🔄 Vyeo Vingi Vimetambuliwa:</strong> Chagua eneo la kufanyia kazi hapa:
+    </div>
+    <div style="display:flex; gap:8px; flex-wrap:wrap;">
+        <a href="{{ url_for('teachers_activity', tab='launcher', wmode='teacher') }}"
+           style="padding:7px 14px; border-radius:7px; font-size:12px; font-weight:bold; text-decoration:none; {{ 'background:#1e3a8a; color:white;' if work_mode=='teacher' else 'background:white; color:#1e3a8a; border:1.5px solid #1e3a8a;' }}">
+            📝 1. INGIA KAMA MWALIMU WA SOMO HAPA
+        </a>
+        <a href="{{ url_for('teachers_activity', tab='launcher', wmode='leader') }}"
+           style="padding:7px 14px; border-radius:7px; font-size:12px; font-weight:bold; text-decoration:none; {{ 'background:#b45309; color:white;' if work_mode=='leader' else 'background:white; color:#b45309; border:1.5px solid #b45309;' }}">
+            🛡️ 2. INGIA KAMA KIONGOZI HAPA
+        </a>
+    </div>
+</div>
+{% endif %}
+
+<div class="top-bar no-print">
+    <div style="font-size:16px; font-weight:bold;">📚 TEACHER'S ACTIVITY (TIE CBC) — {{ school['name'] }}</div>
+    <div style="display:flex; flex-wrap:wrap; gap:6px;">
+        <a href="{{ url_for('teachers_activity', tab='launcher') }}" class="nav-btn {% if active_tab == 'launcher' %}active{% endif %}">🏠 ACTIVITIES SAMMARY(All 4-TABS)</a>
+        <a href="{{ url_for('teachers_activity', tab='tab1', slide=3, scheme_id=active_scheme['id']) if is_sc_locked else url_for('teachers_activity', tab='tab1', slide=1) }}" class="nav-btn {% if active_tab == 'tab1' %}active{% endif %}">1. Scheme of Work</a>
+        <a href="{{ url_for('teachers_activity', tab='tab2', slide=1) }}" class="nav-btn {% if active_tab == 'tab2' %}active{% endif %}">2. Lesson Plan</a>
+        <a href="{{ url_for('teachers_activity', tab='tab3') }}" class="nav-btn {% if active_tab == 'tab3' %}active{% endif %}">3. Class Journal</a>
+        <a href="{{ url_for('teachers_activity', tab='tab4') }}" class="nav-btn {% if active_tab == 'tab4' %}active{% endif %}">4. Subject Log Book</a>
+        <a href="{{ url_for('dashboard') }}" class="nav-btn" style="background:#dc2626; border-color:#dc2626; color:white;">⬅️ Dashboard</a>
+		        <div class="no-print" style="margin-left:auto; display:flex; align-items:center; gap:5px; background:#f1f5f9; padding:4px 8px; border-radius:8px; border:1px solid #cbd5e1; font-size:11.5px;">
+            <span style="font-weight:bold; color:#334155;">🖨️ Print:</span>
+            <select id="customPrintSize" style="border:1px solid #94a3b8; border-radius:5px; padding:3px 6px; font-weight:bold; font-size:11px;">
+                <option value="DEFAULT">Auto (Default)</option>
+                <option value="A4">A4</option>
+                <option value="A3">A3</option>
+                <option value="A5">A5</option>
+                <option value="A6">A6</option>
+                <option value="Letter">Letter</option>
+                <option value="Legal">Legal</option>
+            </select>
+            <select id="customPrintOrient" style="border:1px solid #94a3b8; border-radius:5px; padding:3px 6px; font-weight:bold; font-size:11px;">
+                <option value="DEFAULT">Auto (Orient.)</option>
+                <option value="landscape">Landscape</option>
+                <option value="portrait">Portrait</option>
+            </select>
+        </div>
+
+    </div>
+</div>
+<!-- FLOATING LAUNCHPAD YA TAB 4 & SUB-TABS ZA UFUATILIAJI -->
+{% if active_tab == 'launcher' %}
+<div class="card-box">
+    <div style="display:flex; flex-wrap:wrap; justify-content:space-between; align-items:center; gap:8px; border-bottom:1px solid #e2e8f0; padding-bottom:10px; margin-bottom:12px;">
+        <div>
+            <h3 style="margin:0 0 6px 0; color:#0f172a; font-size:18px; letter-spacing:0.3px;">📊 KITUO CHA KUKUSANYA NYARAKA ZA UFUNDISHAJI NA TAKWIMU</h3>
+            {% if view_as_leader %}
+            <div style="display:inline-block; background:#fef3c7; border:1.5px solid #d97706; color:#92400e; padding:6px 14px; border-radius:8px; font-size:14px; font-weight:800;">
+                🛡️ WIGO: UMEINGIA KAMA KIONGOZI:- Hakiki taarifa na kuidhinisha maombi.
+            </div>
+            {% else %}
+            <div style="display:inline-block; background:#dbeafe; border:1.5px solid #1d4ed8; color:#1e3a8a; padding:6px 14px; border-radius:8px; font-size:14px; font-weight:800;">
+                📝 WIGO: UMEINGIA KAMA MWALIMU WA SOMO. Fanya majukumu yako
+            </div>
+            {% endif %}
+        </div>
+    </div>
+
+    <!-- KADI 4 ZA TAKWIMU & ASILIMIA (%) ZA MAANDALIZI -->
+    <div style="display:grid; grid-template-columns:repeat(auto-fit, minmax(210px, 1fr)); gap:10px; margin-bottom:14px;">
+        <div style="background:#eff6ff; border:1px solid #93c5fd; border-radius:10px; padding:11px;">
+            <div style="display:flex; justify-content:space-between; font-weight:bold; color:#1e3a8a; font-size:12.5px;"><span>📋 Scheme of Work</span><span>{{ schemes_list|length }} ({{ sc_pct }}%)</span></div>
+            <div style="background:#dbeafe; height:7px; border-radius:999px; margin:7px 0;"><div style="background:#1e3a8a; width:{{ sc_pct }}%; height:7px; border-radius:999px;"></div></div>
+            <div style="font-size:11px; color:#334155;">Approved: <strong>{{ sc_app_cnt }}</strong> / {{ schemes_list|length }}</div>
+        </div>
+        <div style="background:#f0fdf4; border:1px solid #86efac; border-radius:10px; padding:11px;">
+            <div style="display:flex; justify-content:space-between; font-weight:bold; color:#065f46; font-size:12.5px;"><span>📘 Lesson Plan</span><span>{{ lesson_plans|length }} ({{ lp_pct }}%)</span></div>
+            <div style="background:#dcfce7; height:7px; border-radius:999px; margin:7px 0;"><div style="background:#059669; width:{{ lp_pct }}%; height:7px; border-radius:999px;"></div></div>
+            <div style="font-size:11px; color:#334155;">Maandalio yaliyoandaliwa: <strong>{{ lesson_plans|length }}</strong></div>
+        </div>
+        <div style="background:#fff7ed; border:1px solid #fdba74; border-radius:10px; padding:11px;">
+            <div style="display:flex; justify-content:space-between; font-weight:bold; color:#9a3412; font-size:12.5px;"><span>📓 Class Journal</span><span>{{ all_journals|length }} ({{ cj_pct }}%)</span></div>
+            <div style="background:#ffedd5; height:7px; border-radius:999px; margin:7px 0;"><div style="background:#ea580c; width:{{ cj_pct }}%; height:7px; border-radius:999px;"></div></div>
+            <div style="font-size:11px; color:#334155;">Vipindi vilivyosainiwa: <strong>{{ cj_pct }}%</strong></div>
+        </div>
+        <div style="background:#faf5ff; border:1px solid #d8b4fe; border-radius:10px; padding:11px;">
+            <div style="display:flex; justify-content:space-between; font-weight:bold; color:#6b21a8; font-size:12.5px;"><span>📚 Subject Log-Book</span><span>{{ all_logbooks|length }} ({{ lb_pct }}%)</span></div>
+            <div style="background:#f3e8ff; height:7px; border-radius:999px; margin:7px 0;"><div style="background:#7e22ce; width:{{ lb_pct }}%; height:7px; border-radius:999px;"></div></div>
+            <div style="font-size:11px; color:#334155;">Syllabus Coverage: <strong>{{ lb_pct }}%</strong></div>
+        </div>
+    </div>
+
+    <!-- SUB-TABS 4 ZA NYARAKA NDANI YA TAB YA MWANZO -->
+    <div style="display:flex; flex-wrap:wrap; gap:6px; border-bottom:2px solid #e2e8f0; padding-bottom:8px; margin-bottom:12px;">
+        <button type="button" id="lsubBtn1" onclick="showLauncherSub(1)" class="nav-btn active" style="font-size:12px;">📋 1. Scheme of Work ({{ schemes_list|length }} | {{ sc_pct }}%)</button>
+        <button type="button" id="lsubBtn2" onclick="showLauncherSub(2)" class="nav-btn" style="font-size:12px;">📘 2. Lesson Plan ({{ lesson_plans|length }} | {{ lp_pct }}%)</button>
+        <button type="button" id="lsubBtn3" onclick="showLauncherSub(3)" class="nav-btn" style="font-size:12px;">📓 3. Class Journal ({{ all_journals|length }} | {{ cj_pct }}%)</button>
+        <button type="button" id="lsubBtn4" onclick="showLauncherSub(4)" class="nav-btn" style="font-size:12px;">📚 4. Subject Log-Book ({{ all_logbooks|length }} | {{ lb_pct }}%)</button>
+        {% if view_as_leader and teacher_analytics %}
+        <button type="button" id="lsubBtn5" onclick="showLauncherSub(5)" class="nav-btn" style="font-size:12px; background:#fefce8; border-color:#facc15; color:#854d0e;">📈 5. Uchambuzi wa Walimu ({{ teacher_analytics|length }})</button>
+        {% endif %}
+    </div>
+<!-- SUB-TAB 1: SCHEME OF WORK -->
+    <div id="lsubPane1">
+        <table style="width:100%; border-collapse:collapse; font-size:12px;">
+            <thead><tr style="background:#1e3a8a; color:white; text-align:left;"><th style="padding:7px;">Somo</th><th>Kidato</th><th>Mwaka</th><th>Mwalimu</th><th>Hali</th><th>Vitendo (View, Futa, Print)</th></tr></thead>
+            <tbody>
+                {% for sc in schemes_list %}
+                <tr style="border-bottom:1px solid #e2e8f0;">
+                    <td style="padding:7px; font-weight:bold;">{{ sc['subject_code'] }} - {{ sc['subject_name'] }}</td>
+                    <td style="padding:7px;">{{ sc['form_level'] }}</td>
+                    <td style="padding:7px;">{{ sc['academic_year'] }} ({{ sc['term'] }})</td>
+                    <td style="padding:7px;">{{ sc['teacher_name'] }}</td>
+                    <td style="padding:7px;">
+                    <span style="padding:2px 8px; border-radius:999px; font-size:10.5px; font-weight:bold; color:white; background:{{ '#16a34a' if sc['status']=='APPROVED' else ('#dc2626' if sc['status']=='RETURNED' else '#d97706') }};">{{ sc['status'] }}</span>
+                    <div style="margin-top:3px; font-size:10px; font-weight:bold; color:{{ '#15803d' if sc['is_customized'] else '#b45309' }};">{{ '✨ Imefanyiwa Maboresho' if sc['is_customized'] else '⚠️ Taarifa za Mfumo Tu' }}</div>
+                     {% if sc['rollback_reason'] %}<div style="margin-top:2px; font-size:10.5px; color:#b91c1c; font-weight:bold;">↩️ {{ sc['rollback_reason'] }}</div>{% endif %}
+                </td>
+                    <td style="padding:7px; display:flex; gap:5px; flex-wrap:wrap;">
+                        <a href="{{ url_for('teachers_activity', tab='tab1', slide=3, scheme_id=sc['id']) }}" class="nav-btn" style="padding:4px 9px; font-size:11px; background:#0284c7; color:white;">👁️ View</a>
+                        {% set can_del_sc = is_admin or (work_mode=='teacher' and sc['status'] in ('DRAFT','RETURNED') and sc['teacher_id']==session.get('user_id')) or (work_mode=='leader' and is_head_or_admin and sc['status']=='SUBMITTED_HEAD') %}
+                        {% if can_del_sc %}
+                        <form method="POST" action="{{ url_for('teachers_activity', tab='launcher') }}" onsubmit="return confirm('Una uhakika unataka kufuta Scheme of Work hii?')" style="margin:0;">
+                            <input type="hidden" name="action" value="delete_teacher_doc"><input type="hidden" name="current_tab" value="launcher"><input type="hidden" name="doc_type" value="scheme"><input type="hidden" name="doc_id" value="{{ sc['id'] }}">
+                            <button type="submit" style="background:#dc2626; color:white; border:none; border-radius:5px; padding:4px 8px; font-size:11px; cursor:pointer;">🗑️ Futa</button>
+                        </form>
+                        {% endif %}
+                        {% if sc['status'] in ('SUBMITTED_HEAD', 'APPROVED') %}
+                        <a href="{{ url_for('teachers_activity', tab='tab1', slide=3, scheme_id=sc['id'], autoprint=1) }}" class="nav-btn" style="padding:4px 9px; font-size:11px; background:#0f172a; color:white;">🖨️ Print</a>
+                        {% endif %}
+                    </td>
+                </tr>
+                {% else %}<tr><td colspan="6" style="padding:12px; text-align:center; color:#64748b;">Hakuna Scheme of Work iliyoandaliwa bado.</td></tr>{% endfor %}
+            </tbody>
+        </table>
+    </div>
+    
+    <!-- SUB-TAB 2: LESSON PLAN -->
+    <div id="lsubPane2" style="display:none;">
+        <table style="width:100%; border-collapse:collapse; font-size:12px;">
+            <thead><tr style="background:#065f46; color:white; text-align:left;"><th style="padding:7px;">Somo</th><th>Kidato</th><th>Mwaka</th><th>Mwalimu</th><th>Hali</th><th>Vitendo (View, Futa, Print)</th></tr></thead>
+            <tbody>
+                {% for lp in lesson_plans %}
+                <tr style="border-bottom:1px solid #e2e8f0;">
+                    <td style="padding:7px; font-weight:bold;">{{ lp['subject_name'] }} <small style="color:#64748b;">({{ lp['lesson_date'] }})</small></td>
+                    <td style="padding:7px;">{{ lp['form_level'] }} {{ lp['stream'] }}</td>
+                    <td style="padding:7px;">{{ lp['lesson_date'][:4] }}</td>
+                    <td style="padding:7px;">{{ lp['teacher_name'] }}</td>
+                     <td style="padding:7px;">
+                     <span style="padding:2px 8px; border-radius:999px; font-size:10.5px; font-weight:bold; color:white; background:{{ '#16a34a' if lp['status']=='APPROVED' else ('#dc2626' if lp['status']=='RETURNED' else '#d97706') }};">{{ lp['status'] }}</span>
+                     <div style="margin-top:3px; font-size:10px; font-weight:bold; color:{{ '#15803d' if lp['is_customized'] else '#b45309' }};">{{ '✨ Imefanyiwa Maboresho' if lp['is_customized'] else '⚠️ Taarifa za Mfumo Tu' }}</div>
+                     {% if lp['rollback_reason'] %}<div style="margin-top:2px; font-size:10.5px; color:#b91c1c; font-weight:bold;">↩️ {{ lp['rollback_reason'] }}</div>{% endif %}
+                 </td>
+
+				   <td style="padding:7px; display:flex; gap:5px; flex-wrap:wrap;">
+                        <a href="{{ url_for('teachers_activity', tab='tab2', slide=3, lp_id=lp['id']) }}" class="nav-btn" style="padding:4px 9px; font-size:11px; background:#0284c7; color:white;">👁️ View</a>
+                        {% set can_del_lp = is_admin or (work_mode=='teacher' and lp['status'] in ('DRAFT','RETURNED') and lp['teacher_id']==session.get('user_id')) or (work_mode=='leader' and is_head_or_admin and lp['status']=='SUBMITTED_HEAD') %}
+                        {% if can_del_lp %}
+                        <form method="POST" action="{{ url_for('teachers_activity', tab='launcher') }}" onsubmit="return confirm('Una uhakika unataka kufuta Lesson Plan hii?')" style="margin:0;">
+                            <input type="hidden" name="action" value="delete_teacher_doc"><input type="hidden" name="current_tab" value="launcher"><input type="hidden" name="doc_type" value="lp"><input type="hidden" name="doc_id" value="{{ lp['id'] }}">
+                            <button type="submit" style="background:#dc2626; color:white; border:none; border-radius:5px; padding:4px 8px; font-size:11px; cursor:pointer;">🗑️ Futa</button>
+                        </form>
+                        {% endif %}
+                        {% if lp['status'] in ('SUBMITTED_HEAD', 'APPROVED') %}
+                        <a href="{{ url_for('teachers_activity', tab='tab2', slide=3, lp_id=lp['id'], autoprint=1) }}" class="nav-btn" style="padding:4px 9px; font-size:11px; background:#0f172a; color:white;">🖨️ Print</a>
+                        {% endif %}
+                    </td>
+                </tr>
+                {% else %}<tr><td colspan="6" style="padding:12px; text-align:center; color:#64748b;">Hakuna Lesson Plan iliyoandaliwa bado.</td></tr>{% endfor %}
+            </tbody>
+        </table>
+    </div>
+    <!-- SUB-TAB 3: CLASS JOURNAL -->
+    <div id="lsubPane3" style="display:none;">
+        <table style="width:100%; border-collapse:collapse; font-size:12px;">
+            <thead><tr style="background:#ea580c; color:white; text-align:left;"><th style="padding:7px;">Somo</th><th>Kidato</th><th>Mwaka</th><th>Mwalimu</th><th>Hali</th><th>Vitendo (View, Futa, Print)</th></tr></thead>
+            <tbody>
+                {% for cj in all_journals %}
+                <tr style="border-bottom:1px solid #e2e8f0;">
+                    <td style="padding:7px; font-weight:bold;">{{ cj['subject_name'] }} <small style="color:#64748b;">({{ cj['journal_date'] }} • Prd {{ cj['period_no'] }})</small></td>
+                    <td style="padding:7px;">{{ cj['form_level'] }} {{ cj['stream'] }}</td>
+                    <td style="padding:7px;">{{ cj['journal_date'][:4] }}</td>
+                    <td style="padding:7px;">{{ cj['teacher_name'] }}</td>
+                    <td style="padding:7px;"><span style="padding:2px 8px; border-radius:999px; font-size:10.5px; font-weight:bold; color:white; background:{{ '#16a34a' if cj['monitor_status']=='APPROVED' else ('#dc2626' if cj['monitor_status']=='RETURNED' else '#d97706') }};">{{ cj['monitor_status'] }}</span></td>
+                    <td style="padding:7px; display:flex; gap:5px; flex-wrap:wrap;">
+                        <a href="{{ url_for('teachers_activity', tab='tab3', form=cj['form_level'], stream=cj['stream'], date=cj['journal_date']) }}" class="nav-btn" style="padding:4px 9px; font-size:11px; background:#0284c7; color:white;">👁️ View</a>
+                        {% set can_del_cj = is_admin or (work_mode=='teacher' and cj['monitor_status'] in ('DRAFT','RETURNED') and cj['teacher_id']==session.get('user_id')) or (work_mode=='leader' and is_head_or_admin and cj['monitor_status']=='SUBMITTED_HEAD') %}
+                        {% if can_del_cj %}
+                        <form method="POST" action="{{ url_for('teachers_activity', tab='launcher') }}" onsubmit="return confirm('Una uhakika unataka kufuta kipindi hiki?')" style="margin:0;">
+                            <input type="hidden" name="action" value="delete_teacher_doc"><input type="hidden" name="current_tab" value="launcher"><input type="hidden" name="doc_type" value="journal"><input type="hidden" name="doc_id" value="{{ cj['id'] }}">
+                            <button type="submit" style="background:#dc2626; color:white; border:none; border-radius:5px; padding:4px 8px; font-size:11px; cursor:pointer;">🗑️ Futa</button>
+                        </form>
+                        {% endif %}
+                        {% if cj['monitor_status'] in ('SUBMITTED_HEAD', 'APPROVED') %}
+                        <a href="{{ url_for('teachers_activity', tab='tab3', form=cj['form_level'], stream=cj['stream'], date=cj['journal_date'], autoprint=1) }}" class="nav-btn" style="padding:4px 9px; font-size:11px; background:#0f172a; color:white;">🖨️ Print</a>
+                        {% endif %}
+                    </td>
+                </tr>
+                {% else %}<tr><td colspan="6" style="padding:12px; text-align:center; color:#64748b;">Hakuna taarifa ya Class Journal iliyoandaliwa bado.</td></tr>{% endfor %}
+            </tbody>
+        </table>
+    </div>
+
+    <!-- SUB-TAB 4: SUBJECT LOG-BOOK -->
+    <div id="lsubPane4" style="display:none;">
+        <table style="width:100%; border-collapse:collapse; font-size:12px;">
+            <thead><tr style="background:#7e22ce; color:white; text-align:left;"><th style="padding:7px;">Somo</th><th>Kidato</th><th>Mwaka</th><th>Mwalimu</th><th>Hali</th><th>Vitendo (View, Futa, Print)</th></tr></thead>
+            <tbody>
+                {% for lb in all_logbooks %}
+                <tr style="border-bottom:1px solid #e2e8f0;">
+                    <td style="padding:7px; font-weight:bold;">{{ lb['subject_name'] }} <small style="color:#64748b;">({{ lb['main_topic'][:30] }})</small></td>
+                    <td style="padding:7px;">{{ lb['form_level'] }} {{ lb['stream'] or '' }}</td>
+                    <td style="padding:7px;">{{ lb['academic_year'] or '2026' }}</td>
+                    <td style="padding:7px;">{{ lb['teacher_name'] }}</td>
+                    <td style="padding:7px;"><span style="padding:2px 8px; border-radius:999px; font-size:10.5px; font-weight:bold; color:white; background:{{ '#16a34a' if lb['status']=='APPROVED' else ('#dc2626' if lb['status']=='RETURNED' else '#d97706') }};">{{ lb['status'] }}</span></td>
+                    <td style="padding:7px; display:flex; gap:5px; flex-wrap:wrap;">
+                        <a href="{{ url_for('teachers_activity', tab='tab4', form=lb['form_level'], view_only=1) }}" class="nav-btn" style="padding:4px 9px; font-size:11px; background:#0284c7; color:white;">👁️ View</a>
+                        {% set can_del_lb = is_admin or (work_mode=='teacher' and lb['status'] in ('DRAFT','RETURNED','SUBMITTED') and lb['teacher_id']==session.get('user_id')) or (work_mode=='leader' and is_head_or_admin and lb['status']=='SUBMITTED_HEAD') %}
+                        {% if can_del_lb %}
+                        <form method="POST" action="{{ url_for('teachers_activity', tab='launcher') }}" onsubmit="return confirm('Una uhakika unataka kufuta rekodi hii ya Log-Book?')" style="margin:0;">
+                            <input type="hidden" name="action" value="delete_teacher_doc"><input type="hidden" name="current_tab" value="launcher"><input type="hidden" name="doc_type" value="logbook"><input type="hidden" name="doc_id" value="{{ lb['id'] }}">
+                            <button type="submit" style="background:#dc2626; color:white; border:none; border-radius:5px; padding:4px 8px; font-size:11px; cursor:pointer;">🗑️ Futa</button>
+                        </form>
+                        {% endif %}
+                        {% if lb['status'] in ('SUBMITTED_HEAD', 'APPROVED') %}
+                        <a href="{{ url_for('teachers_activity', tab='tab4', form=lb['form_level'], view_only=1, autoprint=1) }}" class="nav-btn" style="padding:4px 9px; font-size:11px; background:#0f172a; color:white;">🖨️ Print</a>
+                        {% endif %}
+                    </td>
+                </tr>
+                {% else %}<tr><td colspan="6" style="padding:12px; text-align:center; color:#64748b;">Hakuna rekodi ya Subject Log-Book iliyoandaliwa bado.</td></tr>{% endfor %}
+            </tbody>
+        </table>
+    </div>
+ 
+    <!-- SUB-TAB 5: UCHAMBUZI WA TAKWIMU ZA WALIMU (KWA MKUU & MTAALUMA) -->
+   {% if view_as_leader and teacher_analytics %}
+    <div id="lsubPane5" style="display:none;">
+        <table style="width:100%; border-collapse:collapse; font-size:12px;">
+            <thead><tr style="background:#0f172a; color:white; text-align:left;"><th style="padding:7px;">Mwalimu</th><th>Schemes</th><th>Lesson Plans</th><th>Class Journal</th><th>Log-Book</th><th>Ufanisi (%)</th></tr></thead>
+            <tbody>
+                {% for ta in teacher_analytics %}
+                <tr style="border-bottom:1px solid #e2e8f0;">
+                    <td style="padding:7px; font-weight:bold;">{{ ta['name'] }}</td>
+                    <td style="padding:7px;">{{ ta['schemes'] }}</td>
+                    <td style="padding:7px;">{{ ta['lps'] }}</td>
+                    <td style="padding:7px;">{{ ta['journals'] }}</td>
+                    <td style="padding:7px;">{{ ta['logbooks'] }}</td>
+                    <td style="padding:7px; width:170px;">
+                        <div style="display:flex; align-items:center; gap:6px;">
+                            <div style="flex:1; background:#e2e8f0; height:8px; border-radius:999px;"><div style="background:{{ '#16a34a' if ta['pct']>=75 else ('#f59e0b' if ta['pct']>=40 else '#dc2626') }}; width:{{ ta['pct'] }}%; height:8px; border-radius:999px;"></div></div>
+                            <strong>{{ ta['pct'] }}%</strong>
+                        </div>
+                    </td>
+                </tr>
+                {% endfor %}
+            </tbody>
+        </table>
+    </div>
+    {% endif %}
+</div>
+<script>
+function showLauncherSub(idx) {
+    for (let i = 1; i <= 5; i++) {
+        const p = document.getElementById('lsubPane' + i);
+        const b = document.getElementById('lsubBtn' + i);
+        if (p) p.style.display = (i === idx) ? 'block' : 'none';
+        if (b) b.classList.toggle('active', i === idx);
+    }
+}
+</script>
+{% endif %}
+
+<!-- ========================================================================= -->
+<!-- TAB 1: SCHEME OF WORK (TIE 2025 - SAFU 12 & SLIDE WIZARD)                 -->
+<!-- ========================================================================= -->
+{% if active_tab == 'tab1' %}
+{% if slide_no == 1 %}
+<div class="card-box">
+    <div style="display:flex; justify-content:space-between; align-items:center; border-bottom:1px solid #e2e8f0; padding-bottom:10px; margin-bottom:14px;">
+        <h3 style="margin:0; color:#1e3a8a;">📋 SLIDE 1 / 3: Utambulisho &amp; Kutengeneza Scheme of Work (TIE 2025)</h3>
+        <a href="{{ url_for('teachers_activity', tab='launcher', wmode=work_mode) }}" class="nav-btn" style="background:#475569; color:white;">⬅️ Rudi</a>
+    </div>
+
+    {% if can_create_docs %}
+    <form method="POST" action="{{ url_for('teachers_activity', tab='tab1', slide=2, wmode='teacher') }}" style="background:#eff6ff; padding:14px; border-radius:10px; border:1px solid #93c5fd; margin-bottom:16px;">
+        <input type="hidden" name="action" value="create_auto_scheme">
+        <input type="hidden" name="current_tab" value="tab1"><input type="hidden" name="current_slide" value="2">
+        <h4 style="margin:0 0 10px; color:#1e3a8a;">⚡ Unda Azimio Jipya Kiotomatiki (Auto-Fill Safu 11 za TIE)</h4>
+        <div class="grid-3">
+            <div><label class="lbl">1. Chagua Kidato *</label>
+                <select name="form_level" id="schemeFormSel" onchange="filterSchemeSubjects()" class="inp">
+                    <option value="Form One">Form One (Mtaala Mpya 2023)</option>
+                    <option value="Form Two">Form Two (Mtaala Mpya 2023)</option>
+                    <option value="Form Three">Form Three (Mtaala Mpya 2023)</option>
+                    <option value="Form Four">Form Four (Mtaala wa Zamani 2010)</option>
+                </select>
+            </div>
+            <div><label class="lbl">2. Chagua Somo (Linajichuja kwa Kidato) *</label>
+                <select name="subject_id" id="schemeSubSel" required class="inp">
+                    {% for s in all_subjects %}
+                    {% set f_allowed = sub_forms_map.get(s['id'], []) if sub_forms_map else [] %}
+                    <option value="{{ s['id'] }}" data-code="{{ s['code'] }}" data-forms="|{{ f_allowed|join('|') }}|">{{ s['code'] }} - {{ s['name'] }}</option>
+                    {% endfor %}
+                </select>
+            </div>
+            <div><label class="lbl">Muhula (Term)</label>
+                <select name="term" class="inp">
+                    <option value="ALL">Terms I &amp; II (Mwaka Mzima)</option>
+                    <option value="Term I">Term I</option><option value="Term II">Term II</option>
+                </select>
+            </div>
+            <div><label class="lbl">Mwaka wa Masomo *</label><input type="text" name="academic_year" value="2027" class="inp"></div>
+        </div>
+
+        <div style="margin-top:12px; background:#ffffff; border:1px solid #bfdbfe; border-radius:8px; padding:10px 12px;">
+            <div style="font-size:12px; font-weight:bold; color:#1e3a8a; margin-bottom:8px;">
+                📅 Tarehe / Wiki za Mitihani na Mapumziko (Badili endapo kalenda ya mwaka husika imebadilika):
+            </div>
+            <div class="grid-3">
+                <div>
+                    <label class="lbl">1. Midterm Test &amp; Break I (Muhula I)</label>
+                    <input type="text" name="break_mt1" value="25/03/2027 – 05/04/2027" placeholder="Mf. 25/03/2027 – 05/04/2027" class="inp">
+                </div>
+                <div>
+                    <label class="lbl">2. Terminal Assessment &amp; Break</label>
+                    <input type="text" name="break_term1" value="08/06/2027 – 12/07/2027" placeholder="Mf. 08/06/2027 – 12/07/2027" class="inp">
+                </div>
+                <div>
+                    <label class="lbl">3. Midterm Test &amp; Break II (Muhula II)</label>
+                    <input type="text" name="break_mt2" value="10/09/2027 – 20/09/2027" placeholder="Mf. 10/09/2027 – 20/09/2027" class="inp">
+                </div>
+                <div>
+                    <label class="lbl">4. Annual / National Exams &amp; Break II</label>
+                    <input type="text" name="break_annual" value="15/11/2027 – 03/12/2027" placeholder="Mf. 15/11/2027 – 03/12/2027" class="inp">
+                </div>
+            </div>
+        </div>
+
+        <button type="submit" style="margin-top:12px; background:#1e3a8a; color:white; border:none; padding:10px 20px; border-radius:8px; font-weight:bold; cursor:pointer;">⚡ Jaza Scheme of Work Kiotomatiki (Next ➡️)</button>
+    </form>
+    {% endif %}
+            
+			<script>
+function filterSchemeSubjects() {
+    const fl = document.getElementById('schemeFormSel').value;
+    const subSel = document.getElementById('schemeSubSel');
+    if (!subSel) return;
+    const isAdmin = {{ 'true' if is_admin else 'false' }};
+    const oldOnly = ['011', '041', '061', '062', '036'];
+    const newOnly = ['043', '060', '065', '037'];
+    let firstValid = null;
+    Array.from(subSel.options).forEach(opt => {
+        const c = (opt.getAttribute('data-code') || '').trim();
+        const fStr = opt.getAttribute('data-forms') || '||';
+        let show = true;
+        if (fl === 'Form Four' && newOnly.includes(c)) show = false;
+        if (fl !== 'Form Four' && oldOnly.includes(c)) show = false;
+        if (!isAdmin && fStr !== '||' && !fStr.includes('|' + fl + '|')) show = false;
+        opt.style.display = show ? '' : 'none';
+        opt.disabled = !show;
+        if (show && !firstValid) firstValid = opt.value;
+    });
+    if (firstValid && subSel.options[subSel.selectedIndex]?.disabled) {
+        subSel.value = firstValid;
+    }
+}
+document.addEventListener('DOMContentLoaded', filterSchemeSubjects);
+</script>
+
+<script>
+function filterSchemeSubjects() {
+    const fl = document.getElementById('schemeFormSel').value;
+    const subSel = document.getElementById('schemeSubSel');
+    const oldOnly = ['011', '041', '061', '062', '036'];
+    const newOnly = ['043', '060', '065', '037'];
+    let firstValid = null;
+    Array.from(subSel.options).forEach(opt => {
+        const c = (opt.getAttribute('data-code') || '').trim();
+        let show = true;
+        if (fl === 'Form Four' && newOnly.includes(c)) show = false;
+        if (fl !== 'Form Four' && oldOnly.includes(c)) show = false;
+        opt.style.display = show ? '' : 'none';
+        opt.disabled = !show;
+        if (show && !firstValid) firstValid = opt.value;
+    });
+    if (firstValid && subSel.options[subSel.selectedIndex]?.disabled) {
+        subSel.value = firstValid;
+    }
+}
+document.addEventListener('DOMContentLoaded', filterSchemeSubjects);
+</script>
+
+  
+     <!--TAB1 SLIDE 1 TEMPLATE SHEET YA SCHEME OF WORK (INAONEKANA CHINI NA INACHAPISHWA PEKE YAKE) -->
+    <div id="plainSchemeBox" class="paper-desk">
+    <div class="paper-sheet-landscape">
+        <div class="no-print" style="display:flex; justify-content:space-between; align-items:center; margin-bottom:8px;">
+            <strong style="color:#1e3a8a;">📄 TEMPLATE SHEET: SCHEME OF WORK (TIE — A3 Landscape Default)</strong>
+            <button type="button" onclick="printPlainScheme()" class="nav-btn" style="background:#0f172a; color:white;">🖨️ Print Template Hii (Plain Scheme)</button>
+        </div>
+        <div style="text-align:center; border-bottom:1.5px solid #000; padding-bottom:4px; margin-bottom:6px;">
+            <div style="font-size:10pt; font-weight:bold;">{{ school['ministry_name'] or "THE PRIME MINISTER'S OFFICE — REGIONAL ADMINISTRATION AND LOCAL GOVERNMENT" }}</div>
+            <div style="font-size:13pt; font-weight:bold;">{{ school['name'] }} — SCHEME OF WORK ({{ school['academic_year'] or '2026' }})</div>
+            <div style="font-size:10pt;">SUBJECT: .............................. | CLASS: .................... | TEACHER: ........................................</div>
+        </div>
+        <table style="width:100%; border-collapse:collapse; font-size:10px;">
+            <thead><tr style="background:#f1f5f9;">
+                <th style="border:1px solid #000; padding:5px;">Main Comp.</th><th style="border:1px solid #000; padding:5px;">Specific Comp.</th><th style="border:1px solid #000; padding:5px;">Main Learning Act.</th><th style="border:1px solid #000; padding:5px;">Specific Learning Act.</th><th style="border:1px solid #000; padding:5px;">Month</th><th style="border:1px solid #000; padding:5px;">Week</th><th style="border:1px solid #000; padding:5px;">Pds</th><th style="border:1px solid #000; padding:5px;">Methods</th><th style="border:1px solid #000; padding:5px;">Resources</th><th style="border:1px solid #000; padding:5px;">Assessment</th><th style="border:1px solid #000; padding:5px;">References</th><th style="border:1px solid #000; padding:5px;">Remarks</th>
+            </tr></thead>
+            <tbody>
+                {% for i in range(1, 9) %}
+                <tr><td style="border:1px solid #000; padding:11px;"></td><td style="border:1px solid #000; padding:11px;"></td><td style="border:1px solid #000; padding:11px;"></td><td style="border:1px solid #000; padding:11px;"></td><td style="border:1px solid #000; padding:11px;"></td><td style="border:1px solid #000; padding:11px;"></td><td style="border:1px solid #000; padding:11px;"></td><td style="border:1px solid #000; padding:11px;"></td><td style="border:1px solid #000; padding:11px;"></td><td style="border:1px solid #000; padding:11px;"></td><td style="border:1px solid #000; padding:11px;"></td><td style="border:1px solid #000; padding:11px;"></td></tr>
+                {% endfor %}
+            </tbody>
+        </table>
+    </div>
+	
+</div>
+{% endif %}
+<!-- TAB 1 — SLIDE 2 SCHEME OF WORK: JEDWALI LA SAFU 12 ZA TIE 2025 & REMARKS -->
+{% if slide_no == 2 and active_scheme %}
+{% set is_sc_locked = (active_scheme['status'] == 'APPROVED') %}
+<div class="card-box">
+    <div style="display:flex; flex-wrap:wrap; justify-content:space-between; align-items:center; gap:8px; border-bottom:1px solid #e2e8f0; padding-bottom:10px; margin-bottom:10px;">
+        <div>
+            <h3 style="margin:0; color:#1e3a8a;">📋 SLIDE 2 / 3: {{ active_scheme['subject_code'] }} - {{ active_scheme['subject_name'] }} ({{ active_scheme['form_level'] }} — {{ active_scheme['academic_year'] }})</h3>
+            <span style="font-size:12px; color:#475569;">Hali: <strong>{{ active_scheme['status'] }}</strong> {% if is_sc_locked %}— 🔒 <strong>Safu 11 zimefungwa; jaza REMARKS pekee.</strong>{% endif %}</span>
+        </div>
+        {% if is_sc_locked  %}
+        <form method="POST" action="{{ url_for('teachers_activity', tab='tab1', slide=2, scheme_id=active_scheme['id']) }}" style="margin:0;">
+            <input type="hidden" name="action" value="request_scheme_unlock"><input type="hidden" name="current_tab" value="tab1"><input type="hidden" name="current_slide" value="2"><input type="hidden" name="scheme_id" value="{{ active_scheme['id'] }}">
+            <button type="submit" style="background:#f59e0b; color:#0f172a; border:none; padding:7px 14px; border-radius:7px; font-weight:bold; font-size:12px; cursor:pointer;">🔔 Omba Kibali cha Marekebisho</button>
+        </form>
+        {% endif %}
+    </div>
+
+    {% if active_scheme['rollback_reason'] %}
+    <div style="background:#fee2e2; border:1px solid #ef4444; color:#991b1b; padding:10px; border-radius:8px; margin-bottom:10px; font-size:12.5px;"><strong>↩️ Sababu ya Roll Back:</strong> {{ active_scheme['rollback_reason'] }}</div>
+    {% endif %}
+
+    <form method="POST" action="{{ url_for('teachers_activity', tab='tab1', slide=2, scheme_id=active_scheme['id']) }}">
+        <input type="hidden" name="action" value="save_scheme_rows"><input type="hidden" name="current_tab" value="tab1"><input type="hidden" name="current_slide" value="2"><input type="hidden" name="scheme_id" value="{{ active_scheme['id'] }}">
+        <div style="overflow-x:auto; max-height:62vh; border:1px solid #cbd5e1; border-radius:8px;">
+            <table style="width:100%; border-collapse:collapse; font-size:12px; min-width:1480px;">
+                <thead style="position:sticky; top:0; z-index:10; background:#0f172a; color:white;">
+                    <tr>
+                         {% if active_scheme['form_level'] == 'Form Four' %}
+                        <th style="padding:7px; border:1px solid #334155;">1. Competence</th><th style="padding:7px; border:1px solid #334155;">2. General Objectives</th><th style="padding:7px; border:1px solid #334155;">3. Main Topic</th><th style="padding:7px; border:1px solid #334155;">4. Sub-Topic</th>
+                        {% else %}
+                        <th style="padding:7px; border:1px solid #334155;">1. Main Competences</th><th style="padding:7px; border:1px solid #334155;">2. Specific Competences</th><th style="padding:7px; border:1px solid #334155;">3. Main Learning Activities</th><th style="padding:7px; border:1px solid #334155;">4. Specific Learning Activities</th>
+                        {% endif %}
+                        <th style="padding:7px; border:1px solid #334155;">5. Month</th><th style="padding:7px; border:1px solid #334155;">6. Week</th><th style="padding:7px; border:1px solid #334155;">7. Periods</th><th style="padding:7px; border:1px solid #334155;">8. T/L Methods</th><th style="padding:7px; border:1px solid #334155;">9. T/L Resources</th><th style="padding:7px; border:1px solid #334155;">10. Assessment Tools</th><th style="padding:7px; border:1px solid #334155;">11. References</th><th style="padding:7px; border:1px solid #334155; background:#1e3a8a;">12. Remarks</th>
+                  
+				   </tr>
+                </thead>
+                <tbody>
+                    {% for r in scheme_rows %}
+                    <tr>
+                        <input type="hidden" name="row_ids" value="{{ r['id'] }}"><input type="hidden" name="la_{{ r['id'] }}" value="{{ r['learning_activities'] }}">
+                        <td style="padding:4px; border:1px solid #cbd5e1;"><textarea name="mc_{{ r['id'] }}" rows="3" {% if is_sc_locked %}readonly{% endif %} class="inp">{{ r['main_competence'] }}</textarea></td>
+                        <td style="padding:4px; border:1px solid #cbd5e1;"><textarea name="sc_{{ r['id'] }}" rows="3" {% if is_sc_locked %}readonly{% endif %} class="inp">{{ r['specific_competence'] }}</textarea></td>
+                        <td style="padding:4px; border:1px solid #cbd5e1;"><textarea name="ta_{{ r['id'] }}" rows="3" {% if is_sc_locked %}readonly{% endif %} class="inp">{{ r['teaching_activities'] }}</textarea></td>
+                        <td style="padding:4px; border:1px solid #cbd5e1;"><textarea name="sa_{{ r['id'] }}" rows="3" {% if is_sc_locked %}readonly{% endif %} class="inp">{{ r['specific_activities'] }}</textarea></td>
+                        <td style="padding:4px; border:1px solid #cbd5e1;"><input type="text" name="mo_{{ r['id'] }}" value="{{ r['month_name'] }}" {% if is_sc_locked %}readonly{% endif %} class="inp" style="width:82px;"></td>
+                        <td style="padding:4px; border:1px solid #cbd5e1;"><input type="text" name="wk_{{ r['id'] }}" value="{{ r['week_no'] }}" {% if is_sc_locked %}readonly{% endif %} class="inp" style="width:74px;"></td>
+                        <td style="padding:4px; border:1px solid #cbd5e1;"><input type="number" name="pd_{{ r['id'] }}" value="{{ r['periods_cnt'] }}" {% if is_sc_locked %}readonly{% endif %} class="inp" style="width:52px;"></td>
+                        <td style="padding:4px; border:1px solid #cbd5e1;"><textarea name="mt_{{ r['id'] }}" rows="3" {% if is_sc_locked %}readonly{% endif %} class="inp">{{ r['methods'] }}</textarea></td>
+                        <td style="padding:4px; border:1px solid #cbd5e1;"><textarea name="rs_{{ r['id'] }}" rows="3" {% if is_sc_locked %}readonly{% endif %} class="inp">{{ r['resources'] }}</textarea></td>
+                        <td style="padding:4px; border:1px solid #cbd5e1;"><textarea name="as_{{ r['id'] }}" rows="3" {% if is_sc_locked %}readonly{% endif %} class="inp">{{ r['assessment_tools'] }}</textarea></td>
+                        <td style="padding:4px; border:1px solid #cbd5e1;"><textarea name="rf_{{ r['id'] }}" rows="3" {% if is_sc_locked %}readonly{% endif %} class="inp">{{ r['references_txt'] }}</textarea></td>
+                        {% set rem_locked = (is_sc_locked and (r['remarks'] or '').strip() != '') or view_as_leader %}
+                        <td style="padding:4px; border:1px solid #cbd5e1; background:{{ '#f1f5f9' if rem_locked else '#fffbeb' }};">
+                            <textarea name="remarks_{{ r['id'] }}" rows="3" placeholder="{{ 'Imehifadhiwa (Imefungwa)' if rem_locked else 'Jaza baada ya kufundisha...' }}" {% if rem_locked %}readonly{% endif %} class="inp" style="background:{{ '#f1f5f9' if rem_locked else '#fffbeb' }}; border-color:{{ '#94a3b8' if rem_locked else '#f59e0b' }}; {{ 'color:#334155; cursor:not-allowed;' if rem_locked else '' }}">{{ r['remarks'] }}</textarea>
+                        </td>
+					</tr>
+                    {% endfor %}
+                </tbody>
+            </table>
+        </div>
+        <div class="wizard-bar">
+            <a href="{{ url_for('teachers_activity', tab='tab1', slide=3, scheme_id=active_scheme['id']) if is_sc_locked else url_for('teachers_activity', tab='tab1', slide=1) }}" class="nav-btn">⬅️ Back</a>
+            {% set sc_save_bg = '#16a34a' if active_scheme['is_saved'] else '#0284c7' %}
+            {% set sc_save_lbl = '✅ Imehifadhiwa (Save Tena)' if active_scheme['is_saved'] else '💾 Save Mabadiliko / Remarks' %}
+            <button type="submit" style="background:{{ sc_save_bg }}; color:white; border:none; padding:9px 20px; border-radius:8px; font-weight:bold; cursor:pointer;">{{ sc_save_lbl }}</button>
+            <a href="{{ url_for('teachers_activity', tab='tab1', slide=3, scheme_id=active_scheme['id']) }}" class="nav-btn" style="background:#1e3a8a; color:white;">Next (Preview &amp; Print) ➡️</a>
+        </div>
+    </form>
+</div>
+{% endif %}
+<!-- TAB 1 — SLIDE 3: PREVIEW, APPROVAL & PRINT SCHEME BOOK (SAFU 12 ZA TIE) -->
+{% if slide_no == 3 and active_scheme %}
+<div class="book-cover">
+    <div>
+        <div style="font-size:13pt; font-weight:bold; color:#1e3a8a; text-transform:uppercase;">{{ school['ministry_name'] or "THE PRIME MINISTER'S OFFICE — REGIONAL ADMINISTRATION AND LOCAL GOVERNMENT" }}</div>
+        {% if school['logo_path'] %}<img src="/static/{{ school['logo_path'] }}" alt="Nembo" style="height:85px; margin:10px auto; display:block;">{% endif %}
+        <h1 style="margin:6px 0; font-size:21pt; color:#0f172a; text-transform:uppercase;">{{ school['name'] }}</h1>
+    </div>
+    <div style="background:#1e3a8a; color:#fef08a; padding:14px 26px; border-radius:12px; border:3px solid #f59e0b; width:82%;">
+        <div style="font-size:18pt; font-weight:bold;">TANZANIA SECONDARY SCHEME OF WORK (TIE)</div>
+    </div>
+    <div style="width:82%; border:2px solid #1e3a8a; border-radius:10px; padding:12px; background:white; font-size:11.5pt; text-align:left; line-height:1.5;">
+        <strong>SUBJECT:</strong> {{ active_scheme['subject_code'] }} - {{ active_scheme['subject_name'] }} | <strong>CLASS:</strong> {{ active_scheme['form_level'] }} | <strong>TEACHER:</strong> {{ active_scheme['teacher_name'] }} | <strong>YEAR:</strong> {{ active_scheme['academic_year'] }}
+    </div>
+</div>
+
+<div class="card-box bw-interior">
+    <div class="no-print" style="display:flex; flex-wrap:wrap; justify-content:space-between; align-items:center; gap:8px; border-bottom:1px solid #e2e8f0; padding-bottom:10px; margin-bottom:10px;">
+        <h3 style="margin:0; color:#1e3a8a;">👁️ SLIDE 3 / 3: Preview &amp; Uidhinishaji ({{ active_scheme['status'] }})</h3>
+        <div style="display:flex; flex-wrap:wrap; gap:6px; align-items:center;">
+            {% if active_scheme['teacher_id'] == session.get('user_id') or is_admin %}
+                {% if work_mode == 'teacher' and active_scheme['teacher_id'] == session.get('user_id') and active_scheme['status'] in ('DRAFT', 'RETURNED') %}
+                <a href="{{ url_for('teachers_activity', tab='tab1', slide=2, scheme_id=active_scheme['id']) }}" class="nav-btn" style="background:#0284c7; color:white;">✏️ Edit Scheme</a>
+                {% elif work_mode == 'teacher' and active_scheme['teacher_id'] == session.get('user_id') and active_scheme['status'] == 'APPROVED' %}
+                {% if request.args.get('edit_remarks') == '1' %}<a href="{{ url_for('teachers_activity', tab='tab1', slide=3, scheme_id=active_scheme['id']) }}" class="nav-btn" style="background:#475569; color:white;">Funga Ujazaji Remarks</a>{% else %}<a href="{{ url_for('teachers_activity', tab='tab1', slide=3, scheme_id=active_scheme['id'], edit_remarks=1) }}" class="nav-btn" style="background:#f59e0b; color:#0f172a;">📝 Jaza Remarks</a>{% endif %}
+                {% endif %}
+            {% endif %}
+		
+            {% if active_scheme['status'] in ('SUBMITTED_HEAD', 'APPROVED') %}
+            <button type="button" onclick="printSchemeBook()" class="nav-btn" style="background:#0f172a; color:white;">🖨️ Print Scheme (A4 Landscape)</button>
+            {% endif %}
+            {% if work_mode == 'teacher' and active_scheme['teacher_id'] == session.get('user_id') and active_scheme['status'] in ('DRAFT', 'RETURNED') %}
+            <form method="POST" action="{{ url_for('teachers_activity', tab='tab1', slide=3, scheme_id=active_scheme['id']) }}" style="margin:0;">
+                <input type="hidden" name="action" value="submit_scheme_academic"><input type="hidden" name="current_tab" value="tab1"><input type="hidden" name="current_slide" value="3"><input type="hidden" name="scheme_id" value="{{ active_scheme['id'] }}">
+                <button type="button" onclick="certifyDoc(this, 'scSubBtn')" style="background:#dc2626; color:white; border:none; padding:7px 13px; border-radius:7px; font-weight:bold; cursor:pointer;">⚠️ Nimejiridhisha (Bofya)</button>
+                <button type="submit" id="scSubBtn" disabled style="background:#94a3b8; color:white; border:none; padding:7px 13px; border-radius:7px; font-weight:bold; cursor:not-allowed;">📤 Tuma kwa Mtaaluma</button>
+            </form>
+            {% endif %}
+            {% if view_as_leader and is_academic and active_scheme['status'] == 'SUBMITTED_ACADEMIC' %}
+            <form method="POST" action="{{ url_for('teachers_activity', tab='tab1', slide=3, scheme_id=active_scheme['id']) }}" style="margin:0;">
+                <input type="hidden" name="action" value="academic_forward_scheme"><input type="hidden" name="current_tab" value="tab1"><input type="hidden" name="current_slide" value="3"><input type="hidden" name="scheme_id" value="{{ active_scheme['id'] }}">
+                <button type="submit" style="background:#0284c7; color:white; border:none; padding:7px 13px; border-radius:7px; font-weight:bold; cursor:pointer;">✅ Tuma kwa Mkuu</button>
+            </form>
+            {% endif %}
+            {% if view_as_leader and is_head_or_admin and active_scheme['status'] == 'SUBMITTED_HEAD' %}
+            <form method="POST" action="{{ url_for('teachers_activity', tab='tab1', slide=3, scheme_id=active_scheme['id']) }}" style="margin:0;">
+                <input type="hidden" name="action" value="head_approve_scheme"><input type="hidden" name="current_tab" value="tab1"><input type="hidden" name="current_slide" value="3"><input type="hidden" name="scheme_id" value="{{ active_scheme['id'] }}">
+                <button type="submit" style="background:#16a34a; color:white; border:none; padding:7px 15px; border-radius:7px; font-weight:bold; cursor:pointer;">🏆 Mkuu: Approve</button>
+            </form>
+            {% endif %}
+            {% if view_as_leader and ((is_academic and active_scheme['status'] == 'SUBMITTED_ACADEMIC') or (is_head_or_admin and active_scheme['status'] in ('SUBMITTED_HEAD', 'APPROVED'))) %}
+            <form method="POST" action="{{ url_for('teachers_activity', tab='tab1', slide=3, scheme_id=active_scheme['id']) }}" style="display:flex; gap:4px; margin:0;">
+                <input type="hidden" name="action" value="rollback_scheme"><input type="hidden" name="current_tab" value="tab1"><input type="hidden" name="current_slide" value="3"><input type="hidden" name="scheme_id" value="{{ active_scheme['id'] }}">
+                <input type="text" name="rollback_reason" placeholder="Sababu ya Roll Back..." required class="inp" style="width:155px; padding:5px 8px;">
+                <button type="submit" style="background:#b91c1c; color:white; border:none; padding:6px 11px; border-radius:7px; font-weight:bold; cursor:pointer;">↩️ Roll Back</button>
+            </form>
+            {% endif %}
+        </div>
+    </div>
+
+    <div style="text-align:center; border-bottom:2px solid #000; padding-bottom:5px; margin-bottom:8px;">
+        <div style="font-size:10pt; font-weight:bold; letter-spacing:0.5px; text-transform:uppercase;">{{ school['ministry_name'] or "THE PRIME MINISTER'S OFFICE — REGIONAL ADMINISTRATION AND LOCAL GOVERNMENT" }}</div>
+        <div style="font-size:13.5pt; font-weight:bold;">{{ school['name'] }} — SCHEME OF WORK ({{ active_scheme['academic_year'] }})</div>
+        <div style="font-size:10.5pt; font-weight:bold;">SUBJECT: {{ active_scheme['subject_code'] }} - {{ active_scheme['subject_name'] }} | CLASS: {{ active_scheme['form_level'] }} | TEACHER: {{ active_scheme['teacher_name'] }}</div>
+    </div>
+
+    {% set edit_rem_s3 = (request.args.get('edit_remarks') == '1' and work_mode == 'teacher' and active_scheme['teacher_id'] == session.get('user_id') and active_scheme['status'] == 'APPROVED') %}
+    {% if edit_rem_s3 %}<form method="POST" action="{{ url_for('teachers_activity', tab='tab1', slide=3, scheme_id=active_scheme['id']) }}"><input type="hidden" name="action" value="save_scheme_rows"><input type="hidden" name="current_tab" value="tab1"><input type="hidden" name="current_slide" value="3"><input type="hidden" name="scheme_id" value="{{ active_scheme['id'] }}"><div class="no-print" style="background:#fef3c7; border:1.5px solid #d97706; padding:8px 12px; border-radius:8px; margin-bottom:8px; display:flex; justify-content:space-between; align-items:center;"><span style="font-size:12px; font-weight:bold; color:#92400e;">Jaza safu tupu za REMARKS kisha ubofye Save (Zilizokwisha hifadhiwa zimefungwa):</span><button type="submit" style="background:#16a34a; color:white; border:none; padding:7px 16px; border-radius:7px; font-weight:bold; cursor:pointer;">Save Remarks</button></div>{% endif %}
+    <table id="schemePrintTable" style="width:100%; min-height:152mm; border-collapse:collapse; font-size:11px; line-height:1.35;">
+        <thead><tr>
+            {% if active_scheme['form_level'] == 'Form Four' %}
+            <th style="border:1px solid #000; padding:6px;">Competence</th><th style="border:1px solid #000; padding:6px;">General Objectives</th><th style="border:1px solid #000; padding:6px;">Main Topic</th><th style="border:1px solid #000; padding:6px;">Sub-Topic</th>
+            {% else %}
+            <th style="border:1px solid #000; padding:6px;">Main Comp.</th><th style="border:1px solid #000; padding:6px;">Specific Comp.</th><th style="border:1px solid #000; padding:6px;">Main Learning Act.</th><th style="border:1px solid #000; padding:6px;">Specific Learning Act.</th>
+            {% endif %}
+            <th style="border:1px solid #000; padding:6px;">Month</th><th style="border:1px solid #000; padding:6px;">Week</th><th style="border:1px solid #000; padding:6px;">Pds</th><th style="border:1px solid #000; padding:6px;">Methods</th><th style="border:1px solid #000; padding:6px;">Resources</th><th style="border:1px solid #000; padding:6px;">Assessment</th><th style="border:1px solid #000; padding:6px;">References</th><th style="border:1px solid #000; padding:6px;">Remarks</th>
+        </tr></thead>
+        <tbody>
+            {% for r in scheme_rows %}
+            {% if not r['specific_competence'] and not r['specific_activities'] %}
+            <tr style="background:#f1f5f9; font-weight:bold; text-align:center;">
+                <td colspan="12" style="border:1px solid #000; padding:6px; letter-spacing:0.5px;">{{ r['main_competence'] }}</td>
+            </tr>
+            {% else %}
+            <tr>
+                <td class="mc-merge-cell" style="border:1px solid #000; padding:6px; font-weight:bold; vertical-align:top;">{{ r['main_competence'] }}</td>
+                <td class="sc-merge-cell" style="border:1px solid #000; padding:6px; vertical-align:top;">{{ r['specific_competence'] }}</td>
+                <td class="ta-merge-cell" style="border:1px solid #000; padding:6px; vertical-align:top;">{{ r['teaching_activities'] }}</td>
+                <td style="border:1px solid #000; padding:6px;">{{ r['specific_activities'] }}</td>
+                <td style="border:1px solid #000; padding:6px;">{{ r['month_name'] }}</td>
+                <td style="border:1px solid #000; padding:6px;">{{ r['week_no'] }}</td>
+                <td style="border:1px solid #000; padding:6px; text-align:center;">{{ r['periods_cnt'] }}</td>
+                <td style="border:1px solid #000; padding:6px;">{{ r['methods'] }}</td>
+                <td style="border:1px solid #000; padding:6px;">{{ r['resources'] }}</td>
+                <td style="border:1px solid #000; padding:6px;">{{ r['assessment_tools'] }}</td>
+                <td style="border:1px solid #000; padding:6px;">{{ r['references_txt'] }}</td>
+                <td style="border:1px solid #000; padding:6px;">{% if edit_rem_s3 and not (r['remarks'] or '').strip() %}<input type="hidden" name="row_ids" value="{{ r['id'] }}"><textarea name="remarks_{{ r['id'] }}" rows="2" placeholder="Jaza remarks..." style="width:100%; min-width:120px; border:1.5px solid #d97706; background:#fffbeb; border-radius:4px; padding:4px; font-size:11px;"></textarea>{% else %}{{ r['remarks'] }}{% endif %}</td>
+            </tr>
+   
+            {% endif %}
+            {% endfor %}
+        </tbody>
+    </table>
+    {% if edit_rem_s3 %}<div class="no-print" style="text-align:right; margin-top:10px;"><button type="submit" style="background:#16a34a; color:white; border:none; padding:9px 20px; border-radius:8px; font-weight:bold; cursor:pointer;">Save Remarks</button></div></form>{% endif %}
+
+    <script>
+    document.addEventListener('DOMContentLoaded', function() {
+        const tbl = document.getElementById('schemePrintTable');
+        if (!tbl) return;
+        const rows = Array.from(tbl.querySelectorAll('tbody tr'));
+        ['mc-merge-cell', 'sc-merge-cell', 'ta-merge-cell'].forEach(cls => {
+            let prev = null, span = 1, prevKey = '';
+            rows.forEach(tr => {
+                const td = tr.querySelector('td.' + cls);
+                if (!td) {
+                    // Mstari mpana wa Midterm / Terminal Break: anza upya muunganisho chini yake
+                    prev = null; span = 1; prevKey = '';
+                    return;
+                }
+                const norm = td.textContent.replace(/\s+/g, ' ').trim();
+                const mcTd = tr.querySelector('td.mc-merge-cell');
+                const mcNorm = mcTd ? mcTd.textContent.replace(/\s+/g, ' ').trim() : '';
+                const key = (cls === 'mc-merge-cell') ? norm : (mcNorm + '||' + norm);
+                if (prev && norm !== '' && prevKey === key) {
+                    span++;
+                    prev.rowSpan = span;
+                    td.style.display = 'none';
+                } else {
+                    prev = td;
+                    span = 1;
+                    prevKey = key;
+                }
+            });
+        });
+    });
+    </script>
+
+    <div style="margin-top:12px; display:grid; grid-template-columns:1fr 1fr 1fr; gap:10px; border-top:1.5px solid #000; padding-top:8px; font-size:10.5px;">
+        <div><strong>Prepared By (Teacher):</strong><br>{{ active_scheme['teacher_name'] }} ({{ active_scheme['created_at'] }})</div>
+        <div><strong>Checked By (Academic):</strong><br>{{ active_scheme['academic_name'] or 'Pending' }} ({{ active_scheme['academic_date'] or '-' }})</div>
+        <div><strong>Approved By (Head):</strong><br>{{ active_scheme['head_name'] or 'Pending' }} ({{ active_scheme['head_date'] or '-' }}) {% if active_scheme['status']=='APPROVED' and school['school_stamp'] %}<img src="/static/{{ school['school_stamp'] }}" style="height:40px; vertical-align:middle;">{% endif %}</div>
+    </div>
+
+    <div class="wizard-bar no-print">
+        <a href="{{ url_for('teachers_activity', tab='tab1', slide=2, scheme_id=active_scheme['id']) }}" class="nav-btn">⬅️ Back (Hariri)</a>
+        <a href="{{ url_for('teachers_activity', tab='tab2', slide=1) }}" class="nav-btn" style="background:#059669; color:white;">📘 Endelea Lesson Plan ➡️</a>
+    </div>
+</div>
+{% endif %}
+{% endif %}
+
+<!-- ========================================================================= -->
+<!-- TAB 2: LESSON PLAN — SLIDE 1 (AUTO-FILL KUTOKA APPROVED SCHEME)           -->
+<!-- ========================================================================= -->
+{% if active_tab == 'tab2' %}
+{% if slide_no == 1 %}
+<div class="card-box">
+    <div style="display:flex; justify-content:space-between; align-items:center; border-bottom:1px solid #e2e8f0; padding-bottom:10px; margin-bottom:12px;">
+        <h3 style="margin:0; color:#059669;">📘 SLIDE 1 / 3: Andalio la Somo (Lesson Plan — Preliminary)</h3>
+        <a href="{{ url_for('teachers_activity', tab='launcher') }}" class="nav-btn" style="background:#475569; color:white;">Rudi</a></div>
+    </div>
+
+    {% if not approved_schemes %}
+    <div style="background:#fef2f2; border:1px solid #ef4444; color:#991b1b; padding:14px; border-radius:10px; font-weight:bold; margin-bottom:14px;">
+        🔒 ZUIO: Lesson Plan imefungwa! Lazima uwe na angalau Scheme of Work moja iliyoidhinishwa (APPROVED) na Mkuu wa Shule kwanza.
+    </div>
+    {% else %}
+    {% if can_create_docs %}
+    <form method="POST" action="{{ url_for('teachers_activity', tab='tab2', slide=1) }}" style="background:#f0fdf4; padding:14px; border-radius:10px; border:1px solid #86efac; margin-bottom:16px;">
+        <input type="hidden" name="action" value="create_auto_lesson_plan">
+        <input type="hidden" name="current_tab" value="tab2"><input type="hidden" name="current_slide" value="1">
+        <h4 style="margin:0 0 10px; color:#065f46;">⚡ Tengeneza Lesson Plan Kiotomatiki Kutoka Scheme Iliyoidhinishwa</h4>
+        <div class="grid-3">
+            <div><label class="lbl">1. Chagua Scheme Iliyopitishwa (APPROVED) *</label>
+                <select name="scheme_id" required class="inp">
+                    {% for asc in approved_schemes %}<option value="{{ asc['id'] }}">{{ asc['subject_code'] }} - {{ asc['subject_name'] }} ({{ asc['form_level'] }})</option>{% endfor %}
+                </select>
+            </div>
+            <div><label class="lbl">2. Chagua Mada / Specific Competence *</label>
+                <select name="scheme_row_id" required class="inp">
+                    {% for r in scheme_rows %}<option value="{{ r['id'] }}">{{ r['month_name'] }} ({{ r['week_no'] }}) — {{ r['specific_competence'][:55] }}</option>{% endfor %}
+                </select>
+            </div>
+            <div><label class="lbl">3. Mkondo (Stream)</label>
+                <select name="stream" class="inp">
+                    {% for st in streams_list %}<option value="{{ st }}">{{ st }}</option>{% else %}<option value="A">A</option>{% endfor %}
+                </select>
+            </div>
+            <div><label class="lbl">4. Tarehe ya Somo</label><input type="date" name="lesson_date" value="{{ sel_date }}" required class="inp"></div>
+            <div><label class="lbl">5. Muda (mf. 08:00 - 09:20)</label><input type="text" name="time_slot" value="08:00 - 09:20" class="inp"></div>
+            <div><label class="lbl">6. Dakika (Duration)</label><input type="number" name="duration_mins" value="80" class="inp"></div>
+        </div>
+        <button type="submit" style="margin-top:12px; background:#059669; color:white; border:none; padding:10px 20px; border-radius:8px; font-weight:bold; cursor:pointer;">⚡ Jaza Lesson Plan Kiotomatiki & Endelea (Next ➡️)</button>
+    </form>
+    {% endif %}
+    {% endif %}
+    
+    <!-- PLAIN LESSON PLAN TEMPLATE NDANI YA KARATASI HALISI YA A4 PORTRAIT -->
+    <div id="plainLessonPlanBox" class="paper-desk">
+        <div class="no-print" style="display:flex; justify-content:space-between; align-items:center; max-width:210mm; margin:0 auto 10px;">
+            <strong style="color:#065f46; background:white; padding:6px 12px; border-radius:8px; border:1px solid #86efac;">📄 PLAIN LESSON PLAN TEMPLATE (Karatasi Halisi ya A4 Portrait — Lesson Development ≥ 75%)</strong>
+            <button type="button" onclick="printPlainLessonPlan()" class="nav-btn" style="background:#0f172a; color:white;">🖨️ Print Plain Lesson Plan (Portrait)</button>
+        </div>
+        <div class="paper-sheet-portrait" style="font-size:10.5pt; line-height:1.45; display:flex; flex-direction:column; justify-content:space-between;">
+            <div>
+                <div style="text-align:center; font-weight:bold; font-size:13pt; text-decoration:underline; margin-bottom:6px;">TEACHER'S LESSON PLAN</div>
+                <div><strong>Name of School:</strong> {{ school['name'] }}</div>
+                <div><strong>Teacher's Name:</strong> ............................................................................................................</div>
+                <div style="display:grid; grid-template-columns:1.2fr 1.3fr 1fr 1fr; gap:6px;">
+                    <div><strong>Form:</strong> ..................</div>
+                    <div><strong>Subject:</strong> ....................</div>
+                    <div><strong>Time:</strong> ..............</div>
+                    <div><strong>Date:</strong> ..............</div>
+                </div>
+                <div><strong>Main Competence:</strong> ............................................................................................................</div>
+                <div><strong>Specific Competence:</strong> ........................................................................................................</div>
+                <div><strong>Main Activity:</strong> ...................................................................................................................</div>
+                <div><strong>Specific Activity:</strong> ..............................................................................................................</div>
+                <div><strong>Teaching &amp; Learning Resources:</strong> .......................................................................................</div>
+                <div style="margin-bottom:8px;"><strong>References:</strong> .......................................................................................................................</div>
+
+                <div style="font-weight:bold; text-align:center; text-decoration:underline; margin:6px 0;">Teaching and Learning Process</div>
+                <table style="width:100%; border-collapse:collapse; font-size:9.5pt; margin-bottom:8px;">
+                    <thead><tr style="background:#f1f5f9;">
+                        <th style="border:1px solid #000; padding:5px; width:16%;">Stages</th>
+                        <th style="border:1px solid #000; padding:5px; width:9%;">Time</th>
+                        <th style="border:1px solid #000; padding:5px; width:27%;">Teaching Activities</th>
+                        <th style="border:1px solid #000; padding:5px; width:27%;">Learning Activities</th>
+                        <th style="border:1px solid #000; padding:5px; width:21%;">Assessment Criteria</th>
+                    </tr></thead>
+                    <tbody>
+                        <tr><td style="border:1px solid #000; padding:6px; font-weight:bold; height:18mm;">Introduction</td><td style="border:1px solid #000;"></td><td style="border:1px solid #000;"></td><td style="border:1px solid #000;"></td><td style="border:1px solid #000;"></td></tr>
+                        <tr><td style="border:1px solid #000; padding:6px; font-weight:bold; height:95mm;">Competence Development</td><td style="border:1px solid #000;"></td><td style="border:1px solid #000;"></td><td style="border:1px solid #000;"></td><td style="border:1px solid #000;"></td></tr>
+                        <tr><td style="border:1px solid #000; padding:6px; font-weight:bold; height:24mm;">Design / Reinforcement</td><td style="border:1px solid #000;"></td><td style="border:1px solid #000;"></td><td style="border:1px solid #000;"></td><td style="border:1px solid #000;"></td></tr>
+                        <tr><td style="border:1px solid #000; padding:6px; font-weight:bold; height:20mm;">Realisation / Application</td><td style="border:1px solid #000;"></td><td style="border:1px solid #000;"></td><td style="border:1px solid #000;"></td><td style="border:1px solid #000;"></td></tr>
+                    </tbody>
+                </table>
+            </div>
+            <div>
+                <div><strong>Student's Evaluation:</strong> ..........................................................................................................</div>
+                <div><strong>Teacher's Evaluation:</strong> ..........................................................................................................</div>
+                <div><strong>Remarks:</strong> ............................................................................................................................</div>
+            </div>
+        </div>
+    </div>
+	    
+</div>
+{% endif %}
+<!-- TAB 2 — SLIDE 2: LESSON DEVELOPMENT STAGES & EVALUATION -->
+{% if slide_no == 2 and active_lp %}
+{% set lp_locked = (active_lp['status'] == 'APPROVED') %}
+<div class="card-box">
+    <div style="display:flex; justify-content:space-between; align-items:center; border-bottom:1px solid #e2e8f0; padding-bottom:10px; margin-bottom:12px;">
+        <h3 style="margin:0; color:#059669;">📘 SLIDE 2 / 3: Hatua za Somo & Tathmini — {{ active_lp['subject_name'] }} ({{ active_lp['form_level'] }} {{ active_lp['stream'] }})</h3>
+        <span style="font-size:12px;">Status: <strong>{{ active_lp['status'] }}</strong> {% if lp_locked %}🔒 <strong>IMEFUNGWA NA MKUU</strong>{% endif %}</span>
+    </div>
+
+    <form method="POST" action="{{ url_for('teachers_activity', tab='tab2', slide=2, lp_id=active_lp['id']) }}">
+        <input type="hidden" name="action" value="save_lesson_plan"><input type="hidden" name="current_tab" value="tab2"><input type="hidden" name="current_slide" value="2"><input type="hidden" name="lp_id" value="{{ active_lp['id'] }}">
+        <div class="grid-3" style="margin-bottom:10px;">
+            <div><label class="lbl">Tarehe</label><input type="date" name="lesson_date" value="{{ active_lp['lesson_date'] }}" {% if lp_locked %}readonly{% endif %} class="inp"></div>
+            <div><label class="lbl">Muda</label><input type="text" name="time_slot" value="{{ active_lp['time_slot'] }}" {% if lp_locked %}readonly{% endif %} class="inp"></div>
+            <div><label class="lbl">Mkondo</label><input type="text" name="stream" value="{{ active_lp['stream'] }}" {% if lp_locked %}readonly{% endif %} class="inp"></div>
+            <div><label class="lbl">Waliohudhuria (Wavulana - ME)</label><input type="number" name="pres_boys" value="{{ active_lp['pres_boys'] }}" {% if lp_locked %}readonly{% endif %} class="inp"></div>
+            <div><label class="lbl">Waliohudhuria (Wasichana - KE)</label><input type="number" name="pres_girls" value="{{ active_lp['pres_girls'] }}" {% if lp_locked %}readonly{% endif %} class="inp"></div>
+            <div><label class="lbl">Waliosajiliwa (ME / KE)</label><input type="text" readonly value="ME: {{ active_lp['reg_boys'] }} | KE: {{ active_lp['reg_girls'] }} | Jumla: {{ active_lp['reg_boys'] + active_lp['reg_girls'] }}" class="inp" style="background:#f1f5f9;"></div>
+        </div>
+        <div class="grid-3" style="margin-bottom:12px;">
+            <div><label class="lbl">Main Competence</label><textarea name="main_competence" rows="2" {% if lp_locked %}readonly{% endif %} class="inp">{{ active_lp['main_competence'] }}</textarea></div>
+            <div><label class="lbl">Specific Competence</label><textarea name="specific_competence" rows="2" {% if lp_locked %}readonly{% endif %} class="inp">{{ active_lp['specific_competence'] }}</textarea></div>
+            <div><label class="lbl">Specific Activity</label><textarea name="specific_activity" rows="2" {% if lp_locked %}readonly{% endif %} class="inp">{{ active_lp['specific_activity'] }}</textarea></div>
+        </div>
+
+        <table style="width:100%; border-collapse:collapse; font-size:12px; margin-bottom:12px;">
+            <thead><tr style="background:#065f46; color:white; text-align:left;"><th style="padding:7px;">Stage</th><th>Time</th><th>Teaching Activities</th><th>Learning Activities</th><th>Assessment Criteria</th></tr></thead>
+            <tbody>
+                {% for st in lp_stages %}
+                <tr>
+                    <td style="padding:5px; border:1px solid #cbd5e1;"><input type="text" name="st_name_{{ loop.index0 }}" value="{{ st['stage'] }}" {% if lp_locked %}readonly{% endif %} class="inp" style="font-weight:bold;"></td>
+                    <td style="padding:5px; border:1px solid #cbd5e1;"><input type="text" name="st_time_{{ loop.index0 }}" value="{{ st['time'] }}" {% if lp_locked %}readonly{% endif %} class="inp" style="width:70px;"></td>
+                    <td style="padding:5px; border:1px solid #cbd5e1;"><textarea name="st_tact_{{ loop.index0 }}" rows="2" {% if lp_locked %}readonly{% endif %} class="inp">{{ st['t_act'] }}</textarea></td>
+                    <td style="padding:5px; border:1px solid #cbd5e1;"><textarea name="st_lact_{{ loop.index0 }}" rows="2" {% if lp_locked %}readonly{% endif %} class="inp">{{ st['l_act'] }}</textarea></td>
+                    <td style="padding:5px; border:1px solid #cbd5e1;"><textarea name="st_ass_{{ loop.index0 }}" rows="2" {% if lp_locked %}readonly{% endif %} class="inp">{{ st['assess'] }}</textarea></td>
+                </tr>
+                {% endfor %}
+            </tbody>
+        </table>
+
+        <div class="grid-3">
+            {% set ev_color = '#0f172a' if active_lp['is_customized'] else '#1d4ed8' %}
+			<div><label class="lbl">Student's Evaluation <span style="font-size:10px; color:{{ ev_color }};">({{ 'Imebadilishwa' if active_lp['is_customized'] else 'Default - Bluu' }})</span></label><textarea name="student_eval" rows="2" oninput="this.style.color='#0f172a'" {% if lp_locked %}readonly{% endif %} class="inp" style="color:{{ ev_color }}; font-weight:500;">{{ active_lp['student_eval'] }}</textarea></div>
+			<div><label class="lbl">Teacher's Evaluation</label><textarea name="teacher_eval" rows="2" oninput="this.style.color='#0f172a'" {% if lp_locked %}readonly{% endif %} class="inp" style="color:{{ ev_color }}; font-weight:500;">{{ active_lp['teacher_eval'] }}</textarea></div>
+			<div><label class="lbl">Remarks</label><textarea name="remarks" rows="2" oninput="this.style.color='#0f172a'" {% if lp_locked %}readonly{% endif %} class="inp" style="color:{{ ev_color }}; font-weight:500;">{{ active_lp['remarks'] }}</textarea></div>
+
+        </div>
+        <div class="wizard-bar">
+            <a href="{{ url_for('teachers_activity', tab='tab2', slide=1) }}" class="nav-btn">⬅️ Back</a>
+            {% if not lp_locked %}
+            {% set lp_save_bg = '#16a34a' if active_lp['is_saved'] else '#0284c7' %}
+            {% set lp_save_lbl = '✅ Imehifadhiwa (Save Tena)' if active_lp['is_saved'] else '💾 Save Lesson Plan' %}
+            <button type="submit" style="background:{{ lp_save_bg }}; color:white; border:none; padding:9px 20px; border-radius:8px; font-weight:bold; cursor:pointer;">{{ lp_save_lbl }}</button>
+            {% endif %}
+            <a href="{{ url_for('teachers_activity', tab='tab2', slide=3, lp_id=active_lp['id']) }}" class="nav-btn" style="background:#059669; color:white;">Next (Preview &amp; Saini) ➡️</a>
+        </div>
+    </form>
+</div>
+{% endif %}
+
+<!-- TAB 2 — SLIDE 3: PREVIEW, SAINI, ROLLBACK & PRINT LESSON PLAN (UKURASA 1 WA TIE) -->
+{% if slide_no == 3 and active_lp %}
+<div class="card-box bw-interior">
+    <div class="no-print" style="display:flex; flex-wrap:wrap; justify-content:space-between; align-items:center; gap:8px; border-bottom:1px solid #e2e8f0; padding-bottom:10px; margin-bottom:12px;">
+        <h3 style="margin:0; color:#059669;">👁️ SLIDE 3 / 3: Preview &amp; Uidhinishaji ({{ active_lp['status'] }})</h3>
+        <div style="display:flex; flex-wrap:wrap; gap:6px; align-items:center;">
+            {% if active_lp['teacher_id'] == session.get('user_id') or is_admin %}
+                {% if work_mode == 'teacher' and active_lp['teacher_id'] == session.get('user_id') and active_lp['status'] in ('DRAFT', 'RETURNED') %}
+                <a href="{{ url_for('teachers_activity', tab='tab2', slide=2, lp_id=active_lp['id']) }}" class="nav-btn" style="background:#0284c7; color:white;">✏️ Edit Lesson Plan</a>
+                {% endif %}
+                {% if work_mode == 'teacher' and active_lp['teacher_id'] == session.get('user_id') and not active_lp['is_signed'] %}
+                <form method="POST" action="{{ url_for('teachers_activity', tab='tab2', slide=3, lp_id=active_lp['id']) }}" style="margin:0;">
+                    <input type="hidden" name="action" value="teacher_sign_lp"><input type="hidden" name="current_tab" value="tab2"><input type="hidden" name="current_slide" value="3"><input type="hidden" name="lp_id" value="{{ active_lp['id'] }}">
+                    <button type="submit" style="background:#0d9488; color:white; border:none; padding:7px 13px; border-radius:7px; font-weight:bold; cursor:pointer;">✍️ Saini Lesson Plan</button>
+                </form>
+                {% else %}
+                <form method="POST" action="{{ url_for('teachers_activity', tab='tab3') }}" style="margin:0;">
+                    <input type="hidden" name="action" value="transfer_lp_to_journal"><input type="hidden" name="current_tab" value="tab3"><input type="hidden" name="lp_id" value="{{ active_lp['id'] }}">
+                    <button type="submit" style="background:#ea580c; color:white; border:none; padding:7px 13px; border-radius:7px; font-weight:bold; cursor:pointer;">➡️ Jaza Class Journal</button>
+                </form>
+                {% endif %}
+            {% endif %}
+            {% if active_lp['status'] in ('SUBMITTED_HEAD', 'APPROVED') %}
+            <button type="button" onclick="printSingleLessonPlan()" class="nav-btn" style="background:#0f172a; color:white;">🖨️ Print Lesson Plan (1 Page)</button>
+            <button type="button" onclick="printLessonPlanBooklet()" class="nav-btn" style="background:#6d28d9; color:white;">📚 Print Booklet</button>
+            {% endif %}
+            {% if view_as_leader and is_academic and active_lp['status'] == 'SUBMITTED_ACADEMIC' %}
+            <form method="POST" action="{{ url_for('teachers_activity', tab='tab2', slide=3, lp_id=active_lp['id']) }}" style="margin:0;">
+                <input type="hidden" name="action" value="academic_forward_lp"><input type="hidden" name="current_tab" value="tab2"><input type="hidden" name="current_slide" value="3"><input type="hidden" name="lp_id" value="{{ active_lp['id'] }}">
+                <button type="submit" style="background:#0284c7; color:white; border:none; padding:7px 13px; border-radius:7px; font-weight:bold; cursor:pointer;">✅ Tuma kwa Mkuu</button>
+            </form>
+            {% endif %}
+            {% if view_as_leader and is_head_or_admin and active_lp['status'] == 'SUBMITTED_HEAD' %}
+            <form method="POST" action="{{ url_for('teachers_activity', tab='tab2', slide=3, lp_id=active_lp['id']) }}" style="margin:0;">
+                <input type="hidden" name="action" value="head_approve_lp"><input type="hidden" name="current_tab" value="tab2"><input type="hidden" name="current_slide" value="3"><input type="hidden" name="lp_id" value="{{ active_lp['id'] }}">
+                <button type="submit" style="background:#16a34a; color:white; border:none; padding:7px 15px; border-radius:7px; font-weight:bold; cursor:pointer;">🏆 Mkuu: Approve &amp; Funga</button>
+            </form>
+            {% endif %}
+            {% if view_as_leader and ((is_academic and active_lp['status'] == 'SUBMITTED_ACADEMIC') or (is_head_or_admin and active_lp['status'] in ('SUBMITTED_HEAD', 'APPROVED'))) %}
+            <form method="POST" action="{{ url_for('teachers_activity', tab='tab2', slide=3, lp_id=active_lp['id']) }}" style="display:flex; gap:4px; margin:0;">
+                <input type="hidden" name="action" value="rollback_lp"><input type="hidden" name="current_tab" value="tab2"><input type="hidden" name="current_slide" value="3"><input type="hidden" name="lp_id" value="{{ active_lp['id'] }}">
+                <input type="text" name="rollback_reason" placeholder="Sababu ya Roll Back..." required class="inp" style="width:155px; padding:5px 8px;">
+                <button type="submit" style="background:#b91c1c; color:white; border:none; padding:6px 11px; border-radius:7px; font-weight:bold; cursor:pointer;">↩️ Roll Back</button>
+            </form>
+            {% endif %}
+        </div>
+    </div>
+
+    <!-- DECORATED COVER PAGE YA KITABU CHA LESSON PLANS (INAJAZA UKURASA MZIMA WA A4) -->
+    <div id="lpBookletCover" style="display:none; width:100%; height:268mm; box-sizing:border-box; page-break-after:always; flex-direction:column; justify-content:space-between; align-items:center; text-align:center; border:6px double #065f46; padding:16mm 14mm; background:linear-gradient(135deg, #ecfdf5 0%, #ffffff 50%, #fefce8 100%); -webkit-print-color-adjust:exact; print-color-adjust:exact;">
+        <div style="width:100%;">
+            <div style="font-size:12pt; font-weight:bold; color:#065f46; letter-spacing:1px; text-transform:uppercase;">{{ school['ministry_name'] or "THE PRIME MINISTER'S OFFICE — REGIONAL ADMINISTRATION AND LOCAL GOVERNMENT" }}</div>
+            {% if school['logo_path'] %}<img src="/static/{{ school['logo_path'] }}" style="height:28mm; margin:8mm auto; display:block;">{% endif %}
+            <div style="font-size:20pt; font-weight:bold; color:#0f172a; text-transform:uppercase; margin-top:4mm;">{{ school['name'] }}</div>
+        </div>
+        <div style="width:86%; background:#065f46; color:#fef08a; border:4px solid #d97706; border-radius:14px; padding:10mm 8mm;">
+            <div style="font-size:22pt; font-weight:bold; letter-spacing:1.5px;">TEACHER'S LESSON PLAN BOOK</div>
+            <div style="font-size:11pt; color:#ffffff; margin-top:3mm;">COMPETENCE-BASED SECONDARY EDUCATION CURRICULUM (TIE)</div>
+        </div>
+        <div style="width:86%; border:2px solid #065f46; border-radius:12px; padding:8mm 10mm; background:#ffffff; font-size:12pt; text-align:left; line-height:1.9;">
+            <div><strong>TEACHER'S NAME:</strong> {{ active_lp['teacher_name'] }}</div>
+            <div><strong>SUBJECT:</strong> {{ active_lp['subject_name'] }}</div>
+            <div><strong>CLASS / STREAM:</strong> {{ active_lp['form_level'] }} {{ active_lp['stream'] }}</div>
+            <div><strong>ACADEMIC YEAR:</strong> {{ active_lp['lesson_date'][:4] }}</div>
+        </div>
+    </div>
+
+    <!-- ANDALIO LA SOMO (UKURASA MMOJA TU WA A4 PORTRAIT — LESSON DEVELOPMENT ≥ 75%) -->
+    <div id="singleLpContainer" class="paper-desk" style="margin-top:0;">
+        <div class="paper-sheet-portrait lp-one-page" style="height:270mm; min-height:270mm; max-height:270mm; padding:8mm 10mm; display:flex; flex-direction:column; justify-content:space-between; font-size:9.5pt; line-height:1.32;">
+            <div>
+                <div style="text-align:center; font-weight:bold; font-size:12.5pt; text-decoration:underline; margin-bottom:4px;">TEACHER'S LESSON PLAN</div>
+                <div style="font-size:10pt; margin-bottom:2px;"><strong>Name of School:</strong> {{ school['name'] }}</div>
+                <div style="font-size:10pt; margin-bottom:3px;"><strong>Teacher's Name:</strong> {{ active_lp['teacher_name'] }}</div>
+                <div style="display:grid; grid-template-columns:1.1fr 1.4fr 1.2fr 0.9fr; gap:4px; margin-bottom:4px;">
+                    <div><strong>Form:</strong> {{ active_lp['form_level'] }} {{ active_lp['stream'] }}</div>
+                    <div><strong>Subject:</strong> {{ active_lp['subject_name'] }}</div>
+                    <div><strong>Time:</strong> {{ active_lp['time_slot'] }} ({{ active_lp['duration_mins'] }}m)</div>
+                    <div><strong>Date:</strong> {{ active_lp['lesson_date'] }}</div>
+                </div>
+				                <table style="width:100%; border-collapse:collapse; text-align:center; font-size:8.5pt; margin-bottom:5px;">
+                    <thead>
+                        <tr><th colspan="9" style="border:1px solid #000; padding:2px;">Number of Students</th></tr>
+                        <tr>
+                            <th colspan="3" style="border:1px solid #000; padding:2px;">Registered</th>
+                            <th colspan="3" style="border:1px solid #000; padding:2px;">Present</th>
+                            <th colspan="3" style="border:1px solid #000; padding:2px;">Absents</th>
+                        </tr>
+                        <tr>
+                            <th style="border:1px solid #000; padding:2px;">Girls</th><th style="border:1px solid #000; padding:2px;">Boys</th><th style="border:1px solid #000; padding:2px;">Total</th>
+                            <th style="border:1px solid #000; padding:2px;">Girls</th><th style="border:1px solid #000; padding:2px;">Boys</th><th style="border:1px solid #000; padding:2px;">Total</th>
+                            <th style="border:1px solid #000; padding:2px;">Girls</th><th style="border:1px solid #000; padding:2px;">Boys</th><th style="border:1px solid #000; padding:2px;">Total</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        {% set abs_g_lp = [0, (active_lp['reg_girls'] - active_lp['pres_girls'])] | max %}
+                        {% set abs_b_lp = [0, (active_lp['reg_boys'] - active_lp['pres_boys'])] | max %}
+                        <tr>
+                            <td style="border:1px solid #000; padding:2px;">{{ active_lp['reg_girls'] }}</td>
+                            <td style="border:1px solid #000; padding:2px;">{{ active_lp['reg_boys'] }}</td>
+                            <td style="border:1px solid #000; padding:2px; font-weight:bold;">{{ active_lp['reg_girls'] + active_lp['reg_boys'] }}</td>
+                            <td style="border:1px solid #000; padding:2px;">{{ active_lp['pres_girls'] }}</td>
+                            <td style="border:1px solid #000; padding:2px;">{{ active_lp['pres_boys'] }}</td>
+                            <td style="border:1px solid #000; padding:2px; font-weight:bold;">{{ active_lp['pres_girls'] + active_lp['pres_boys'] }}</td>
+                            <td style="border:1px solid #000; padding:2px;">{{ abs_g_lp }}</td>
+                            <td style="border:1px solid #000; padding:2px;">{{ abs_b_lp }}</td>
+                            <td style="border:1px solid #000; padding:2px; font-weight:bold;">{{ abs_g_lp + abs_b_lp }}</td>
+                        </tr>
+                    </tbody>
+                </table>
+
+                 {% set ed_f = (active_lp['edited_fields'] | fromjson) if active_lp['edited_fields'] else [] %}
+                <div style="margin-bottom:2px; color:{{ '#1d4ed8' if 'main_competence' in ed_f else 'inherit' }};"><strong>Main Competence:</strong> {{ active_lp['main_competence'] }}</div>
+                <div style="margin-bottom:2px; color:{{ '#1d4ed8' if 'specific_competence' in ed_f else 'inherit' }};"><strong>Specific Competence:</strong> {{ active_lp['specific_competence'] }}</div>
+                <div style="margin-bottom:2px; color:{{ '#1d4ed8' if 'main_activity' in ed_f else 'inherit' }};"><strong>Main Activity:</strong> {{ active_lp['main_activity'] }}</div>
+                <div style="margin-bottom:2px; color:{{ '#1d4ed8' if 'specific_activity' in ed_f else 'inherit' }};"><strong>Specific Activity:</strong> {{ active_lp['specific_activity'] }}</div>
+                <div style="margin-bottom:2px; color:{{ '#1d4ed8' if 'resources' in ed_f else 'inherit' }};"><strong>Teaching &amp; Learning Resources:</strong> {{ active_lp['resources'] }}</div>
+                <div style="margin-bottom:4px; color:{{ '#1d4ed8' if 'references_txt' in ed_f else 'inherit' }};"><strong>References:</strong> {{ active_lp['references_txt'] }}</div>
+            </div>
+
+            <!-- LESSON DEVELOPMENT (INACHUKUA ≥ 75% YA NAFASI ILIYOBAKI YA UKURASA) -->
+            <div style="flex:1; display:flex; flex-direction:column; margin:3px 0;">
+                <div style="text-align:center; font-weight:bold; font-size:10.5pt; text-decoration:underline; margin-bottom:3px;">Teaching and Learning Process</div>
+                <table style="width:100%; height:100%; border-collapse:collapse; font-size:9pt;">
+                    <thead>
+                        <tr style="background:#f1f5f9;">
+                            <th style="border:1px solid #000; padding:4px; width:16%;">Stages</th>
+                            <th style="border:1px solid #000; padding:4px; width:9%;">Time</th>
+                            <th style="border:1px solid #000; padding:4px; width:27%;">Teaching Activities</th>
+                            <th style="border:1px solid #000; padding:4px; width:27%;">Learning Activities</th>
+                            <th style="border:1px solid #000; padding:4px; width:21%;">Assessment Criteria</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        {% for st in lp_stages %}
+                        <tr style="height:{{ '46%' if loop.index == 2 else '18%' }};">
+                            <td style="border:1px solid #000; padding:5px; font-weight:bold; vertical-align:top;">{{ st['stage'] }}</td>
+                            <td style="border:1px solid #000; padding:5px; text-align:center; vertical-align:top;">{{ st['time'] }}</td>
+                            <td style="border:1px solid #000; padding:5px; vertical-align:top;">{{ st['t_act'] }}</td>
+                            <td style="border:1px solid #000; padding:5px; vertical-align:top;">{{ st['l_act'] }}</td>
+                            <td style="border:1px solid #000; padding:5px; vertical-align:top;">{{ st['assess'] }}</td>
+                        </tr>
+                        {% endfor %}
+                    </tbody>
+                </table>
+            </div>
+
+            <div style="font-size:9pt; line-height:1.35;">
+                 <div style="margin-bottom:2px; color:{{ '#1d4ed8' if 'student_eval' in ed_f else 'inherit' }};"><strong>Student's Evaluation:</strong> {{ active_lp['student_eval'] }}</div>
+                <div style="margin-bottom:2px; color:{{ '#1d4ed8' if 'teacher_eval' in ed_f else 'inherit' }};"><strong>Teacher's Evaluation:</strong> {{ active_lp['teacher_eval'] }}</div>
+                <div style="margin-bottom:4px; color:{{ '#1d4ed8' if 'remarks' in ed_f else 'inherit' }};"><strong>Remarks:</strong> {{ active_lp['remarks'] }}</div>
+                <div style="display:grid; grid-template-columns:1fr 1fr 1fr; gap:8px; border-top:1px solid #000; padding-top:4px; font-size:8.5pt;">
+                    <div><strong>Teacher:</strong> {{ active_lp['teacher_name'] }}</div>
+                    <div><strong>Academic Master:</strong> {{ active_lp['academic_name'] or 'Pending' }} ({{ active_lp['academic_date'] or '-' }})</div>
+                    <div>
+                        <strong>Head of School:</strong> {{ active_lp['head_name'] or 'Pending' }} ({{ active_lp['head_date'] or '-' }})
+                        {% if active_lp['status'] == 'APPROVED' %}
+                            {% if active_lp['head_sign'] %}<img src="/static/{{ active_lp['head_sign'] }}" style="height:24px; vertical-align:middle;">{% endif %}
+                            {% if school['school_stamp'] %}<img src="/static/{{ school['school_stamp'] }}" style="height:30px; vertical-align:middle;">{% endif %}
+                        {% endif %}
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+   
+    <!-- KITABU CHA LESSON PLANS NYINGI ZA SOMO HILI (COVER PAGE + UKURASA 1 KWA KILA ANDALIO) -->
+    <div id="multiLpBookletContainer" style="display:none;">
+        {% set matching_lps = lesson_plans | selectattr('subject_name', 'equalto', active_lp['subject_name']) | selectattr('form_level', 'equalto', active_lp['form_level']) | list | reverse %}
+        {% for item_lp in matching_lps %}
+        {% set item_stages = item_lp['stages_json'] | fromjson if item_lp['stages_json'] else [] %}
+        <div style="height:268mm; box-sizing:border-box; padding:8mm 10mm; display:flex; flex-direction:column; justify-content:space-between; font-size:9.5pt; line-height:1.32; page-break-after:always; background:white;">
+            <div>
+                <div style="text-align:center; font-weight:bold; font-size:12.5pt; text-decoration:underline; margin-bottom:4px;">TEACHER'S LESSON PLAN</div>
+                <div style="font-size:10pt; margin-bottom:2px;"><strong>Name of School:</strong> {{ school['name'] }}</div>
+                <div style="font-size:10pt; margin-bottom:3px;"><strong>Teacher's Name:</strong> {{ item_lp['teacher_name'] }}</div>
+                <div style="display:grid; grid-template-columns:1.1fr 1.4fr 1.2fr 0.9fr; gap:4px; margin-bottom:4px;">
+                    <div><strong>Form:</strong> {{ item_lp['form_level'] }} {{ item_lp['stream'] }}</div>
+                    <div><strong>Subject:</strong> {{ item_lp['subject_name'] }}</div>
+                    <div><strong>Time:</strong> {{ item_lp['time_slot'] }} ({{ item_lp['duration_mins'] }}m)</div>
+                    <div><strong>Date:</strong> {{ item_lp['lesson_date'] }}</div>
+                </div>
+                <div style="margin-bottom:2px;"><strong>Main Competence:</strong> {{ item_lp['main_competence'] }}</div>
+                <div style="margin-bottom:2px;"><strong>Specific Competence:</strong> {{ item_lp['specific_competence'] }}</div>
+                <div style="margin-bottom:2px;"><strong>Main Activity:</strong> {{ item_lp['main_activity'] }}</div>
+                <div style="margin-bottom:2px;"><strong>Specific Activity:</strong> {{ item_lp['specific_activity'] }}</div>
+                <div style="margin-bottom:2px;"><strong>Teaching &amp; Learning Resources:</strong> {{ item_lp['resources'] }}</div>
+                <div style="margin-bottom:4px;"><strong>References:</strong> {{ item_lp['references_txt'] }}</div>
+            </div>
+            <div style="flex:1; display:flex; flex-direction:column; margin:3px 0;">
+                <div style="text-align:center; font-weight:bold; font-size:10.5pt; text-decoration:underline; margin-bottom:3px;">Teaching and Learning Process</div>
+                <table style="width:100%; height:100%; border-collapse:collapse; font-size:9pt;">
+                    <thead><tr style="background:#f1f5f9;"><th style="border:1px solid #000; padding:4px; width:16%;">Stages</th><th style="border:1px solid #000; padding:4px; width:9%;">Time</th><th style="border:1px solid #000; padding:4px; width:27%;">Teaching Activities</th><th style="border:1px solid #000; padding:4px; width:27%;">Learning Activities</th><th style="border:1px solid #000; padding:4px; width:21%;">Assessment Criteria</th></tr></thead>
+                    <tbody>
+                        {% for st in item_stages %}
+                        <tr style="height:{{ '46%' if loop.index == 2 else '18%' }};">
+                            <td style="border:1px solid #000; padding:5px; font-weight:bold; vertical-align:top;">{{ st['stage'] }}</td>
+                            <td style="border:1px solid #000; padding:5px; text-align:center; vertical-align:top;">{{ st['time'] }}</td>
+                            <td style="border:1px solid #000; padding:5px; vertical-align:top;">{{ st['t_act'] }}</td>
+                            <td style="border:1px solid #000; padding:5px; vertical-align:top;">{{ st['l_act'] }}</td>
+                            <td style="border:1px solid #000; padding:5px; vertical-align:top;">{{ st['assess'] }}</td>
+                        </tr>
+                        {% endfor %}
+                    </tbody>
+                </table>
+            </div>
+            <div style="font-size:9pt; line-height:1.35;">
+                <div style="margin-bottom:2px;"><strong>Student's Evaluation:</strong> {{ item_lp['student_eval'] }}</div>
+                <div style="margin-bottom:2px;"><strong>Teacher's Evaluation:</strong> {{ item_lp['teacher_eval'] }}</div>
+                <div><strong>Remarks:</strong> {{ item_lp['remarks'] }}</div>
+            </div>
+        </div>
+        {% endfor %}
+    </div>
+   
+    <div class="wizard-bar no-print">
+        <a href="{{ url_for('teachers_activity', tab='tab2', slide=2, lp_id=active_lp['id']) }}" class="nav-btn">⬅️ Back (Hariri)</a>
+        <a href="{{ url_for('teachers_activity', tab='tab3') }}" class="nav-btn" style="background:#ea580c; color:white;">📓 Nenda Class Journal ➡️</a>
+    </div>
+</div>
+{% endif %}
+{% endif %}
+
+<!-- ========================================================================= -->
+<!-- TAB 3: CLASS JOURNAL (INAVUTA VIPINDI KUTOKA RATIBA & INAFUNGWA NA MKUU)  -->
+<!-- ========================================================================= -->
+{% if active_tab == 'tab3' %}
+{% set cur_day = (weekly_journal_days | selectattr('date', 'equalto', sel_date) | first) or {'date': sel_date, 'date_disp': sel_date, 'day_name': day_str, 'rows_by_period': {}, 'academic_comment': '', 'academic_name': '', 'head_name': ''} %}
+{% set ns_cj = namespace(has_draft=false, has_ct=false, has_acad=false, has_head=false, all_app=true, any_row=false, ct_saved=false, first_rec=none) %}
+{% for p_idx in range(1, (school_periods|length) + 1) %}
+    {% set r_chk = cur_day['rows_by_period'].get(p_idx) %}
+    {% if r_chk %}
+        {% set ns_cj.any_row = true %}
+        {% if not ns_cj.first_rec %}{% set ns_cj.first_rec = r_chk %}{% endif %}
+        {% if r_chk['ct_saved'] %}{% set ns_cj.ct_saved = true %}{% endif %}
+        {% if r_chk['monitor_status'] in ('DRAFT', 'RETURNED') %}{% set ns_cj.has_draft = true %}{% endif %}
+        {% if r_chk['monitor_status'] == 'SUBMITTED_CLASS_TEACHER' %}{% set ns_cj.has_ct = true %}{% endif %}
+        {% if r_chk['monitor_status'] == 'SUBMITTED_ACADEMIC' %}{% set ns_cj.has_acad = true %}{% endif %}
+        {% if r_chk['monitor_status'] == 'SUBMITTED_HEAD' %}{% set ns_cj.has_head = true %}{% endif %}
+        {% if r_chk['monitor_status'] != 'APPROVED' %}{% set ns_cj.all_app = false %}{% endif %}
+    {% endif %}
+{% endfor %}
+
+<div class="card-box">
+    <div class="no-print" style="display:flex; flex-wrap:wrap; justify-content:space-between; align-items:center; gap:8px; border-bottom:1px solid #e2e8f0; padding-bottom:10px; margin-bottom:12px;">
+        <div>
+            <h3 style="margin:0; color:#ea580c;">📓 CLASS JOURNAL — {{ sel_form }} {{ sel_stream }} ({{ cur_day['day_name'] }} — {{ cur_day['date_disp'] }})</h3>
+            <span style="font-size:12px; color:#64748b;">Taarifa zinahama kiotomatiki kutoka <strong>Lesson Plan</strong>; unaweza kubadili <strong>Tarehe/Siku</strong> au <strong>Kipindi</strong> hapa chini.</span>
+        </div>
+        <div style="display:flex; gap:8px; flex-wrap:wrap;">
+            {% if ns_cj.has_head or ns_cj.all_app %}
+            <button type="button" onclick="printLandscapeBook()" class="nav-btn" style="background:#0f172a; color:white;">🖨️ Print Class Journal (A4 Landscape)</button>
+            {% endif %}
+            <a href="{{ url_for('teachers_activity', tab='launcher') }}" class="nav-btn" style="background:#475569; color:white;">Rudi</a></div>
+
+        </div>
+    </div>
+
+    <!-- CHAGUA KIDATO, MKONDO NA TAREHE / SIKU -->
+    <form method="GET" action="{{ url_for('teachers_activity') }}" class="no-print" style="display:flex; flex-wrap:wrap; gap:8px; align-items:center; background:#fff7ed; padding:10px; border-radius:8px; border:1px solid #fdba74; margin-bottom:10px;">
+        <input type="hidden" name="tab" value="tab3">
+        <select name="form" onchange="this.form.submit()" class="inp" style="max-width:140px;">
+            {% for fl in ['Form One','Form Two','Form Three','Form Four'] %}<option value="{{ fl }}" {% if sel_form==fl %}selected{% endif %}>{{ fl }}</option>{% endfor %}
+        </select>
+        <select name="stream" onchange="this.form.submit()" class="inp" style="max-width:115px;">
+            {% for st in streams_list %}<option value="{{ st }}" {% if sel_stream==st %}selected{% endif %}>Mkondo {{ st }}</option>{% endfor %}
+        </select>
+        <input type="date" name="date" value="{{ sel_date }}" onchange="this.form.submit()" class="inp" style="max-width:160px;">
+        <div style="display:flex; gap:4px; flex-wrap:wrap;">
+            {% for wday in weekly_journal_days %}
+            <a href="{{ url_for('teachers_activity', tab='tab3', form=sel_form, stream=sel_stream, date=wday['date']) }}" class="nav-btn {% if wday['date']==sel_date %}active{% endif %}" style="padding:5px 9px; font-size:11px;">{{ wday['day_name'][:3] }} ({{ wday['date_disp'][:5] }})</a>
+            {% endfor %}
+        </div>
+    </form>
+
+    <!-- BADILI TAREHE/SIKU AU KIPINDI KWA KIPINDI KILICHOHAMISHWA KUTOKA LESSON PLAN -->
+    {% if ns_cj.first_rec and (ns_cj.has_draft or is_admin) %}
+    <form method="POST" action="{{ url_for('teachers_activity', tab='tab3', form=sel_form, stream=sel_stream, date=sel_date) }}" class="no-print" style="display:flex; flex-wrap:wrap; gap:8px; align-items:center; background:#f8fafc; padding:9px 12px; border-radius:8px; border:1px solid #cbd5e1; margin-bottom:10px;">
+        <input type="hidden" name="action" value="update_journal_date_period"><input type="hidden" name="current_tab" value="tab3"><input type="hidden" name="journal_id" value="{{ ns_cj.first_rec['id'] }}">
+        <strong style="font-size:12px; color:#334155;">📅 Badili Siku/Tarehe au Kipindi ({{ ns_cj.first_rec['subject_name'] }}):</strong>
+        <input type="date" name="new_journal_date" value="{{ sel_date }}" class="inp" style="max-width:155px;">
+        <select name="new_period_no" class="inp" style="max-width:185px;">
+            {% for sp in school_periods %}<option value="{{ loop.index }}" {% if ns_cj.first_rec['period_no']==loop.index %}selected{% endif %}>Period {{ loop.index }} ({{ sp['start_time'] }} - {{ sp['end_time'] }})</option>{% endfor %}
+        </select>
+        <button type="submit" style="background:#0284c7; color:white; border:none; padding:7px 14px; border-radius:7px; font-weight:bold; cursor:pointer;">💾 Sasisha Siku / Kipindi</button>
+    </form>
+    {% endif %}
+
+    <!-- UPAU WA MTIRIRIKO WA PAMOJA (MWALIMU -> MWL WA DARASA -> MTAALUMA -> MKUU) + ROLL BACK -->
+    <div class="no-print" style="display:flex; flex-wrap:wrap; justify-content:space-between; align-items:center; gap:8px; background:#eff6ff; border:1px solid #93c5fd; padding:10px 14px; border-radius:8px; margin-bottom:10px;">
+        <div style="font-size:12px; font-weight:bold;">
+            Hali:
+            {% if not ns_cj.any_row %}<span style="color:#64748b;">⚪ Hakuna kipindi kilichohamishwa bado</span>
+            {% elif ns_cj.all_app %}<span style="color:#15803d;">🏆 IMEIDHINISHWA NA MKUU WA SHULE</span>
+            {% elif ns_cj.has_head %}<span style="color:#0369a1;">📨 IMETUMWA KWA MKUU WA SHULE</span>
+            {% elif ns_cj.has_acad %}<span style="color:#0369a1;">📨 IMETUMWA KWA MTAALUMA</span>
+            {% elif ns_cj.has_ct %}<span style="color:#b45309;">📋 IPO KWA MWALIMU WA DARASA (Class Teacher)</span>
+            {% else %}<span style="color:#b45309;">⏳ DRAFT — Saini kisha utume kwa Mwalimu wa Darasa</span>{% endif %}
+        </div>
+        <div style="display:flex; gap:8px; flex-wrap:wrap; align-items:center;">
+            {% if ns_cj.has_draft %}
+            <form method="POST" action="{{ url_for('teachers_activity', tab='tab3', form=sel_form, stream=sel_stream, date=sel_date) }}" style="margin:0;">
+                <input type="hidden" name="action" value="submit_journal_academic"><input type="hidden" name="current_tab" value="tab3"><input type="hidden" name="target_date" value="{{ sel_date }}"><input type="hidden" name="form_level" value="{{ sel_form }}"><input type="hidden" name="stream" value="{{ sel_stream }}">
+                <button type="submit" style="background:#ea580c; color:white; border:none; padding:7px 14px; border-radius:7px; font-weight:bold; cursor:pointer;">📤 Tuma kwa Mwalimu wa Darasa</button>
+            </form>
+            {% endif %}
+            {% if view_as_leader and ns_cj.any_row and (sel_form in my_class_forms or is_leadership) and not ns_cj.all_app %}
+            <form method="POST" action="{{ url_for('teachers_activity', tab='tab3', form=sel_form, stream=sel_stream, date=sel_date) }}" style="display:flex; gap:5px; align-items:center; margin:0;">
+                <input type="hidden" name="action" value="class_teacher_comment_journal"><input type="hidden" name="current_tab" value="tab3"><input type="hidden" name="target_date" value="{{ sel_date }}"><input type="hidden" name="form_level" value="{{ sel_form }}"><input type="hidden" name="stream" value="{{ sel_stream }}">
+                <input type="text" name="monitor_remarks" value="{{ ns_cj.first_rec['monitor_remarks'] if ns_cj.first_rec else '' }}" placeholder="Comment ya Mwalimu wa Darasa..." required class="inp" style="width:210px;">
+                {% set ct_btn_bg = '#16a34a' if ns_cj.ct_saved else '#0284c7' %}
+                {% set ct_btn_lbl = '✅ Saved & Sent to Academic' if ns_cj.ct_saved else '💾 Save Comment & Tuma Mtaaluma' %}
+                <button type="submit" style="background:{{ ct_btn_bg }}; color:white; border:none; padding:7px 13px; border-radius:7px; font-weight:bold; cursor:pointer;">{{ ct_btn_lbl }}</button>
+            </form>
+            {% endif %}
+            {% if view_as_leader and ns_cj.any_row and (sel_form in my_class_forms or is_leadership) and not ns_cj.has_draft %}
+            <form method="POST" action="{{ url_for('teachers_activity', tab='tab3', form=sel_form, stream=sel_stream, date=sel_date) }}" style="display:flex; gap:4px; margin:0;">
+                <input type="hidden" name="action" value="rollback_journal"><input type="hidden" name="current_tab" value="tab3"><input type="hidden" name="target_date" value="{{ sel_date }}"><input type="hidden" name="form_level" value="{{ sel_form }}"><input type="hidden" name="stream" value="{{ sel_stream }}">
+                <input type="text" name="rollback_reason" placeholder="Sababu ya Roll Back..." required class="inp" style="width:145px; padding:5px 8px;">
+                <button type="submit" style="background:#b91c1c; color:white; border:none; padding:6px 11px; border-radius:7px; font-weight:bold; cursor:pointer;">↩️ Roll Back</button>
+            </form>
+            {% endif %}
+        </div>
+    </div>
+
+    <!-- KARATASI HALISI YA CLASS JOURNAL (MAIN-TOPIC & SUB-TOPIC PANA, ME/KE/JML) -->
+    <div class="paper-desk">
+        <div id="singleDayJournalSheet" class="paper-sheet-landscape">
+            <div style="text-align:center; margin-bottom:4px;">
+                <div style="font-size:13.5pt; font-weight:bold; text-transform:uppercase;">{{ school['name'] }}</div>
+                <div style="font-size:11.5pt; font-weight:bold;">CLASS JOURNAL — {{ sel_form|upper }} ({{ sel_stream }})</div>
+            </div>
+            <div style="display:flex; justify-content:space-between; font-size:10.5pt; font-weight:bold; margin-bottom:5px;">
+                <span>DAY: {{ cur_day['day_name'] }}</span>
+                <span>DATE: {{ cur_day['date_disp'] }}</span>
+            </div>
+            <table style="width:100%; border-collapse:collapse; font-size:9pt; table-layout:auto;">
+                <thead>
+                    <tr style="background:#f1f5f9; text-align:center;">
+                        <th rowspan="2" style="border:1px solid #000; padding:3px; width:34px;">PRD</th>
+                        <th rowspan="2" style="border:1px solid #000; padding:3px; width:90px;">SUBJECT</th>
+                        <th rowspan="2" style="border:1px solid #000; padding:4px; min-width:140px; width:22%;">MAIN - TOPIC</th>
+                        <th rowspan="2" style="border:1px solid #000; padding:4px; min-width:170px; width:27%;">SUB - TOPIC</th>
+                        <th colspan="3" style="border:1px solid #000; padding:2px;">REGISTERED</th>
+                        <th colspan="3" style="border:1px solid #000; padding:2px;">PRESENT</th>
+                        <th colspan="3" style="border:1px solid #000; padding:2px;">ABSENT</th>
+                        <th rowspan="2" style="border:1px solid #000; padding:3px; width:82px; font-size:8pt;">TEACHER'S NAME</th>
+                        <th rowspan="2" style="border:1px solid #000; padding:3px; width:64px; font-size:8pt;">SIGN</th>
+                        <th rowspan="2" style="border:1px solid #000; padding:3px; width:78px; font-size:8pt;">MONITOR'S REMARKS</th>
+                    </tr>
+                    <tr style="background:#f1f5f9; text-align:center; font-size:7.5pt;">
+                        <th style="border:1px solid #000; padding:2px; width:24px;">ME</th><th style="border:1px solid #000; padding:2px; width:24px;">KE</th><th style="border:1px solid #000; padding:2px; width:26px;">JML</th>
+                        <th style="border:1px solid #000; padding:2px; width:24px;">ME</th><th style="border:1px solid #000; padding:2px; width:24px;">KE</th><th style="border:1px solid #000; padding:2px; width:26px;">JML</th>
+                        <th style="border:1px solid #000; padding:2px; width:24px;">ME</th><th style="border:1px solid #000; padding:2px; width:24px;">KE</th><th style="border:1px solid #000; padding:2px; width:26px;">JML</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    {% set ns_skip = namespace(skip_next=false) %}
+                    {% for sp in school_periods %}
+                    {% if ns_skip.skip_next %}
+                        {% set ns_skip.skip_next = false %}
+                        <tr>
+                            <td style="border:1px solid #000; padding:4px; text-align:center; font-weight:bold;">{{ loop.index }}</td>
+                        </tr>
+                    {% else %}
+                        {% set rec = cur_day['rows_by_period'].get(loop.index) %}
+                        {% set r_span = (rec['periods_span'] | int) if (rec and rec['periods_span']) else 1 %}
+                        {% if r_span >= 2 and not loop.last %}{% set ns_skip.skip_next = true %}{% else %}{% set r_span = 1 %}{% endif %}
+                        <tr>
+                            <td style="border:1px solid #000; padding:4px; text-align:center; font-weight:bold;">{{ loop.index }}</td>
+                            <td rowspan="{{ r_span }}" style="border:1px solid #000; padding:4px; font-weight:bold; vertical-align:middle;">{{ rec['subject_name'] if rec else '' }}</td>
+                            <td rowspan="{{ r_span }}" style="border:1px solid #000; padding:4px; word-break:break-word; vertical-align:middle;">{{ rec['main_topic'] if rec else '' }}</td>
+                            <td rowspan="{{ r_span }}" style="border:1px solid #000; padding:4px; word-break:break-word; vertical-align:middle;">{{ rec['sub_topic'] if rec else '' }}</td>
+                            <td rowspan="{{ r_span }}" style="border:1px solid #000; padding:3px; text-align:center; vertical-align:middle;">{{ rec['reg_boys'] if rec else '' }}</td>
+                            <td rowspan="{{ r_span }}" style="border:1px solid #000; padding:3px; text-align:center; vertical-align:middle;">{{ rec['reg_girls'] if rec else '' }}</td>
+                            <td rowspan="{{ r_span }}" style="border:1px solid #000; padding:3px; text-align:center; font-weight:bold; vertical-align:middle;">{{ (rec['reg_boys'] + rec['reg_girls']) if rec else '' }}</td>
+                            <td rowspan="{{ r_span }}" style="border:1px solid #000; padding:3px; text-align:center; vertical-align:middle;">{{ rec['pres_boys'] if rec else '' }}</td>
+                            <td rowspan="{{ r_span }}" style="border:1px solid #000; padding:3px; text-align:center; vertical-align:middle;">{{ rec['pres_girls'] if rec else '' }}</td>
+                            <td rowspan="{{ r_span }}" style="border:1px solid #000; padding:3px; text-align:center; font-weight:bold; vertical-align:middle;">{{ rec['present_count'] if rec else '' }}</td>
+                            <td rowspan="{{ r_span }}" style="border:1px solid #000; padding:3px; text-align:center; vertical-align:middle;">{{ rec['abs_boys'] if rec else '' }}</td>
+                            <td rowspan="{{ r_span }}" style="border:1px solid #000; padding:3px; text-align:center; vertical-align:middle;">{{ rec['abs_girls'] if rec else '' }}</td>
+                            <td rowspan="{{ r_span }}" style="border:1px solid #000; padding:3px; text-align:center; font-weight:bold; vertical-align:middle;">{{ rec['absent_count'] if rec else '' }}</td>
+                            <td rowspan="{{ r_span }}" style="border:1px solid #000; padding:3px; font-size:8pt; vertical-align:middle;">{{ rec['teacher_name'] if rec else '' }}</td>
+                            <td rowspan="{{ r_span }}" style="border:1px solid #000; padding:3px; text-align:center; font-weight:bold; vertical-align:middle;">
+                                {% if rec %}
+                                    {% if rec['signed_at'] %}
+                                        {{ rec['signed_at'] | initials }}
+                                    {% elif rec['teacher_id'] == session.get('user_id') or is_admin %}
+                                        <form method="POST" action="{{ url_for('teachers_activity', tab='tab3', form=sel_form, stream=sel_stream, date=sel_date) }}" class="no-print" style="margin:0;">
+                                            <input type="hidden" name="action" value="teacher_sign_journal"><input type="hidden" name="current_tab" value="tab3"><input type="hidden" name="journal_id" value="{{ rec['id'] }}">
+                                            <button type="submit" style="background:#0284c7; color:white; border:none; border-radius:4px; padding:2px 6px; font-size:8pt; font-weight:bold; cursor:pointer;">✍️ Saini</button>
+                                        </form>
+                                    {% else %}
+                                        <span class="no-print" style="color:#94a3b8; font-size:7.5pt;">⏳</span>
+                                    {% endif %}
+                                {% endif %}
+                            </td>
+                            <td rowspan="{{ r_span }}" style="border:1px solid #000; padding:3px; font-size:8pt; vertical-align:middle;">{{ rec['monitor_remarks'] if rec else '' }}</td>
+                        </tr>
+                    {% endif %}
+                    {% endfor %}
+                </tbody>
+               
+            </table>
+                       {% set ns_sig = namespace(any_row=false, all_tch_signed=true, has_acad=false) %}
+            {% for p_i in range(1, (school_periods|length) + 1) %}
+                {% set r_s = cur_day['rows_by_period'].get(p_i) %}
+                {% if r_s %}
+                    {% set ns_sig.any_row = true %}
+                    {% if not r_s['signed_at'] %}{% set ns_sig.all_tch_signed = false %}{% endif %}
+                    {% if r_s['academic_name'] %}{% set ns_sig.has_acad = true %}{% endif %}
+                {% endif %}
+            {% endfor %}
+            <div style="margin-top:8px; font-size:9.5pt;">
+                <div style="margin-bottom:6px;"><strong>ACADEMIC MASTER COMMENTS:</strong> {{ cur_day['academic_comment'] or '..................................................................................................................................................' }}</div>
+                <div style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:8px; font-weight:bold;">
+                    <span>
+                        ACADEMIC MASTER SIGNATURE:
+                        {% if cur_day['academic_name'] %}
+                            {{ cur_day['academic_name'] | initials }} ({{ cur_day['academic_name'] }})
+                        {% elif view_as_leader and is_academic and ns_sig.any_row and ns_sig.all_tch_signed %}
+                            <form method="POST" action="{{ url_for('teachers_activity', tab='tab3', form=sel_form, stream=sel_stream, date=sel_date) }}" class="no-print" style="display:inline-flex; gap:4px; margin:0;">
+                                <input type="hidden" name="action" value="academic_comment_journal"><input type="hidden" name="current_tab" value="tab3"><input type="hidden" name="target_date" value="{{ sel_date }}"><input type="hidden" name="form_level" value="{{ sel_form }}"><input type="hidden" name="stream" value="{{ sel_stream }}">
+                                <input type="text" name="academic_comment" placeholder="Maoni ya Mtaaluma..." class="inp" style="width:160px; padding:2px 6px; font-size:8.5pt;">
+                                <button type="submit" style="background:#0284c7; color:white; border:none; border-radius:5px; padding:3px 9px; font-size:8.5pt; font-weight:bold; cursor:pointer;">✍️ Saini (Academic)</button>
+                            </form>
+                        {% else %}........................................{% endif %}
+                    </span>
+                    <span>
+                        HEAD MASTER SIGNATURE:
+                        {% if cur_day['head_name'] %}
+                            {{ cur_day['head_name'] }}
+                            {% if school['head_sign'] %}<img src="/static/{{ school['head_sign'] }}" style="height:26px; vertical-align:middle; margin-left:4px;">{% endif %}
+                            {% if school['school_stamp'] %}<img src="/static/{{ school['school_stamp'] }}" style="height:34px; vertical-align:middle; margin-left:4px;">{% endif %}
+                        {% elif view_as_leader and is_head_or_admin and ns_sig.any_row and ns_sig.has_acad %}
+                            <form method="POST" action="{{ url_for('teachers_activity', tab='tab3', form=sel_form, stream=sel_stream, date=sel_date) }}" class="no-print" style="display:inline; margin:0;">
+                                <input type="hidden" name="action" value="head_approve_journal"><input type="hidden" name="current_tab" value="tab3"><input type="hidden" name="target_date" value="{{ sel_date }}"><input type="hidden" name="form_level" value="{{ sel_form }}"><input type="hidden" name="stream" value="{{ sel_stream }}">
+                                <button type="submit" style="background:#16a34a; color:white; border:none; border-radius:5px; padding:3px 10px; font-size:8.5pt; font-weight:bold; cursor:pointer;">🏆 Saini &amp; Muhuri (Head)</button>
+                            </form>
+                        {% else %}........................................{% endif %}
+                    </span>
+                </div>
+            </div>
+ 
+        </div>
+    </div>
+</div>
+<script>
+function calcCjAttendance() {
+    const rb = parseInt(document.getElementById('cjRegB').value || 0);
+    const rg = parseInt(document.getElementById('cjRegG').value || 0);
+    let pb = Math.min(rb, Math.max(0, parseInt(document.getElementById('cjPresB').value || 0)));
+    let pg = Math.min(rg, Math.max(0, parseInt(document.getElementById('cjPresG').value || 0)));
+    document.getElementById('cjPresTot').value = pb + pg;
+    document.getElementById('cjAbsB').value = Math.max(0, rb - pb);
+    document.getElementById('cjAbsG').value = Math.max(0, rg - pg);
+    document.getElementById('cjAbsTot').value = Math.max(0, (rb - pb) + (rg - pg));
+}
+</script>
+{% endif %}
+
+<!-- ========================================================================= -->
+<!-- TAB 4: SUBJECT LOG BOOK (SYLLABUS COVERAGE & HEAD APPROVAL LOCK)          -->
+<!-- ========================================================================= -->
+{% if active_tab == 'tab4' %}
+<div class="card-box">
+    <div class="no-print" style="display:flex; flex-wrap:wrap; justify-content:space-between; align-items:center; gap:8px; border-bottom:1px solid #e2e8f0; padding-bottom:10px; margin-bottom:12px;">
+        <div>
+            <h3 style="margin:0; color:#6d28d9;">📕 SUBJECT LOG-BOOK — Kumbukumbu ya Mada (A4 Landscape)</h3>
+            <span style="font-size:12px; color:#64748b;">Inajipanga kiotomatiki kwenye karatasi ya A4 Landscape (Safu 11 kamili) ikiwa na saini ya Mwalimu, HOD, na Mkuu wa Shule.</span>
+        </div>
+        <div style="display:flex; gap:8px;">
+            <button type="button" onclick="printLandscapeBook()" class="nav-btn" style="background:#0f172a; color:white;">🖨️ Print Subject Log-Book (Landscape)</button>
+            <a href="{{ url_for('teachers_activity', tab='launcher') }}" class="nav-btn" style="background:#475569; color:white;">Rudi</a></div>
+        </div>
+    </div>
+
+    <form method="GET" action="{{ url_for('teachers_activity') }}" class="no-print" style="display:flex; gap:8px; background:#f5f3ff; padding:10px; border-radius:8px; border:1px solid #c4b5fd; margin-bottom:12px;">
+        <input type="hidden" name="tab" value="tab4">
+        <select name="form" onchange="this.form.submit()" class="inp" style="max-width:170px;">
+            {% for fl in ['Form One','Form Two','Form Three','Form Four'] %}<option value="{{ fl }}" {% if sel_form==fl %}selected{% endif %}>{{ fl }}</option>{% endfor %}
+        </select>
+    </form>
+
+    <form method="POST" action="{{ url_for('teachers_activity', tab='tab4', form=sel_form) }}" class="no-print" style="background:#f8fafc; padding:12px; border-radius:8px; border:1px solid #cbd5e1; margin-bottom:16px;">
+        <input type="hidden" name="action" value="save_logbook_entry"><input type="hidden" name="current_tab" value="tab4"><input type="hidden" name="form_level" value="{{ sel_form }}">
+        <div class="grid-3">
+            <div><label class="lbl">Somo *</label>
+                <select name="subject_id" class="inp">
+                    {% for s in all_subjects %}<option value="{{ s['id'] }}">{{ s['code'] }} - {{ s['name'] }}</option>{% endfor %}
+                </select>
+            </div>
+            <div><label class="lbl">Month (Mwezi) *</label><input type="text" name="month_name" required placeholder="mf. JANUARY" class="inp"></div>
+            <div><label class="lbl">Week (Wiki) *</label><input type="text" name="week_no" required placeholder="mf. WEEK 2" class="inp"></div>
+            <div><label class="lbl">Main Topic *</label><input type="text" name="main_topic" required placeholder="Andika Main Topic..." class="inp"></div>
+            <div><label class="lbl">Sub-Topic *</label><input type="text" name="sub_topic" required placeholder="Andika Sub-Topic..." class="inp"></div>
+            <div><label class="lbl">Concept Covered *</label><input type="text" name="concept_covered" required placeholder="Muhtasari wa kilichofundishwa..." class="inp"></div>
+            <div><label class="lbl">From (Tarehe ya Kuanza) *</label><input type="date" name="date_started" required class="inp"></div>
+            <div><label class="lbl">To (Tarehe ya Kumaliza) *</label><input type="date" name="date_completed" required class="inp"></div>
+        </div>
+        <button type="submit" style="margin-top:10px; background:#6d28d9; color:white; border:none; padding:9px 20px; border-radius:8px; font-weight:bold; cursor:pointer;">💾 Ingiza Kwenye Subject Log-Book</button>
+    </form>
+    <div class="paper-desk">
+    <div id="subjectLogbookSheet" class="paper-sheet-landscape">
+        <div style="text-align:center; margin-bottom:8px;">
+            <div style="font-size:15px; font-weight:bold; text-transform:uppercase;">{{ school['name'] }}</div>
+            <div style="font-size:14px; font-weight:bold; text-decoration:underline;">SUBJECT LOG - BOOK</div>
+			
+        </div>
+	    <div style="display:flex; justify-content:space-between; font-size:12px; font-weight:bold; margin-bottom:8px;">
+            <span>SUBJECT: {{ logbook_entries[0]['subject_name'] if logbook_entries else 'ALL SUBJECTS' }}</span>
+            <span>CLASS: {{ sel_form|upper }} ({{ sel_stream }})</span>
+            <span>YEAR: <select onchange="document.getElementById('lbYearText').textContent=this.value" class="no-print" style="border:1px solid #94a3b8; border-radius:4px; font-weight:bold; padding:1px 4px;">{% for y in ['2025','2026','2027','2028','2029','2030'] %}<option value="{{ y }}" {% if (school['academic_year'] or '2026')==y %}selected{% endif %}>{{ y }}</option>{% endfor %}</select><span class="print-only-year" id="lbYearText">{{ school['academic_year'] or '2026' }}</span></span>
+			<span>NAME OF TEACHER: {{ logbook_entries[0]['teacher_name'] if logbook_entries else session.get('full_name','') }}</span>
+        </div>
+        <table style="width:100%; border-collapse:collapse; font-size:11px;">
+            <thead>
+                <tr style="background:#f1f5f9; text-align:center;">
+                    <th style="border:1px solid #0f172a; padding:5px; width:35px;">NO.</th>
+                    <th style="border:1px solid #0f172a; padding:5px;">MONTH</th>
+                    <th style="border:1px solid #0f172a; padding:5px;">WEEK</th>
+                    <th style="border:1px solid #0f172a; padding:5px;">MAIN TOPIC</th>
+                    <th style="border:1px solid #0f172a; padding:5px;">SUB - TOPIC</th>
+                    <th style="border:1px solid #0f172a; padding:5px;">CONCEPT COVERED</th>
+                    <th style="border:1px solid #0f172a; padding:5px;">FROM</th>
+                    <th style="border:1px solid #0f172a; padding:5px;">TO</th>
+                    <th style="border:1px solid #0f172a; padding:5px;">SUBJECT TEACHER'S SIGNATURE</th>
+                    <th style="border:1px solid #0f172a; padding:5px;">HEAD OF DEPARTMENT SIGNATURE</th>
+                    <th style="border:1px solid #0f172a; padding:5px;">HEAD OF SCHOOL SIGNATURE</th>
+                </tr>
+            </thead>
+            <tbody>
+                {% for lb in logbook_entries %}
+                <tr>
+                    <td style="border:1px solid #0f172a; padding:6px; text-align:center; font-weight:bold;">{{ loop.index }}</td>
+                    <td style="border:1px solid #0f172a; padding:6px;">{{ lb['month_name'] }}</td>
+                    <td style="border:1px solid #0f172a; padding:6px;">{{ lb['week_no'] }}</td>
+                    <td style="border:1px solid #0f172a; padding:6px; font-weight:bold;">{{ lb['main_topic'] }}</td>
+                    <td style="border:1px solid #0f172a; padding:6px;">{{ lb['sub_topic'] }}</td>
+                    <td style="border:1px solid #0f172a; padding:6px;">{{ lb['concept_covered'] }}</td>
+                    <td style="border:1px solid #0f172a; padding:6px; text-align:center;">{{ lb['date_started'] }}</td>
+                    <td style="border:1px solid #0f172a; padding:6px; text-align:center;">{{ lb['date_completed'] }}</td>
+                    <td style="border:1px solid #0f172a; padding:6px; text-align:center; font-weight:bold;">{{ lb['teacher_name'] | initials }}</td>
+                    <td style="border:1px solid #0f172a; padding:6px; text-align:center;">
+                        {% if lb['hod_name'] %}<strong>{{ lb['hod_name'] | initials }}</strong><br><small>{{ lb['hod_signed_at'] }}</small>
+                        {% elif view_as_leader and is_academic %}
+                        <form method="POST" action="{{ url_for('teachers_activity', tab='tab4', form=sel_form) }}" class="no-print" style="margin:0;">
+                            <input type="hidden" name="action" value="hod_sign_logbook"><input type="hidden" name="current_tab" value="tab4"><input type="hidden" name="logbook_id" value="{{ lb['id'] }}">
+                            <button type="submit" style="background:#0284c7; color:white; border:none; border-radius:4px; padding:3px 7px; font-size:10px; cursor:pointer;">✍️ Saini HOD</button>
+                        </form>{% endif %}
+                    </td>
+                    <td style="border:1px solid #0f172a; padding:6px; text-align:center;">
+                        {% if lb['head_name'] %}
+                            {% if school['head_sign'] %}<img src="/static/{{ school['head_sign'] }}" style="height:24px; display:block; margin:0 auto;">{% else %}<strong>{{ lb['head_name'] | initials }}</strong>{% endif %}
+                            <small>{{ lb['head_signed_at'] }}</small>
+                        {% elif view_as_leader and is_head_or_admin and lb['hod_name'] %}
+                        <form method="POST" action="{{ url_for('teachers_activity', tab='tab4', form=sel_form) }}" class="no-print" style="margin:0;">
+                            <input type="hidden" name="action" value="head_approve_logbook"><input type="hidden" name="current_tab" value="tab4"><input type="hidden" name="logbook_id" value="{{ lb['id'] }}">
+                            <button type="submit" style="background:#16a34a; color:white; border:none; border-radius:4px; padding:3px 7px; font-size:10px; cursor:pointer;">✅ Saini Mkuu</button>
+                        </form>{% endif %}
+                    </td>
+                </tr>
+                {% endfor %}
+                {% if not logbook_entries %}
+                {% for i in range(1, 13) %}
+                <tr>
+                    <td style="border:1px solid #0f172a; padding:10px; text-align:center;">{{ i }}</td>
+                    <td style="border:1px solid #0f172a; padding:10px;"></td><td style="border:1px solid #0f172a; padding:10px;"></td>
+                    <td style="border:1px solid #0f172a; padding:10px;"></td><td style="border:1px solid #0f172a; padding:10px;"></td>
+                    <td style="border:1px solid #0f172a; padding:10px;"></td><td style="border:1px solid #0f172a; padding:10px;"></td>
+                    <td style="border:1px solid #0f172a; padding:10px;"></td><td style="border:1px solid #0f172a; padding:10px;"></td>
+                    <td style="border:1px solid #0f172a; padding:10px;"></td><td style="border:1px solid #0f172a; padding:10px;"></td>
+                </tr>
+                {% endfor %}
+                {% endif %}
+            </tbody>
+        </table>
+        {% set signed_lb = (logbook_entries | selectattr('head_name') | list | first) %}
+        <div style="margin-top:10px; display:flex; justify-content:space-between; align-items:center; font-size:10pt; font-weight:bold; border-top:1px solid #0f172a; padding-top:6px;">
+            <span>SUBJECT TEACHER: {{ logbook_entries[0]['teacher_name'] if logbook_entries else session.get('full_name','') }}</span>
+            <span>
+                HEAD OF SCHOOL:
+                {% if signed_lb %}
+                    {{ signed_lb['head_name'] }} &nbsp;|&nbsp; DATE: {{ signed_lb['head_signed_at'] }}
+                    {% if school['head_sign'] %}<img src="/static/{{ school['head_sign'] }}" style="height:26px; vertical-align:middle; margin-left:6px;">{% endif %}
+                    {% if school['school_stamp'] %}<img src="/static/{{ school['school_stamp'] }}" style="height:34px; vertical-align:middle; margin-left:6px;">{% endif %}
+                {% else %}
+                    ........................................ &nbsp;|&nbsp; DATE: ......................
+                {% endif %}
+            </span>
+        </div>
+       
+    </div>
+</div>
+{% endif %}
+<script>
+function getPrintStyleEl() {
+    let st = document.getElementById('dynamicLandscapeStyle');
+    if (!st) {
+        st = document.createElement('style');
+        st.id = 'dynamicLandscapeStyle';
+        document.head.appendChild(st);
+    }
+    return st;
+}
+function applyCustomPageSetup(defaultSize, defaultOrient) {
+    const szEl = document.getElementById('customPrintSize');
+    const orEl = document.getElementById('customPrintOrient');
+    const chosenSize = (szEl && szEl.value !== 'DEFAULT') ? szEl.value : defaultSize;
+    const chosenOrient = (orEl && orEl.value !== 'DEFAULT') ? orEl.value : defaultOrient;
+    return `${chosenSize} ${chosenOrient}`;
+}
+function printSchemeBook() {
+    const pg = applyCustomPageSetup('A3', 'landscape');
+    getPrintStyleEl().innerHTML = `@media print { @page { size: ${pg}; margin: 8mm; } }`;
+    window.print();
+}
+function printLandscapeBook() {
+    const pg = applyCustomPageSetup('A4', 'landscape');
+    getPrintStyleEl().innerHTML = `@media print { @page { size: ${pg}; margin: 8mm; } }`;
+    window.print();
+}
+function printSingleLessonPlan() {
+    const pg = applyCustomPageSetup('A4', 'portrait');
+    getPrintStyleEl().innerHTML = `@media print { @page { size: ${pg}; margin: 8mm; } }`;
+    document.getElementById('lpBookletCover').style.display = 'none';
+    document.getElementById('singleLpContainer').style.display = 'block';
+    document.getElementById('multiLpBookletContainer').style.display = 'none';
+    window.print();
+}
+function printLessonPlanBooklet() {
+    const pg = applyCustomPageSetup('A4', 'portrait');
+    getPrintStyleEl().innerHTML = `@media print { @page { size: ${pg}; margin: 8mm; } }`;
+    document.getElementById('lpBookletCover').style.display = 'flex';
+    document.getElementById('singleLpContainer').style.display = 'none';
+    document.getElementById('multiLpBookletContainer').style.display = 'block';
+    window.print();
+    setTimeout(() => {
+        document.getElementById('lpBookletCover').style.display = 'none';
+        document.getElementById('singleLpContainer').style.display = 'block';
+        document.getElementById('multiLpBookletContainer').style.display = 'none';
+    }, 500);
+}
+function printPlainLessonPlan() {
+    const pg = applyCustomPageSetup('A4', 'portrait');
+    const st = getPrintStyleEl();
+    st.innerHTML = `@media print { @page { size: ${pg}; margin: 8mm; } body * { visibility: hidden !important; } #plainLessonPlanBox, #plainLessonPlanBox * { visibility: visible !important; } #plainLessonPlanBox { position: fixed !important; left: 0 !important; top: 0 !important; width: 100% !important; margin: 0 !important; padding: 0 !important; } }`;
+    window.print();
+    setTimeout(() => { st.innerHTML = ''; }, 500);
+}
+function printPlainScheme() {
+    const pg = applyCustomPageSetup('A3', 'landscape');
+    const st = getPrintStyleEl();
+    st.innerHTML = `@media print { @page { size: ${pg}; margin: 8mm; } body * { visibility: hidden !important; } #plainSchemeBox, #plainSchemeBox * { visibility: visible !important; } #plainSchemeBox { position: fixed !important; left: 0 !important; top: 0 !important; width: 100% !important; margin: 0 !important; padding: 0 !important; } }`;
+    window.print();
+    setTimeout(() => { st.innerHTML = ''; }, 500);
+}
+
+function certifyDoc(btn, targetId) {
+    const subBtn = document.getElementById(targetId);
+    if (subBtn) {
+        subBtn.disabled = false;
+        subBtn.style.background = '#16a34a';
+        subBtn.style.cursor = 'pointer';
+    }
+    btn.textContent = '✅ Nimejiridhisha (Tayari Kutuma)';
+    btn.style.background = '#15803d';
+}
+document.addEventListener('DOMContentLoaded', function() {
+    const urlParams = new URLSearchParams(window.location.search);
+    const subParam = parseInt(urlParams.get('sub') || '0');
+    if (subParam >= 1 && subParam <= 5 && typeof showLauncherSub === 'function') {
+        showLauncherSub(subParam);
+    } else if ({{ 'true' if (msg and msg.startswith('OPEN_SUB3|')) else 'false' }} && typeof showLauncherSub === 'function') {
+        showLauncherSub(3);
+    }
+    if (urlParams.get('autoprint') === '1') {
+        setTimeout(() => { window.print(); }, 400);
+    }
+});
+
+</script>
+
+
+<script src="{{ url_for('static', filename='english_polisher.js') }}"></script>
+
+</body>
+</html>
