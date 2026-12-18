@@ -120,6 +120,8 @@ init_advanced_exam_tables()
 
 @app.after_request
 def compress_response(response):
+    if getattr(response, 'direct_passthrough', False):
+        return response
     if _req.path.startswith('/static/'):
         response.headers['Cache-Control'] = 'public, max-age=86400'
         return response
@@ -3927,12 +3929,12 @@ def generate_smart_scheme_rows(conn, sub_code, sub_name, form_level, term_filter
 
     for item in res:
         mc_up = str(item.get('main_competence', '')).upper()
-        if 'MID-TERM' in mc_up and 'TERM I' in mc_up:
+        if 'MID-TERM' in mc_up and 'TERM II' in mc_up:
+            item['main_competence'] = f"MIDTERM TEST & MIDTERM BREAK II ({b_mt2})"
+        elif 'MID-TERM' in mc_up and 'TERM I' in mc_up:
             item['main_competence'] = f"MIDTERM TEST & MIDTERM BREAK I ({b_mt1})"
         elif 'TERMINAL' in mc_up:
             item['main_competence'] = f"TERMINAL ASSESSMENT & TERMINAL BREAK ({b_tm1})"
-        elif 'MID-TERM' in mc_up and 'TERM II' in mc_up:
-            item['main_competence'] = f"MIDTERM TEST & MIDTERM BREAK II ({b_mt2})"
         elif 'REVISIONS' in mc_up or 'EXAMINATION' in mc_up:
             item['main_competence'] = f"REVISIONS, EXAMS & ANNUAL BREAK II ({b_ann})"
 
