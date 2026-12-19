@@ -3902,51 +3902,56 @@ def seed_tie_scheme_bank(conn):
 def generate_smart_scheme_rows(conn, sub_code, sub_name, form_level, term_filter='ALL', breaks_cfg=None):
     from tie_full_syllabus import get_full_tie_topics
     b = breaks_cfg or {}
-    b_mt1 = b.get('mt1') or '25/03/2027 – 05/04/2027'
-    b_tm1 = b.get('term1') or '08/06/2027 – 12/07/2027'
-    b_mt2 = b.get('mt2') or '10/09/2027 – 20/09/2027'
-    b_ann = b.get('annual') or '15/11/2027 – 03/12/2027'
-
+    b_mt1 = b.get('mt1') or '25/03/2027 - 05/04/2027'
+    b_tm1 = b.get('term1') or '08/06/2027 - 12/07/2027'
+    b_mt2 = b.get('mt2') or '10/09/2027 - 20/09/2027'
+    b_ann = b.get('annual') or '15/11/2027 - 03/12/2027'
     c_str = str(sub_code or '').strip()
-    if form_level == 'Form Four' and c_str in ('043', '060', '065', '037'):
-        return []
-    if form_level != 'Form Four' and c_str in ('011', '041', '061', '062', '036'):
-        return []
-
-    res = get_full_tie_topics(c_str, sub_name, form_level, term_filter)
-    if not res and c_str == '037':
-        res = get_full_tie_topics('036', sub_name, form_level, term_filter)
-
-    if not res:
+    is_sw = c_str in ('021', '060')
+    if form_level == 'Form Four' and c_str in ('043', '060', '065', '037'): return []
+    if form_level != 'Form Four' and c_str in ('011', '041', '061', '062', '036'): return []
+    raw_res = get_full_tie_topics(c_str, sub_name, form_level, term_filter)
+    if not raw_res and c_str == '037': raw_res = get_full_tie_topics('036', sub_name, form_level, term_filter)
+    if not raw_res:
         ref_yr = '2010' if form_level == 'Form Four' else '2023'
         s_title = str(sub_name or 'SUBJECT').strip().title()
         months = [('January','Week 2-4',6),('February','Week 1-4',8),('March','Week 1-4',8),('April','Week 1-4',6),('May','Week 1-3',6),('July','Week 1-4',8),('August','Week 1-4',8),('September','Week 1-4',8),('October','Week 1-4',6)]
-        if term_filter == 'Term I':
-            months = months[:5]
-        elif term_filter == 'Term II':
-            months = months[5:]
-        res = [{'main_competence': f'Demonstrate mastery of {s_title} concepts (Competence {i})', 'specific_competence': f'{i}.1 Apply core {s_title} skills in real-life contexts ({form_level})', 'teaching_activities': f'Guide students through demonstration and practical tasks on {s_title} Topic {i}', 'learning_activities': f'Discuss in groups and perform practical exercises on {s_title} Topic {i}', 'specific_activities': f'Execute practical tasks under {s_title} competence {i}.1', 'month_name': m, 'week_no': w, 'periods_cnt': pd, 'methods': 'Brainstorming, Group discussion, Demonstration, Practical work', 'resources': f'TIE {s_title} {form_level} Textbook, Charts', 'assessment_tools': 'Practical rubric, Observation checklist, Written quiz', 'references_txt': f'TIE ({ref_yr}). {s_title} for Secondary Schools {form_level}.'} for i,(m,w,pd) in enumerate(months, 1)]
-
-    for item in res:
-        mc_up = str(item.get('main_competence', '')).upper()
-        if 'MID-TERM' in mc_up and 'TERM II' in mc_up:
-            item['main_competence'] = f"MIDTERM TEST & MIDTERM BREAK II ({b_mt2})"
-        elif 'MID-TERM' in mc_up and 'TERM I' in mc_up:
-            item['main_competence'] = f"MIDTERM TEST & MIDTERM BREAK I ({b_mt1})"
-        elif 'TERMINAL' in mc_up:
-            item['main_competence'] = f"TERMINAL ASSESSMENT & TERMINAL BREAK ({b_tm1})"
-        elif 'REVISIONS' in mc_up or 'EXAMINATION' in mc_up:
-            item['main_competence'] = f"REVISIONS, EXAMS & ANNUAL BREAK II ({b_ann})"
-
-    if form_level == 'Form One' and term_filter in ('ALL', 'Term I'):
-        base_lbl = "KOZI YA AWALI (BASELINE ORIENTATION COURSE: JANUARI WIKI YA 2 – FEBRUARI WIKI YA 4)" if c_str in ('021', '060') else "BASELINE ORIENTATION COURSE (JANUARY WEEK 2 – FEBRUARY WEEK 4)"
-        res.insert(0, {
-            'term': 'Term I', 'is_milestone': 1, 'main_competence': base_lbl,
-            'specific_competence': '', 'teaching_activities': '', 'learning_activities': '', 'specific_activities': '',
-            'month_name': 'Jan - Feb', 'week_no': 'Week 2-4', 'periods_cnt': 0,
-            'methods': '', 'resources': '', 'assessment_tools': '', 'references_txt': ''
-        })
-    return res
+        if term_filter == 'Term I': months = months[:5]
+        elif term_filter == 'Term II': months = months[5:]
+        raw_res = [{'term': ('Term I' if idx <= 5 else 'Term II'), 'main_competence': f'Demonstrate mastery of {s_title} concepts (Competence {idx})', 'specific_competence': f'{idx}.1 Apply core {s_title} skills in real-life contexts ({form_level})', 'teaching_activities': f'Guide students through demonstration and practical tasks on {s_title} Topic {idx}', 'learning_activities': f'Discuss in groups and perform practical exercises on {s_title} Topic {idx}', 'specific_activities': f'Execute practical tasks under {s_title} competence {idx}.1', 'month_name': m, 'week_no': w, 'periods_cnt': pd, 'methods': 'Brainstorming, Group discussion, Demonstration, Practical work', 'resources': f'TIE {s_title} {form_level} Textbook, Charts', 'assessment_tools': 'Practical rubric, Observation checklist, Written quiz', 'references_txt': f'TIE ({ref_yr}). {s_title} for Secondary Schools {form_level}.'} for idx,(m,w,pd) in enumerate(months, 1)]
+    topics = [r for r in raw_res if not r.get('is_milestone') and (r.get('specific_competence') or r.get('specific_activities'))]
+    t1_rows = [r for r in topics if str(r.get('term') or '').strip() != 'Term II']
+    t2_rows = [r for r in topics if str(r.get('term') or '').strip() == 'Term II']
+    def split_q(rl, q2k):
+        if not rl: return [], []
+        q1, q2, in2 = [], [], False
+        for i, r in enumerate(rl):
+            mo = str(r.get('month_name') or '').lower()
+            smc = (i > 0 and r.get('main_competence') == rl[i-1].get('main_competence'))
+            if not in2 and any(k in mo for k in q2k): in2 = True
+            (q2 if in2 else q1).append(r)
+        if not q2 and len(q1) > 1:
+            mid = len(q1) // 2
+            if mid < len(q1): q2, q1 = q1[mid:], q1[:mid]
+        return q1, q2
+    def mk_b(tm, lbl, mo='', wk=''):
+        return {'term': tm, 'is_milestone': 1, 'main_competence': lbl, 'specific_competence': '', 'teaching_activities': '', 'learning_activities': '', 'specific_activities': '', 'month_name': mo, 'week_no': wk, 'periods_cnt': 0, 'methods': '', 'resources': '', 'assessment_tools': '', 'references_txt': ''}
+    final_rows = []
+    if term_filter in ('ALL', 'Term I', '', None):
+        if form_level == 'Form One':
+            final_rows.append(mk_b('Term I', 'KOZI YA AWALI (BASELINE ORIENTATION COURSE: JANUARI WIKI YA 2 - FEBRUARI WIKI YA 4)' if is_sw else 'BASELINE ORIENTATION COURSE (JANUARY WEEK 2 - FEBRUARY WEEK 4)', 'Jan - Feb', 'Week 2-4'))
+        t1_q1, t1_q2 = split_q(t1_rows, ('april', 'aprili', 'may', 'mei', 'june', 'juni'))
+        final_rows.extend(t1_q1)
+        final_rows.append(mk_b('Term I', f'MTIHANI NA LIKIZO YA NUSU MUHULA WA I ({b_mt1})' if is_sw else f'MID-TERM TEST AND MID-TERM BREAK - FIRST TERM ({b_mt1})', 'Mar - Apr', 'Mid-Term'))
+        final_rows.extend(t1_q2)
+        final_rows.append(mk_b('Term I', f'MITIHANI YA MUHULA NA LIKIZO YA MUHULA WA I ({b_tm1})' if is_sw else f'TERMINAL EXAMINATIONS AND FIRST TERM BREAK ({b_tm1})', 'Jun - Jul', 'Term Break'))
+    if term_filter in ('ALL', 'Term II', '', None):
+        t2_q1, t2_q2 = split_q(t2_rows, ('october', 'oktoba', 'november', 'novemba'))
+        final_rows.extend(t2_q1)
+        final_rows.append(mk_b('Term II', f'MTIHANI NA LIKIZO YA NUSU MUHULA WA II ({b_mt2})' if is_sw else f'MID-TERM TEST AND MID-TERM BREAK - SECOND TERM ({b_mt2})', 'September', 'Mid-Term'))
+        final_rows.extend(t2_q2)
+        final_rows.append(mk_b('Term II', f'MARUDIO, MITIHANI YA MWISHO NA LIKIZO YA MUHULA WA II ({b_ann})' if is_sw else f'REVISIONS, EXAMINATIONS AND SECOND TERM BREAK ({b_ann})', 'Nov - Dec', 'Annual Break'))
+    return final_rows
 
 _TA_DDL_READY = False
 
