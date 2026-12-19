@@ -383,7 +383,7 @@ def pwa_sw():
 @app.route('/')
 def landing_page():
     if 'user_id' in session:
-        return redirect(url_for('dashboard'))
+        return redirect(url_for('edu_officer_portal') if any(r in str(u['role']).upper() for r in ('AEK','DSEO','DPEO')) else url_for('dashboard'))
     conn = get_db()
     try:
         schools_cnt = conn.execute("SELECT COUNT(*) AS c FROM schools").fetchone()['c']
@@ -430,7 +430,7 @@ def register_school_public():
         elif conn.execute("SELECT id FROM users WHERE LOWER(username)=LOWER(?)", (head_user,)).fetchone():
             err = f"⚠️ Jina la mtumiaji (Username) '{head_user}' tayari linatumika! Chagua jingine."
         else:
-            for col_sc in ("reg_date", "necta_reg_no", "division", "ward", "village", "sub_village", "council", "ministry_name", "owner_name", "report_title"):
+            for col_sc in ("reg_date", "necta_reg_no", "division", "ward", "village", "sub_village", "council", "ministry_name", "owner_name", "report_title", "max_students_per_stream", "std_periods_per_teacher"):
                 try:
                     conn.execute(f"ALTER TABLE schools ADD COLUMN {col_sc} TEXT DEFAULT ''")
                     conn.commit()
@@ -537,6 +537,8 @@ def login():
                 session['username'] = u['username']
                 session['full_name'] = u['full_name']
                 session['role'] = u['role']
+                session['assigned_ward'] = (u['assigned_ward'] if 'assigned_ward' in u.keys() else '') or ''
+                session['assigned_council'] = (u['assigned_council'] if 'assigned_council' in u.keys() else '') or ''
                 if u['must_change_password'] == 1 or pwd == '1234':
                     session['force_pwd_change'] = True
                     conn.close()
@@ -2065,10 +2067,10 @@ def school_setup():
         return redirect(url_for('login'))
     sid = session['school_id']
     u_roles = [r.strip() for r in str(session.get('role', '')).upper().split(',')]
-    can_edit_setup = any(r in ('ADMIN', 'HEAD', 'SUPER_ADMIN') for r in u_roles)
-    can_view_setup = can_edit_setup or any(r in ('ACADEMIC', 'CLASS_TEACHER') for r in u_roles)
+    can_edit_setup = any(r in ('HEAD', 'PRINCIPAL') for r in u_roles)
+    can_view_setup = can_edit_setup or any(r in ('ADMIN', 'SUPER_ADMIN', 'ACADEMIC', 'AEK', 'DSEO') for r in u_roles)
     if not can_view_setup:
-        return redirect(url_for('dashboard'))
+        return redirect(url_for('dashboard', msg='🔒 Zuio: Ukurasa wa School Setup na Kupanga Walimu wa Darasa ni kwa Uongozi pekee.'))
 
     conn = get_db()
     ensure_school_extra_cols(conn)
@@ -2148,7 +2150,7 @@ def school_setup():
                     name=?, reg_number=?, reg_date=?, necta_reg_no=?, level=?,
                     region=?, district=?, council=?, division=?, ward=?, village=?, sub_village=?,
                     location_type=?, school_gender_type=?, boarding_type=?,
-                    ministry_name=?, owner_name=?, report_title=?, latitude=?, longitude=?
+                    ministry_name=?, owner_name=?, report_title=?, latitude=?, longitude=?, max_students_per_stream=?, std_periods_per_teacher=?
                 WHERE id=?
             """, (
                 request.form.get('name', '').strip().upper(),
@@ -2171,6 +2173,8 @@ def school_setup():
                 request.form.get('report_title', 'STUDENT ACADEMIC REPORT').strip().upper(),
                 float(request.form.get('latitude') or -6.8235),
                 float(request.form.get('longitude') or 37.6612),
+                int(request.form.get('max_students_per_stream') or 50),
+                int(request.form.get('std_periods_per_teacher') or 28),
                 sid
             ))
             conn.commit()
@@ -2797,8 +2801,9 @@ def inventory():
     if 'user_id' not in session:
         return redirect(url_for('login'))
     u_roles = [r.strip() for r in str(session.get('role', '')).upper().split(',')]
-    if not any(r in ('ADMIN', 'HEAD', 'SUPERADMIN', 'PRINCIPAL') for r in u_roles):
-        return redirect(url_for('dashboard'))
+    can_edit_tt = any(r in ('HEAD', 'PRINCIPAL', 'ACADEMIC') for r in u_roles)
+    if request.method == 'POST' and not can_edit_tt:
+        return redirect(url_for('timetable', msg='🔒 ZUIO: Ratiba ya Shule inaundwa na kuhaririwa na Mkuu wa Shule na Mtaaluma TU!'))
     sid = session['school_id']
     conn = get_db()
 
@@ -2953,15 +2958,21 @@ def timetable():
         sel_cls = request.form.get('form_level', sel_cls)
         sel_str = request.form.get('stream', sel_str)
         is_locked = conn.execute("SELECT tt_locked FROM schools WHERE id=?", (sid,)).fetchone()['tt_locked']
+        is_head_tt = any(r in ('HEAD', 'PRINCIPAL') for r in u_roles)
         if act == 'toggle_lock':
+            if not is_head_tt:
+                conn.close()
+                return redirect(url_for('timetable', view=view_mode, form_level=sel_cls, stream=sel_str, teacher_id=sel_tch, student_id=sel_stu, msg="🔒 ZUIO: Mkuu wa Shule pekee ndiye mwenye mamlaka ya kufunga (LOCK) au kufungua (UNLOCK) Ratiba ya Shule!"))
             new_st = 0 if is_locked else 1
             conn.execute("UPDATE schools SET tt_locked=? WHERE id=?", (new_st, sid))
             conn.commit()
-            msg = "🔒 Ratiba imefungwa (LOCKED)! Haitabadilika hadi uifungue." if new_st else "🔓 Ratiba imefunguliwa (UNLOCKED) kwa marekebisho."
+            msg = "🔒 Ratiba imefungwa (LOCKED) na Mkuu wa Shule! Hakuna anayeweza kubadilisha chochote hadi Mkuu aifungue." if new_st else "🔓 Ratiba imefunguliwa (UNLOCKED) na Mkuu wa Shule kwa marekebisho."
+            conn.close()
             return redirect(url_for('timetable', view=view_mode, form_level=sel_cls, stream=sel_str, teacher_id=sel_tch, student_id=sel_stu, msg=msg))
 
-        if is_locked and act in ('auto_generate', 'add_slot', 'delete_slot', 'assign_bulk_activity'):
-            return redirect(url_for('timetable', view=view_mode, form_level=sel_cls, stream=sel_str, teacher_id=sel_tch, student_id=sel_stu, msg="⚠️ Ratiba IMEFUNGWA (LOCKED)! Bonyeza 'Unlock Ratiba' kwanza."))
+        if is_locked:
+            conn.close()
+            return redirect(url_for('timetable', view=view_mode, form_level=sel_cls, stream=sel_str, teacher_id=sel_tch, student_id=sel_stu, msg="🔒 ZUIO: Ratiba IMEFUNGWA (LOCKED) na Mkuu wa Shule! Mtaaluma hawezi kuifungua wala kubadilisha chochote."))
         if act == 'save_template_headers':
             n_per = max(3, min(20, int(request.form['total_periods'])))
             conn.execute("DELETE FROM timetable_periods WHERE school_id=? AND period_no > ?", (sid, n_per))
@@ -3399,9 +3410,10 @@ def exams():
 
     conn.commit()
 
-    is_admin_or_head = any(r in ('ADMIN', 'HEAD', 'SUPER_ADMIN') for r in u_roles)
+    is_head_only = any(r in ('HEAD', 'PRINCIPAL') for r in u_roles)
+    is_admin_or_head = any(r in ('ADMIN', 'HEAD', 'SUPER_ADMIN', 'PRINCIPAL') for r in u_roles)
     is_academic = ('ACADEMIC' in u_roles)
-    is_leadership = is_admin_or_head or is_academic
+    is_leadership = is_head_only
     scope = get_user_scope(conn, sid)
 
     active_tab = request.args.get('tab', 'launcher')
@@ -3420,9 +3432,9 @@ def exams():
         sub_step = request.form.get('current_step', sub_step)
 
         if act == 'create_exam':
-            if not is_leadership:
+            if not is_head_only:
                 conn.close()
-                return redirect(url_for('exams', tab='tab1', msg="🔒 Mkuu wa Shule na Mtaaluma pekee ndio wanaosajili mitihani!"))
+                return redirect(url_for('exams', tab='tab1', msg="🔒 ZUIO: Mitihani inaundwa na Mkuu wa Shule pekee!"))
             ex_name = request.form.get('exam_name', '').strip().upper()
             ex_year = request.form.get('exam_year', str(datetime.now().year)).strip()
             forms = request.form.getlist('form_levels')
@@ -3497,6 +3509,10 @@ def exams():
             ex_id_m = int(request.form.get('exam_id') or 0)
             sub_id_m = int(request.form.get('subject_id') or 0)
             strm_m = request.form.get('stream', 'ALL')
+            is_sub_tch = bool(conn.execute("SELECT 1 FROM teacher_subjects WHERE school_id=? AND teacher_id=? AND subject_id=?", (sid, uid, sub_id_m)).fetchone())
+            if is_admin_or_head or (not is_academic and not is_sub_tch):
+                conn.close()
+                return redirect(url_for('exams', tab='tab2', step='B', year=sel_year, form=sel_form, term=sel_term, exam_id=ex_id_m, subject_id=sub_id_m, stream=strm_m, msg="🔒 READ-ONLY / ZUIO: Mkuu wa Shule, Admin na Mwalimu wa Darasa hawajazi alama. Mtaaluma na Mwalimu wa Somo husika pekee ndio wanaojaza alama!"))
             ex_chk = conn.execute("SELECT status FROM school_exams WHERE id=? AND school_id=?", (ex_id_m, sid)).fetchone()
             lock_chk = conn.execute("SELECT id FROM exam_subject_locks WHERE school_id=? AND exam_id=? AND subject_id=? AND stream IN (?, 'ALL')", (sid, ex_id_m, sub_id_m, strm_m)).fetchone()
             if (ex_chk and ex_chk['status'] == 'LOCKED') or lock_chk:
@@ -5765,9 +5781,14 @@ def users_admin():
             tid = int(request.form.get('teacher_id') or 0)
             sel_roles = request.form.getlist('roles') or ['SUBJECT_TEACHER']
             role_str = ",".join(sel_roles)
+            a_ward = request.form.get('assigned_ward', '').strip().upper()
+            a_counc = request.form.get('assigned_council', '').strip().upper()
+            for col_u in ('assigned_ward', 'assigned_council'):
+                try: conn.execute(f"ALTER TABLE users ADD COLUMN {col_u} TEXT DEFAULT ''")
+                except Exception: pass
             try:
-                conn.execute("INSERT INTO users (school_id, full_name, username, password, role, teacher_id) VALUES (?,?,?,?,?,?)",
-                             (sid, fname, uname, pwd, role_str, tid))
+                conn.execute("INSERT INTO users (school_id, full_name, username, password, role, teacher_id, assigned_ward, assigned_council) VALUES (?,?,?,?,?,?,?,?)",
+                             (sid, fname, uname, pwd, role_str, tid, a_ward, a_counc))
                 conn.commit()
                 msg = f"Akaunti ya '{fname}' ({role_str}) imeundwa kikamilifu!"
             except Exception:
@@ -5940,6 +5961,122 @@ def migrate_sqlite_to_postgres():
 
     summary = " | ".join(report_logs) if report_logs else "Hakuna rekodi"
     return redirect(url_for('users_admin', msg=f"✅ Matokeo ya Uhamishaji (School ID={sid}): {summary}"))
+
+
+@app.route('/ikama')
+def ikama_page():
+    if 'user_id' not in session: return redirect(url_for('login'))
+    u_roles = [r.strip() for r in str(session.get('role', '')).upper().split(',')]
+    if not any(r in ('ADMIN', 'SUPER_ADMIN', 'HEAD', 'PRINCIPAL', 'ACADEMIC', 'AEK', 'DSEO') for r in u_roles):
+        return redirect(url_for('dashboard', msg='🔒 Zuio: Ukurasa wa Ikama ya Walimu ni kwa Mkuu wa Shule, AEK, DSEO, Admin na Mtaaluma pekee.'))
+    sid = int(request.args.get('school_id') or session.get('school_id') or 1)
+    conn = get_db()
+    for c_ik in ('max_students_per_stream', 'std_periods_per_teacher'):
+        try: conn.execute(f"ALTER TABLE schools ADD COLUMN {c_ik} INTEGER DEFAULT {50 if c_ik.startswith("max") else 28}")
+        except Exception: pass
+    conn.commit()
+    school = conn.execute('SELECT * FROM schools WHERE id=?', (sid,)).fetchone()
+    s_dict = dict(school) if school else {}
+    max_stu = int(s_dict.get('max_students_per_stream') or 50)
+    std_pds = int(s_dict.get('std_periods_per_teacher') or 28)
+    lvl = (school['level'] or 'O-Level') if school else 'O-Level'
+    if lvl == 'Primary':
+        forms = ['Darasa la Awali','Darasa la I','Darasa la II','Darasa la III','Darasa la IV','Darasa la V','Darasa la VI','Darasa la VII']
+    elif lvl == 'A-Level':
+        forms = ['Form Five','Form Six']
+    elif lvl == 'O & A Level':
+        forms = ['Form One','Form Two','Form Three','Form Four','Form Five','Form Six']
+    else:
+        forms = ['Form One','Form Two','Form Three','Form Four']
+    stream_rows = []
+    tot_req_streams = 0
+    tot_cur_streams = 0
+    tot_students_all = 0
+    for fl in forms:
+        stus = conn.execute("SELECT UPPER(COALESCE(gender,'')) AS g, COALESCE(stream,'A') AS st FROM students WHERE school_id=? AND form_level=? AND UPPER(TRIM(COALESCE(status,'ACTIVE')))='ACTIVE'", (sid, fl)).fetchall()
+        boys = sum(1 for r in stus if r['g'] in ('M','ME','MALE'))
+        girls = sum(1 for r in stus if r['g'] in ('F','KE','FEMALE'))
+        tot = len(stus)
+        cur_strms = len(set(r['st'].strip() for r in stus if r['st'].strip())) or (1 if tot > 0 else 0)
+        req_strms = math.ceil(tot / max_stu) if tot > 0 else 0
+        diff = req_strms - cur_strms
+        curr_tag = ('Mtaala wa Zamani (Mwisho 2027)' if fl == 'Darasa la VII' else 'Mtaala Mpya (TIE)') if lvl == 'Primary' else ('Mtaala wa Zamani' if fl == 'Form Four' else 'Mtaala Mpya (TIE)')
+        stream_rows.append({'form_level': fl, 'curr_tag': curr_tag, 'boys': boys, 'girls': girls, 'total': tot, 'cur_streams': cur_strms, 'req_streams': req_strms, 'diff': diff})
+        tot_req_streams += req_strms
+        tot_cur_streams += cur_strms
+        tot_students_all += tot
+    subs = conn.execute('SELECT * FROM subjects WHERE school_id=? ORDER BY code ASC', (sid,)).fetchall()
+    ikama_rows = []
+    sum_avail, sum_req, sum_short, sum_surp = 0, 0, 0, 0
+    for sb in subs:
+        avail = conn.execute('SELECT COUNT(DISTINCT teacher_id) FROM teacher_subjects WHERE school_id=? AND subject_id=?', (sid, sb['id'])).fetchone()[0]
+        alloc = conn.execute('SELECT AVG(periods_per_week) FROM timetable_allocations WHERE school_id=? AND subject_id=?', (sid, sb['id'])).fetchone()[0]
+        pds_per_cls = int(round(alloc)) if alloc else 5
+        wk_pds = max(1, tot_req_streams) * pds_per_cls if tot_students_all > 0 else pds_per_cls
+        req_t = math.ceil(wk_pds / std_pds) if tot_students_all > 0 else 1
+        shortage = max(0, req_t - avail)
+        surplus = max(0, avail - req_t)
+        ikama_rows.append({'code': sb['code'], 'name': sb['name'], 'wk_pds': wk_pds, 'avail': avail, 'req': req_t, 'shortage': shortage, 'surplus': surplus})
+        sum_avail += avail; sum_req += req_t; sum_short += shortage; sum_surp += surplus
+    conn.close()
+    return render_template('ikama.html', school=school, max_stu=max_stu, std_pds=std_pds, stream_rows=stream_rows, tot_req_streams=tot_req_streams, tot_cur_streams=tot_cur_streams, tot_students_all=tot_students_all, ikama_rows=ikama_rows, sum_avail=sum_avail, sum_req=sum_req, sum_short=sum_short, sum_surp=sum_surp)
+
+
+@app.route('/edu_officer', methods=['GET', 'POST'])
+def edu_officer_portal():
+    if 'user_id' not in session: return redirect(url_for('login'))
+    u_roles = [r.strip() for r in str(session.get('role', '')).upper().split(',')]
+    if not any(r in ('AEK', 'DSEO', 'DPEO', 'ADMIN', 'SUPER_ADMIN') for r in u_roles):
+        return redirect(url_for('dashboard', msg='Zuio: Ukurasa huu ni kwa AEK, DSEO na DPEO pekee.'))
+    conn = get_db()
+    ensure_school_extra_cols(conn)
+    conn.execute("CREATE TABLE IF NOT EXISTS edu_inspection_notes (id INTEGER PRIMARY KEY AUTOINCREMENT, school_id INTEGER, officer_name TEXT, officer_role TEXT, note_text TEXT, created_at TEXT)")
+    conn.commit()
+    my_sch = conn.execute('SELECT * FROM schools WHERE id=?', (session.get('school_id') or 1,)).fetchone()
+    ward_scope = (session.get('assigned_ward') or (my_sch['ward'] if my_sch else '') or '').strip().upper()
+    counc_scope = (session.get('assigned_council') or (my_sch['council'] if my_sch else '') or (my_sch['district'] if my_sch else '') or '').strip().upper()
+    officer_type = 'DSEO' if 'DSEO' in u_roles else ('DPEO' if 'DPEO' in u_roles else ('AEK' if 'AEK' in u_roles else 'ADMIN'))
+    msg = request.args.get('msg', '')
+    if request.method == 'POST' and request.form.get('action') == 'add_inspection_note':
+        t_sid = int(request.form.get('target_school_id') or 0)
+        ntxt = request.form.get('note_text', '').strip()
+        if t_sid and ntxt:
+            conn.execute('INSERT INTO edu_inspection_notes (school_id, officer_name, officer_role, note_text, created_at) VALUES (?,?,?,?,?)', (t_sid, session.get('full_name') or 'AFISA ELIMU', officer_type, ntxt, datetime.now().strftime('%Y-%m-%d %H:%M')))
+            conn.commit()
+            msg = 'Maoni yako ya ukaguzi yamehifadhiwa na kuonekana kwa Mkuu wa Shule!'
+    all_schs = conn.execute('SELECT * FROM schools ORDER BY name ASC').fetchall()
+    scoped_schs = []
+    for s in all_schs:
+        s_lvl = (s['level'] or 'O-Level').strip()
+        s_ward = (s['ward'] or '').strip().upper()
+        s_counc = (s['council'] or s['district'] or '').strip().upper()
+        if officer_type == 'AEK':
+            if not ward_scope or s_ward == ward_scope: scoped_schs.append(s)
+        elif officer_type == 'DSEO':
+            if s_lvl != 'Primary' and (not counc_scope or s_counc == counc_scope): scoped_schs.append(s)
+        elif officer_type == 'DPEO':
+            if s_lvl == 'Primary' and (not counc_scope or s_counc == counc_scope): scoped_schs.append(s)
+        else:
+            scoped_schs.append(s)
+    filter_ward = request.args.get('ward', '').strip().upper()
+    if filter_ward:
+        scoped_schs = [s for s in scoped_schs if (s['ward'] or '').strip().upper() == filter_ward]
+    wards_avail = sorted(list(set((s['ward'] or '').strip().upper() for s in all_schs if (s['ward'] or '').strip())))
+    school_cards = []
+    tot_stu_all, tot_tch_all, tot_sc_app = 0, 0, 0
+    for s in scoped_schs:
+        s_id = s['id']
+        stus = conn.execute("SELECT UPPER(COALESCE(gender,'')) AS g FROM students WHERE school_id=? AND UPPER(TRIM(COALESCE(status,'ACTIVE')))='ACTIVE'", (s_id,)).fetchall()
+        boys = sum(1 for r in stus if r['g'] in ('M','ME','MALE'))
+        girls = sum(1 for r in stus if r['g'] in ('F','KE','FEMALE'))
+        t_cnt = conn.execute('SELECT COUNT(*) FROM teachers WHERE school_id=?', (s_id,)).fetchone()[0]
+        sc_app = conn.execute("SELECT COUNT(*) FROM teacher_schemes WHERE school_id=? AND status='APPROVED'", (s_id,)).fetchone()[0]
+        lp_app = conn.execute("SELECT COUNT(*) FROM teacher_lesson_plans WHERE school_id=? AND status='APPROVED'", (s_id,)).fetchone()[0]
+        notes = conn.execute('SELECT * FROM edu_inspection_notes WHERE school_id=? ORDER BY id DESC LIMIT 3', (s_id,)).fetchall()
+        school_cards.append({'s': s, 'boys': boys, 'girls': girls, 'tot_stu': len(stus), 't_cnt': t_cnt, 'sc_app': sc_app, 'lp_app': lp_app, 'notes': notes})
+        tot_stu_all += len(stus); tot_tch_all += t_cnt; tot_sc_app += sc_app
+    conn.close()
+    return render_template('edu_officer.html', school=my_sch, officer_type=officer_type, ward_scope=ward_scope, counc_scope=counc_scope, school_cards=school_cards, wards_avail=wards_avail, filter_ward=filter_ward, tot_stu_all=tot_stu_all, tot_tch_all=tot_tch_all, tot_sc_app=tot_sc_app, msg=msg)
 
 @app.errorhandler(500)
 def internal_error_debug(err):
