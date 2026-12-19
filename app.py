@@ -4089,7 +4089,7 @@ def teachers_activity():
                     st_val = row_d['st'] or 'DRAFT'
                     can_del = is_admin or (
                         (work_mode == 'teacher' and st_val in ('DRAFT', 'RETURNED') and row_d['teacher_id'] == uid) or
-                        (work_mode == 'leader' and is_head_or_admin and st_val == 'SUBMITTED_HEAD')
+                        (work_mode == 'leader' and is_head_or_admin and (st_val == 'SUBMITTED_HEAD' or (doc_t == 'scheme' and st_val == 'APPROVED')))
                     )
                     if can_del:
                         if doc_t == 'scheme':
@@ -4101,6 +4101,12 @@ def teachers_activity():
                         msg = "🔒 ZUIO LA MADARAKA: Mtaaluma na Mwalimu wa Darasa hawaruhusiwi kufuta kazi za walimu wengine; Mkuu anafuta zilizotumwa kwake (SUBMITTED_HEAD) pekee!"
      
 
+
+        elif act == 'request_scheme_delete':
+            sc_id = int(request.form.get('scheme_id') or 0)
+            conn.execute("UPDATE teacher_schemes SET unlock_requested=2 WHERE id=? AND school_id=? AND teacher_id=? AND status='APPROVED'", (sc_id, sid, uid))
+            conn.commit()
+            msg = "🔔 Ombi la kufutiwa Scheme of Work iliyoidhinishwa limetumwa kwa Mkuu wa Shule!"
         elif act == 'save_scheme_rows':
             sc_id = int(request.form.get('scheme_id') or 0)
             sc_obj = conn.execute("SELECT * FROM teacher_schemes WHERE id=? AND school_id=?", (sc_id, sid)).fetchone()
