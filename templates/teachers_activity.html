@@ -562,9 +562,14 @@ document.addEventListener('DOMContentLoaded', filterSchemeSubjects);
                 <th style="border:1px solid #000; padding:5px;">Main Comp.</th><th style="border:1px solid #000; padding:5px;">Specific Comp.</th><th style="border:1px solid #000; padding:5px;">Main Learning Act.</th><th style="border:1px solid #000; padding:5px;">Specific Learning Act.</th><th style="border:1px solid #000; padding:5px;">Month</th><th style="border:1px solid #000; padding:5px;">Week</th><th style="border:1px solid #000; padding:5px;">Pds</th><th style="border:1px solid #000; padding:5px;">Methods</th><th style="border:1px solid #000; padding:5px;">Resources</th><th style="border:1px solid #000; padding:5px;">Assessment</th><th style="border:1px solid #000; padding:5px;">References</th><th style="border:1px solid #000; padding:5px;">Remarks</th>
             </tr></thead>
             <tbody>
-                {% for i in range(1, 9) %}
-                <tr><td style="border:1px solid #000; padding:11px;"></td><td style="border:1px solid #000; padding:11px;"></td><td style="border:1px solid #000; padding:11px;"></td><td style="border:1px solid #000; padding:11px;"></td><td style="border:1px solid #000; padding:11px;"></td><td style="border:1px solid #000; padding:11px;"></td><td style="border:1px solid #000; padding:11px;"></td><td style="border:1px solid #000; padding:11px;"></td><td style="border:1px solid #000; padding:11px;"></td><td style="border:1px solid #000; padding:11px;"></td><td style="border:1px solid #000; padding:11px;"></td><td style="border:1px solid #000; padding:11px;"></td></tr>
-                {% endfor %}
+                <tr style="background:#eff6ff; color:#1e3a8a; font-weight:bold; text-align:left;"><td colspan="12" style="border:1px solid #000; padding:10px 12px; height:42px; font-style:italic;">Here stays Content of Scheme of Work - First Term, First Quarter (January - March)</td></tr>
+                <tr style="background:#fef3c7; color:#92400e; font-weight:bold; text-align:center;"><td colspan="12" style="border:1px solid #000; padding:10px 12px; height:28px; font-style:italic;">MID-TERM TEST & MID-TERM BREAK - FIRST TERM (25/03/2027 - 05/04/2027)</td></tr>
+                <tr style="background:#eff6ff; color:#1e3a8a; font-weight:bold; text-align:left;"><td colspan="12" style="border:1px solid #000; padding:10px 12px; height:42px; font-style:italic;">Here stays Content of Scheme of Work - First Term, Second Quarter (April - May)</td></tr>
+                <tr style="background:#f1f5f9; color:#0f172a; font-weight:bold; text-align:center;"><td colspan="12" style="border:1px solid #000; padding:10px 12px; height:28px; font-style:italic;">TERMINAL EXAMINATIONS & FIRST TERM BREAK (08/06/2027 - 12/07/2027)</td></tr>
+                <tr style="background:#eff6ff; color:#1e3a8a; font-weight:bold; text-align:left;"><td colspan="12" style="border:1px solid #000; padding:10px 12px; height:42px; font-style:italic;">Here stays Content of Scheme of Work - Second Term, First Quarter (July - September)</td></tr>
+                <tr style="background:#fef3c7; color:#92400e; font-weight:bold; text-align:center;"><td colspan="12" style="border:1px solid #000; padding:10px 12px; height:28px; font-style:italic;">MID-TERM TEST & MID-TERM BREAK - SECOND TERM (10/09/2027 - 20/09/2027)</td></tr>
+                <tr style="background:#eff6ff; color:#1e3a8a; font-weight:bold; text-align:left;"><td colspan="12" style="border:1px solid #000; padding:10px 12px; height:42px; font-style:italic;">Here stays Content of Scheme of Work - Second Term, Second Quarter (September - November)</td></tr>
+                <tr style="background:#f1f5f9; color:#0f172a; font-weight:bold; text-align:center;"><td colspan="12" style="border:1px solid #000; padding:10px 12px; height:28px; font-style:italic;">REVISIONS, EXAMINATIONS & SECOND TERM BREAK (15/11/2027 - 03/12/2027)</td></tr>
             </tbody>
         </table>
     </div>
@@ -612,6 +617,20 @@ document.addEventListener('DOMContentLoaded', filterSchemeSubjects);
                 </thead>
                 <tbody>
                     {% for r in scheme_rows %}
+                    {% if not r["specific_competence"] and not r["specific_activities"] %}
+                    {% set is_q_hdr = ("CONTENT OF SCHEME" in (r["main_competence"] or "") or "MAUDHUI YA AZIMIO" in (r["main_competence"] or "")) %}
+                    <tr style="background:{{ "#dbeafe" if is_q_hdr else "#fef3c7" }};">
+                        <td colspan="12" style="padding:7px 10px; border:1px solid #94a3b8;">
+                            <input type="hidden" name="row_ids" value="{{ r["id"] }}"><input type="hidden" name="sc_{{ r["id"] }}" value=""><input type="hidden" name="ta_{{ r["id"] }}" value=""><input type="hidden" name="la_{{ r["id"] }}" value=""><input type="hidden" name="sa_{{ r["id"] }}" value=""><input type="hidden" name="pd_{{ r["id"] }}" value="0"><input type="hidden" name="mt_{{ r["id"] }}" value=""><input type="hidden" name="rs_{{ r["id"] }}" value=""><input type="hidden" name="as_{{ r["id"] }}" value=""><input type="hidden" name="rf_{{ r["id"] }}" value=""><input type="hidden" name="rm_{{ r["id"] }}" value="">
+                            <div style="display:flex; gap:8px; align-items:center; flex-wrap:wrap;">
+                                <span style="font-size:11px; font-weight:800; color:{{ "#1e3a8a" if is_q_hdr else "#92400e" }};">{{ "GAWIO LA MAUDHUI:" if is_q_hdr else "LIKIZO / MTIHANI (Hariri Tarehe/Wiki):" }}</span>
+                                <input type="text" name="mc_{{ r["id"] }}" value="{{ r["main_competence"] }}" {% if is_sc_locked %}readonly{% endif %} style="flex:1; min-width:320px; font-weight:700; padding:5px 8px; border:1px solid #94a3b8; border-radius:6px; background:#ffffff; color:#0f172a;">
+                                <input type="text" name="mo_{{ r["id"] }}" value="{{ r["month_name"] }}" {% if is_sc_locked %}readonly{% endif %} placeholder="Mwezi" style="width:110px; padding:5px 7px; border:1px solid #94a3b8; border-radius:6px; background:#ffffff;">
+                                <input type="text" name="wk_{{ r["id"] }}" value="{{ r["week_no"] }}" {% if is_sc_locked %}readonly{% endif %} placeholder="Wiki" style="width:95px; padding:5px 7px; border:1px solid #94a3b8; border-radius:6px; background:#ffffff;">
+                            </div>
+                        </td>
+                    </tr>
+                    {% else %}
                     <tr>
                         <input type="hidden" name="row_ids" value="{{ r['id'] }}"><input type="hidden" name="la_{{ r['id'] }}" value="{{ r['learning_activities'] }}">
                         <td style="padding:4px; border:1px solid #cbd5e1;"><textarea name="mc_{{ r['id'] }}" rows="3" {% if is_sc_locked %}readonly{% endif %} class="inp">{{ r['main_competence'] }}</textarea></td>
@@ -630,7 +649,8 @@ document.addEventListener('DOMContentLoaded', filterSchemeSubjects);
                             <textarea name="remarks_{{ r['id'] }}" rows="3" placeholder="{{ 'Imehifadhiwa (Imefungwa)' if rem_locked else 'Jaza baada ya kufundisha...' }}" {% if rem_locked %}readonly{% endif %} class="inp" style="background:{{ '#f1f5f9' if rem_locked else '#fffbeb' }}; border-color:{{ '#94a3b8' if rem_locked else '#f59e0b' }}; {{ 'color:#334155; cursor:not-allowed;' if rem_locked else '' }}">{{ r['remarks'] }}</textarea>
                         </td>
 					</tr>
-                    {% endfor %}
+					{% endif %}
+					{% endfor %}
                 </tbody>
             </table>
         </div>
@@ -728,8 +748,9 @@ document.addEventListener('DOMContentLoaded', filterSchemeSubjects);
         <tbody>
             {% for r in scheme_rows %}
             {% if not r['specific_competence'] and not r['specific_activities'] %}
-            <tr style="background:#f1f5f9; font-weight:bold; text-align:center;">
-                <td colspan="12" style="border:1px solid #000; padding:6px; letter-spacing:0.5px;">{{ r['main_competence'] }}</td>
+            {% set is_q_p = ("CONTENT OF SCHEME" in (r["main_competence"] or "") or "MAUDHUI YA AZIMIO" in (r["main_competence"] or "")) %}
+            <tr style="background:{{ "#eff6ff" if is_q_p else "#f1f5f9" }}; color:{{ "#1e3a8a" if is_q_p else "#0f172a" }}; font-weight:bold; text-align:{{ "left" if is_q_p else "center" }};">
+                <td colspan="12" style="border:1px solid #000; padding:6px 10px; letter-spacing:0.4px;">{{ r['main_competence'] }}</td>
             </tr>
             {% else %}
             <tr>
