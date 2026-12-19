@@ -272,14 +272,7 @@
                 </td>
                     <td style="padding:7px; display:flex; gap:5px; flex-wrap:wrap;">
                         <a href="{{ url_for('teachers_activity', tab='tab1', slide=3, scheme_id=sc['id']) }}" class="nav-btn" style="padding:4px 9px; font-size:11px; background:#0284c7; color:white;">👁️ View</a>
-                        {% if sc['status']=='APPROVED' and sc['unlock_requested']==2 %}<span style="padding:3px 7px; border-radius:5px; font-size:10.5px; font-weight:bold; background:#fef3c7; color:#92400e; border:1px solid #f59e0b;">🔔 Ameomba Kufutiwa</span>{% endif %}
-                        {% if work_mode=='teacher' and sc['status']=='APPROVED' and sc['teacher_id']==session.get('user_id') and sc['unlock_requested']!=2 %}
-                        <form method="POST" action="{{ url_for('teachers_activity', tab='launcher') }}" onsubmit="return confirm('Je, unataka kutuma ombi kwa Mkuu wa Shule akufutie Scheme hii iliyoidhinishwa?')" style="margin:0;">
-                            <input type="hidden" name="action" value="request_scheme_delete"><input type="hidden" name="current_tab" value="launcher"><input type="hidden" name="scheme_id" value="{{ sc['id'] }}">
-                            <button type="submit" style="background:#d97706; color:white; border:none; border-radius:5px; padding:4px 8px; font-size:11px; font-weight:bold; cursor:pointer;">🔔 Omba Kufutiwa</button>
-                        </form>
-                        {% endif %}
-                        {% set can_del_sc = is_admin or (work_mode=='teacher' and sc['status'] in ('DRAFT','RETURNED') and sc['teacher_id']==session.get('user_id')) or (work_mode=='leader' and is_head_or_admin and sc['status'] in ('SUBMITTED_HEAD','APPROVED')) %}
+                        {% set can_del_sc = is_admin or (work_mode=='teacher' and sc['status'] in ('DRAFT','RETURNED') and sc['teacher_id']==session.get('user_id')) or (work_mode=='leader' and is_head_or_admin and sc['status']=='SUBMITTED_HEAD') %}
                         {% if can_del_sc %}
                         <form method="POST" action="{{ url_for('teachers_activity', tab='launcher') }}" onsubmit="return confirm('Una uhakika unataka kufuta Scheme of Work hii?')" style="margin:0;">
                             <input type="hidden" name="action" value="delete_teacher_doc"><input type="hidden" name="current_tab" value="launcher"><input type="hidden" name="doc_type" value="scheme"><input type="hidden" name="doc_id" value="{{ sc['id'] }}">
@@ -569,14 +562,9 @@ document.addEventListener('DOMContentLoaded', filterSchemeSubjects);
                 <th style="border:1px solid #000; padding:5px;">Main Comp.</th><th style="border:1px solid #000; padding:5px;">Specific Comp.</th><th style="border:1px solid #000; padding:5px;">Main Learning Act.</th><th style="border:1px solid #000; padding:5px;">Specific Learning Act.</th><th style="border:1px solid #000; padding:5px;">Month</th><th style="border:1px solid #000; padding:5px;">Week</th><th style="border:1px solid #000; padding:5px;">Pds</th><th style="border:1px solid #000; padding:5px;">Methods</th><th style="border:1px solid #000; padding:5px;">Resources</th><th style="border:1px solid #000; padding:5px;">Assessment</th><th style="border:1px solid #000; padding:5px;">References</th><th style="border:1px solid #000; padding:5px;">Remarks</th>
             </tr></thead>
             <tbody>
-                <tr style="background:#eff6ff; color:#1e3a8a; font-weight:bold; text-align:left;"><td colspan="12" style="border:1px solid #000; padding:10px 12px; height:42px; font-style:italic;">Here stays Content of Scheme of Work - First Term, First Quarter (January - March)</td></tr>
-                <tr style="background:#fef3c7; color:#92400e; font-weight:bold; text-align:center;"><td colspan="12" style="border:1px solid #000; padding:10px 12px; height:28px; font-style:italic;">MID-TERM TEST & MID-TERM BREAK - FIRST TERM (25/03/2027 - 05/04/2027)</td></tr>
-                <tr style="background:#eff6ff; color:#1e3a8a; font-weight:bold; text-align:left;"><td colspan="12" style="border:1px solid #000; padding:10px 12px; height:42px; font-style:italic;">Here stays Content of Scheme of Work - First Term, Second Quarter (April - May)</td></tr>
-                <tr style="background:#f1f5f9; color:#0f172a; font-weight:bold; text-align:center;"><td colspan="12" style="border:1px solid #000; padding:10px 12px; height:28px; font-style:italic;">TERMINAL EXAMINATIONS & FIRST TERM BREAK (08/06/2027 - 12/07/2027)</td></tr>
-                <tr style="background:#eff6ff; color:#1e3a8a; font-weight:bold; text-align:left;"><td colspan="12" style="border:1px solid #000; padding:10px 12px; height:42px; font-style:italic;">Here stays Content of Scheme of Work - Second Term, First Quarter (July - September)</td></tr>
-                <tr style="background:#fef3c7; color:#92400e; font-weight:bold; text-align:center;"><td colspan="12" style="border:1px solid #000; padding:10px 12px; height:28px; font-style:italic;">MID-TERM TEST & MID-TERM BREAK - SECOND TERM (10/09/2027 - 20/09/2027)</td></tr>
-                <tr style="background:#eff6ff; color:#1e3a8a; font-weight:bold; text-align:left;"><td colspan="12" style="border:1px solid #000; padding:10px 12px; height:42px; font-style:italic;">Here stays Content of Scheme of Work - Second Term, Second Quarter (September - November)</td></tr>
-                <tr style="background:#f1f5f9; color:#0f172a; font-weight:bold; text-align:center;"><td colspan="12" style="border:1px solid #000; padding:10px 12px; height:28px; font-style:italic;">REVISIONS, EXAMINATIONS & SECOND TERM BREAK (15/11/2027 - 03/12/2027)</td></tr>
+                {% for i in range(1, 9) %}
+                <tr><td style="border:1px solid #000; padding:11px;"></td><td style="border:1px solid #000; padding:11px;"></td><td style="border:1px solid #000; padding:11px;"></td><td style="border:1px solid #000; padding:11px;"></td><td style="border:1px solid #000; padding:11px;"></td><td style="border:1px solid #000; padding:11px;"></td><td style="border:1px solid #000; padding:11px;"></td><td style="border:1px solid #000; padding:11px;"></td><td style="border:1px solid #000; padding:11px;"></td><td style="border:1px solid #000; padding:11px;"></td><td style="border:1px solid #000; padding:11px;"></td><td style="border:1px solid #000; padding:11px;"></td></tr>
+                {% endfor %}
             </tbody>
         </table>
     </div>
@@ -610,34 +598,17 @@ document.addEventListener('DOMContentLoaded', filterSchemeSubjects);
             <table style="width:100%; border-collapse:collapse; font-size:12px; min-width:1480px;">
                 <thead style="position:sticky; top:0; z-index:10; background:#0f172a; color:white;">
                     <tr>
-{% set is_sw_s = active_scheme["subject_code"] in ("021", "060") %}
-{% if active_scheme["form_level"] == "Form Four" and is_sw_s %}
-<th style="padding:7px; border:1px solid #334155;">1. Umahiri</th><th style="padding:7px; border:1px solid #334155;">2. Lengo Kuu</th><th style="padding:7px; border:1px solid #334155;">3. Mada Kuu</th><th style="padding:7px; border:1px solid #334155;">4. Mada Ndogo</th><th style="padding:7px; border:1px solid #334155;">5. Mwezi</th><th style="padding:7px; border:1px solid #334155;">6. Wiki</th><th style="padding:7px; border:1px solid #334155;">7. Vipindi</th><th style="padding:7px; border:1px solid #334155;">8. Shughuli za Mwalimu</th><th style="padding:7px; border:1px solid #334155;">9. Shughuli za Mwanafunzi</th><th style="padding:7px; border:1px solid #334155;">10. Zana</th><th style="padding:7px; border:1px solid #334155;">11. Upimaji na Rejea</th><th style="padding:7px; border:1px solid #334155; background:#1e3a8a;">12. Maoni</th>
-{% elif active_scheme["form_level"] == "Form Four" %}
-<th style="padding:7px; border:1px solid #334155;">1. Competence</th><th style="padding:7px; border:1px solid #334155;">2. General Objectives</th><th style="padding:7px; border:1px solid #334155;">3. Main Topic</th><th style="padding:7px; border:1px solid #334155;">4. Sub-Topic</th><th style="padding:7px; border:1px solid #334155;">5. Month</th><th style="padding:7px; border:1px solid #334155;">6. Week</th><th style="padding:7px; border:1px solid #334155;">7. Periods</th><th style="padding:7px; border:1px solid #334155;">8. Teaching Activities</th><th style="padding:7px; border:1px solid #334155;">9. Learning Activities</th><th style="padding:7px; border:1px solid #334155;">10. Teaching Aids</th><th style="padding:7px; border:1px solid #334155;">11. Assessment & Ref.</th><th style="padding:7px; border:1px solid #334155; background:#1e3a8a;">12. Remarks</th>
-{% elif is_sw_s %}
-<th style="padding:7px; border:1px solid #334155;">1. Umahiri Mkuu</th><th style="padding:7px; border:1px solid #334155;">2. Umahiri Mahususi</th><th style="padding:7px; border:1px solid #334155;">3. Shughuli Kuu za Ujifunzaji</th><th style="padding:7px; border:1px solid #334155;">4. Shughuli Mahususi</th><th style="padding:7px; border:1px solid #334155;">5. Mwezi</th><th style="padding:7px; border:1px solid #334155;">6. Wiki</th><th style="padding:7px; border:1px solid #334155;">7. Vipindi</th><th style="padding:7px; border:1px solid #334155;">8. Mbinu</th><th style="padding:7px; border:1px solid #334155;">9. Zana</th><th style="padding:7px; border:1px solid #334155;">10. Upimaji</th><th style="padding:7px; border:1px solid #334155;">11. Rejea</th><th style="padding:7px; border:1px solid #334155; background:#1e3a8a;">12. Maoni</th>
-{% else %}
-<th style="padding:7px; border:1px solid #334155;">1. Main Competences</th><th style="padding:7px; border:1px solid #334155;">2. Specific Competences</th><th style="padding:7px; border:1px solid #334155;">3. Main Learning Activities</th><th style="padding:7px; border:1px solid #334155;">4. Specific Learning Activities</th><th style="padding:7px; border:1px solid #334155;">5. Month</th><th style="padding:7px; border:1px solid #334155;">6. Week</th><th style="padding:7px; border:1px solid #334155;">7. Periods</th><th style="padding:7px; border:1px solid #334155;">8. T/L Methods</th><th style="padding:7px; border:1px solid #334155;">9. T/L Resources</th><th style="padding:7px; border:1px solid #334155;">10. Assessment Tools</th><th style="padding:7px; border:1px solid #334155;">11. References</th><th style="padding:7px; border:1px solid #334155; background:#1e3a8a;">12. Remarks</th>
-{% endif %}
-</tr>
+                         {% if active_scheme['form_level'] == 'Form Four' %}
+                        <th style="padding:7px; border:1px solid #334155;">1. Competence</th><th style="padding:7px; border:1px solid #334155;">2. General Objectives</th><th style="padding:7px; border:1px solid #334155;">3. Main Topic</th><th style="padding:7px; border:1px solid #334155;">4. Sub-Topic</th>
+                        {% else %}
+                        <th style="padding:7px; border:1px solid #334155;">1. Main Competences</th><th style="padding:7px; border:1px solid #334155;">2. Specific Competences</th><th style="padding:7px; border:1px solid #334155;">3. Main Learning Activities</th><th style="padding:7px; border:1px solid #334155;">4. Specific Learning Activities</th>
+                        {% endif %}
+                        <th style="padding:7px; border:1px solid #334155;">5. Month</th><th style="padding:7px; border:1px solid #334155;">6. Week</th><th style="padding:7px; border:1px solid #334155;">7. Periods</th><th style="padding:7px; border:1px solid #334155;">8. T/L Methods</th><th style="padding:7px; border:1px solid #334155;">9. T/L Resources</th><th style="padding:7px; border:1px solid #334155;">10. Assessment Tools</th><th style="padding:7px; border:1px solid #334155;">11. References</th><th style="padding:7px; border:1px solid #334155; background:#1e3a8a;">12. Remarks</th>
+                  
+				   </tr>
                 </thead>
                 <tbody>
                     {% for r in scheme_rows %}
-                    {% if not r["specific_competence"] and not r["specific_activities"] %}
-                    {% set is_q_hdr = ("CONTENT OF SCHEME" in (r["main_competence"] or "") or "MAUDHUI YA AZIMIO" in (r["main_competence"] or "")) %}
-                    <tr style="background:{{ "#dbeafe" if is_q_hdr else "#fef3c7" }};">
-                        <td colspan="12" style="padding:7px 10px; border:1px solid #94a3b8;">
-                            <input type="hidden" name="row_ids" value="{{ r["id"] }}"><input type="hidden" name="sc_{{ r["id"] }}" value=""><input type="hidden" name="ta_{{ r["id"] }}" value=""><input type="hidden" name="la_{{ r["id"] }}" value=""><input type="hidden" name="sa_{{ r["id"] }}" value=""><input type="hidden" name="pd_{{ r["id"] }}" value="0"><input type="hidden" name="mt_{{ r["id"] }}" value=""><input type="hidden" name="rs_{{ r["id"] }}" value=""><input type="hidden" name="as_{{ r["id"] }}" value=""><input type="hidden" name="rf_{{ r["id"] }}" value=""><input type="hidden" name="rm_{{ r["id"] }}" value="">
-                            <div style="display:flex; gap:8px; align-items:center; flex-wrap:wrap;">
-                                <span style="font-size:11px; font-weight:800; color:{{ "#1e3a8a" if is_q_hdr else "#92400e" }};">{{ "GAWIO LA MAUDHUI:" if is_q_hdr else "LIKIZO / MTIHANI (Hariri Tarehe/Wiki):" }}</span>
-                                <input type="text" name="mc_{{ r["id"] }}" value="{{ r["main_competence"] }}" {% if is_sc_locked %}readonly{% endif %} style="flex:1; min-width:320px; font-weight:700; padding:5px 8px; border:1px solid #94a3b8; border-radius:6px; background:#ffffff; color:#0f172a;">
-                                <input type="text" name="mo_{{ r["id"] }}" value="{{ r["month_name"] }}" {% if is_sc_locked %}readonly{% endif %} placeholder="Mwezi" style="width:110px; padding:5px 7px; border:1px solid #94a3b8; border-radius:6px; background:#ffffff;">
-                                <input type="text" name="wk_{{ r["id"] }}" value="{{ r["week_no"] }}" {% if is_sc_locked %}readonly{% endif %} placeholder="Wiki" style="width:95px; padding:5px 7px; border:1px solid #94a3b8; border-radius:6px; background:#ffffff;">
-                            </div>
-                        </td>
-                    </tr>
-                    {% else %}
                     <tr>
                         <input type="hidden" name="row_ids" value="{{ r['id'] }}"><input type="hidden" name="la_{{ r['id'] }}" value="{{ r['learning_activities'] }}">
                         <td style="padding:4px; border:1px solid #cbd5e1;"><textarea name="mc_{{ r['id'] }}" rows="3" {% if is_sc_locked %}readonly{% endif %} class="inp">{{ r['main_competence'] }}</textarea></td>
@@ -656,8 +627,7 @@ document.addEventListener('DOMContentLoaded', filterSchemeSubjects);
                             <textarea name="remarks_{{ r['id'] }}" rows="3" placeholder="{{ 'Imehifadhiwa (Imefungwa)' if rem_locked else 'Jaza baada ya kufundisha...' }}" {% if rem_locked %}readonly{% endif %} class="inp" style="background:{{ '#f1f5f9' if rem_locked else '#fffbeb' }}; border-color:{{ '#94a3b8' if rem_locked else '#f59e0b' }}; {{ 'color:#334155; cursor:not-allowed;' if rem_locked else '' }}">{{ r['remarks'] }}</textarea>
                         </td>
 					</tr>
-					{% endif %}
-					{% endfor %}
+                    {% endfor %}
                 </tbody>
             </table>
         </div>
@@ -741,23 +711,18 @@ document.addEventListener('DOMContentLoaded', filterSchemeSubjects);
     {% if edit_rem_s3 %}<form method="POST" action="{{ url_for('teachers_activity', tab='tab1', slide=3, scheme_id=active_scheme['id']) }}"><input type="hidden" name="action" value="save_scheme_rows"><input type="hidden" name="current_tab" value="tab1"><input type="hidden" name="current_slide" value="3"><input type="hidden" name="scheme_id" value="{{ active_scheme['id'] }}"><div class="no-print" style="background:#fef3c7; border:1.5px solid #d97706; padding:8px 12px; border-radius:8px; margin-bottom:8px; display:flex; justify-content:space-between; align-items:center;"><span style="font-size:12px; font-weight:bold; color:#92400e;">Jaza safu tupu za REMARKS kisha ubofye Save (Zilizokwisha hifadhiwa zimefungwa):</span><button type="submit" style="background:#16a34a; color:white; border:none; padding:7px 16px; border-radius:7px; font-weight:bold; cursor:pointer;">Save Remarks</button></div>{% endif %}
     <table id="schemePrintTable" style="width:100%; min-height:152mm; border-collapse:collapse; font-size:11px; line-height:1.35;">
         <thead><tr>
-{% set is_sw_p = active_scheme["subject_code"] in ("021", "060") %}
-{% if active_scheme["form_level"] == "Form Four" and is_sw_p %}
-<th style="border:1px solid #000; padding:6px;">Umahiri</th><th style="border:1px solid #000; padding:6px;">Lengo Kuu</th><th style="border:1px solid #000; padding:6px;">Mada Kuu</th><th style="border:1px solid #000; padding:6px;">Mada Ndogo</th><th style="border:1px solid #000; padding:6px;">Mwezi</th><th style="border:1px solid #000; padding:6px;">Wiki</th><th style="border:1px solid #000; padding:6px;">Vipindi</th><th style="border:1px solid #000; padding:6px;">Shughuli za Mwalimu</th><th style="border:1px solid #000; padding:6px;">Shughuli za Mwanafunzi</th><th style="border:1px solid #000; padding:6px;">Zana</th><th style="border:1px solid #000; padding:6px;">Upimaji na Rejea</th><th style="border:1px solid #000; padding:6px;">Maoni</th>
-{% elif active_scheme["form_level"] == "Form Four" %}
-<th style="border:1px solid #000; padding:6px;">Competence</th><th style="border:1px solid #000; padding:6px;">General Objectives</th><th style="border:1px solid #000; padding:6px;">Main Topic</th><th style="border:1px solid #000; padding:6px;">Sub-Topic</th><th style="border:1px solid #000; padding:6px;">Month</th><th style="border:1px solid #000; padding:6px;">Week</th><th style="border:1px solid #000; padding:6px;">Periods</th><th style="border:1px solid #000; padding:6px;">Teaching Activities</th><th style="border:1px solid #000; padding:6px;">Learning Activities</th><th style="border:1px solid #000; padding:6px;">Teaching Aids</th><th style="border:1px solid #000; padding:6px;">Assessment & Ref.</th><th style="border:1px solid #000; padding:6px;">Remarks</th>
-{% elif is_sw_p %}
-<th style="border:1px solid #000; padding:6px;">Umahiri Mkuu</th><th style="border:1px solid #000; padding:6px;">Umahiri Mahususi</th><th style="border:1px solid #000; padding:6px;">Shughuli Kuu za Ujifunzaji</th><th style="border:1px solid #000; padding:6px;">Shughuli Mahususi</th><th style="border:1px solid #000; padding:6px;">Mwezi</th><th style="border:1px solid #000; padding:6px;">Wiki</th><th style="border:1px solid #000; padding:6px;">Vipindi</th><th style="border:1px solid #000; padding:6px;">Mbinu</th><th style="border:1px solid #000; padding:6px;">Zana</th><th style="border:1px solid #000; padding:6px;">Upimaji</th><th style="border:1px solid #000; padding:6px;">Rejea</th><th style="border:1px solid #000; padding:6px;">Maoni</th>
-{% else %}
-<th style="border:1px solid #000; padding:6px;">Main Comp.</th><th style="border:1px solid #000; padding:6px;">Specific Comp.</th><th style="border:1px solid #000; padding:6px;">Main Learning Act.</th><th style="border:1px solid #000; padding:6px;">Specific Learning Act.</th><th style="border:1px solid #000; padding:6px;">Month</th><th style="border:1px solid #000; padding:6px;">Week</th><th style="border:1px solid #000; padding:6px;">Pds</th><th style="border:1px solid #000; padding:6px;">Methods</th><th style="border:1px solid #000; padding:6px;">Resources</th><th style="border:1px solid #000; padding:6px;">Assessment</th><th style="border:1px solid #000; padding:6px;">References</th><th style="border:1px solid #000; padding:6px;">Remarks</th>
-{% endif %}
-</tr></thead>
+            {% if active_scheme['form_level'] == 'Form Four' %}
+            <th style="border:1px solid #000; padding:6px;">Competence</th><th style="border:1px solid #000; padding:6px;">General Objectives</th><th style="border:1px solid #000; padding:6px;">Main Topic</th><th style="border:1px solid #000; padding:6px;">Sub-Topic</th>
+            {% else %}
+            <th style="border:1px solid #000; padding:6px;">Main Comp.</th><th style="border:1px solid #000; padding:6px;">Specific Comp.</th><th style="border:1px solid #000; padding:6px;">Main Learning Act.</th><th style="border:1px solid #000; padding:6px;">Specific Learning Act.</th>
+            {% endif %}
+            <th style="border:1px solid #000; padding:6px;">Month</th><th style="border:1px solid #000; padding:6px;">Week</th><th style="border:1px solid #000; padding:6px;">Pds</th><th style="border:1px solid #000; padding:6px;">Methods</th><th style="border:1px solid #000; padding:6px;">Resources</th><th style="border:1px solid #000; padding:6px;">Assessment</th><th style="border:1px solid #000; padding:6px;">References</th><th style="border:1px solid #000; padding:6px;">Remarks</th>
+        </tr></thead>
         <tbody>
             {% for r in scheme_rows %}
             {% if not r['specific_competence'] and not r['specific_activities'] %}
-            {% set is_q_p = ("CONTENT OF SCHEME" in (r["main_competence"] or "") or "MAUDHUI YA AZIMIO" in (r["main_competence"] or "")) %}
-            <tr style="background:{{ "#eff6ff" if is_q_p else "#f1f5f9" }}; color:{{ "#1e3a8a" if is_q_p else "#0f172a" }}; font-weight:bold; text-align:{{ "left" if is_q_p else "center" }};">
-                <td colspan="12" style="border:1px solid #000; padding:6px 10px; letter-spacing:0.4px;">{{ r['main_competence'] }}</td>
+            <tr style="background:#f1f5f9; font-weight:bold; text-align:center;">
+                <td colspan="12" style="border:1px solid #000; padding:6px; letter-spacing:0.5px;">{{ r['main_competence'] }}</td>
             </tr>
             {% else %}
             <tr>
@@ -1672,3 +1637,4 @@ document.addEventListener('DOMContentLoaded', function() {
 
 </body>
 </html>
+<script src="/static/pwa_init.js?v=2027"></script>

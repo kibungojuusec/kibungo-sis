@@ -244,8 +244,8 @@
         tbl.querySelectorAll('tbody tr').forEach(tr => {
             tr.setAttribute('data-filtered', tr.textContent.toUpperCase().indexOf(q) > -1 ? '1' : '0');
         });
-        if (tbl.refreshPagination) tbl.refreshPagination();
+        if (window.initUniversalTables) window.initUniversalTables();
     }
-    window.addEventListener('DOMContentLoaded', function() { initTablePagination('teachersTable'); });
+    window.addEventListener('DOMContentLoaded', function() { void(0); });
 </script>
 {% endblock %}

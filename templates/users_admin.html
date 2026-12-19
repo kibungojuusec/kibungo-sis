@@ -54,6 +54,10 @@
                 <label class="role-item"><input type="checkbox" name="roles" value="ADMIN" style="width:auto;"> 🛡️ SYSTEM ADMIN (Users, Backup &amp; Restore ya Shule)</label>
                 {% if 'SUPER_ADMIN' in session.get('role', '').upper() or session.get('username', '').lower() == 'admin' or session.get('user_id') == 1 %}
                 <label class="role-item" style="background:#fef3c7; border:1px solid #d97706; color:#92400e;"><input type="checkbox" name="roles" value="SUPER_ADMIN" style="width:auto;"> 🌐 SUPER_ADMIN (Mmiliki wa Mfumo — Shule Zote)</label>
+                <label class="role-item" style="background:#eff6ff; border:1px solid #2563eb; color:#1e3a8a;"><input type="checkbox" name="roles" value="AEK" style="width:auto;"> AEK (Afisa Elimu Kata - Msingi & Sekondari za Kata Yake)</label>
+                <label class="role-item" style="background:#ecfdf5; border:1px solid #059669; color:#065f46;"><input type="checkbox" name="roles" value="DSEO" style="width:auto;"> DSEO (Afisa Elimu Sekondari Wilaya - Sekondari Pekee)</label>
+                <label class="role-item" style="background:#fdf4ff; border:1px solid #9333ea; color:#6b21a8;"><input type="checkbox" name="roles" value="DPEO" style="width:auto;"> DPEO (Afisa Elimu Msingi Wilaya - Msingi Pekee)</label>
+                <div style="display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-top:8px;grid-column:1/-1;"><input type="text" name="assigned_ward" placeholder="Kata Anayosimamia (Kwa AEK, mf. KIBUNGO JUU)" style="padding:7px;border:1px solid #94a3b8;border-radius:6px;"><input type="text" name="assigned_council" placeholder="Halmashauri/Wilaya (Kwa DSEO/DPEO, mf. MOROGORO DC)" style="padding:7px;border:1px solid #94a3b8;border-radius:6px;"></div>
                 {% endif %}
             </div>
             <button type="submit" class="btn btn-primary" style="width:100%;">+ Unda Akaunti ya Mtumiaji</button>
@@ -83,7 +87,7 @@
                                 {% for t in teachers_list %}<option value="{{ t['id'] }}" {{ 'selected' if u['teacher_id']==t['id'] else '' }}>{{ t['full_name'] }}</option>{% endfor %}
                             </select>
                             <div style="display:flex; flex-wrap:wrap; gap:6px; font-size:11px; margin-bottom:5px;">
-                                {% set role_choices = [('HEAD','Mkuu'),('ACADEMIC','Mtaaluma'),('CLASS_TEACHER','Mwl. Darasa'),('SUBJECT_TEACHER','Mwl. Somo'),('ADMIN','Admin')] %}
+                                {% set role_choices = [('HEAD','Mkuu'),('ACADEMIC','Mtaaluma'),('CLASS_TEACHER','Mwl. Darasa'),('SUBJECT_TEACHER','Mwl. Somo'),('ADMIN','Admin'),('AEK','AEK'),('DSEO','DSEO'),('DPEO','DPEO')] %}
                                 {% if 'SUPER_ADMIN' in session.get('role', '').upper() or session.get('username', '').lower() == 'admin' or session.get('user_id') == 1 %}
                                     {% set role_choices = role_choices + [('SUPER_ADMIN','Super Admin')] %}
                                 {% endif %}

@@ -263,6 +263,14 @@
             <span>📊 Dashboard</span>
             <span class="nav-badge">HOME</span>
         </a>
+
+        {% set u_roles = session.get('role', '').upper() %}
+        {% if 'ADMIN' in u_roles or 'HEAD' in u_roles or 'PRINCIPAL' in u_roles or 'ACADEMIC' in u_roles or 'AEK' in u_roles or 'DSEO' in u_roles or 'DPEO' in u_roles %}
+        {% if 'AEK' in u_roles or 'DSEO' in u_roles or 'DPEO' in u_roles or 'ADMIN' in u_roles %}
+        <a href="/edu_officer" class="{{ 'active' if request.path == '/edu_officer' else '' }}"><span>Portal ya AEK / DSEO / DPEO</span><span class="nav-badge">UKAGUZI</span></a>
+        {% endif %}
+        <a href="/ikama" class="{{ 'active' if request.path == '/ikama' else '' }}"><span>Ikama & Mikondo</span><span class="nav-badge">IKAMA</span></a>
+        {% endif %}
         <!-- MENU KUU YA SAJILI SHULE YENYE SUB-MENU 3 (ADMIN & HEAD PEKEE) -->
         {% set u_roles = session.get('role', '').upper() %}
         {% if 'ADMIN' in u_roles or 'HEAD' in u_roles %}
@@ -525,3 +533,5 @@ window.addEventListener('pageshow', function(event) {
 </body>   
 
 </html>
+
+<script src="/static/pwa_init.js?v=2027"></script>
