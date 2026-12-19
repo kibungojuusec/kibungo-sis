@@ -455,6 +455,10 @@ def register_school_public():
                 employment_type TEXT DEFAULT 'PERMANENT', roles TEXT DEFAULT 'HEADMASTER', status TEXT DEFAULT 'ACTIVE')''')
             conn.commit()
             ensure_teacher_columns(conn)
+            for tc_new in ('studied_subjects', 'form4_index', 'college_university'):
+                try: conn.execute(f"ALTER TABLE teachers ADD COLUMN {tc_new} TEXT DEFAULT ''")
+                except Exception: pass
+            conn.commit()
 
             h_full = head_name or f"MKUU WA SHULE ({s_name})"
             parts_n = [p for p in h_full.split() if p]
@@ -791,6 +795,10 @@ def admitted_students():
         sub_counts[r['student_id']] = r['cnt']
 
     streams = [r['stream'] for r in conn.execute("SELECT DISTINCT stream FROM students WHERE school_id=? AND stream IS NOT NULL ORDER BY stream", (sid,)).fetchall()]
+    for tc_new in ('studied_subjects', 'form4_index', 'college_university'):
+        try: conn.execute(f"ALTER TABLE teachers ADD COLUMN {tc_new} TEXT DEFAULT ''")
+        except Exception: pass
+    conn.commit()
     school = conn.execute("SELECT * FROM schools WHERE id=?", (sid,)).fetchone()
     conn.close()
     return render_template('students.html', school=school, students=students_list,
@@ -2637,16 +2645,16 @@ def teachers():
                 conn.execute('''INSERT INTO teachers (
                                     school_id, first_name, middle_name, last_name, full_name, gender, tsc_no, check_no,
                                     date_of_birth, employment_date, confirmation_date, education_level, salary_scale,
-                                    current_rank, rank_date, phone, work_station, email, nida_no, role_title, status
-                                ) VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,'ACTIVE')''', (sid, *vals))
+                                    current_rank, rank_date, phone, work_station, email, nida_no, role_title, studied_subjects, form4_index, college_university, status
+                                ) VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,'ACTIVE')''', (sid, *vals, request.form.get('studied_subjects','').strip().upper(), request.form.get('form4_index','').strip().upper(), request.form.get('college_university','').strip().upper()))
                 conn.commit()
                 msg = "Mwalimu amesajiliwa kikamilifu!"
             else:
                 conn.execute('''UPDATE teachers SET first_name=?, middle_name=?, last_name=?, full_name=?, gender=?,
                                 tsc_no=?, check_no=?, date_of_birth=?, employment_date=?, confirmation_date=?,
                                 education_level=?, salary_scale=?, current_rank=?, rank_date=?, phone=?,
-                                work_station=?, email=?, nida_no=?, role_title=?, status=?
-                                WHERE id=? AND school_id=?''', (*vals, request.form.get('status', 'ACTIVE'), request.form['teacher_id'], sid))
+                                work_station=?, email=?, nida_no=?, role_title=?, studied_subjects=?, form4_index=?, college_university=?, status=?
+                                WHERE id=? AND school_id=?''', (*vals, request.form.get('studied_subjects','').strip().upper(), request.form.get('form4_index','').strip().upper(), request.form.get('college_university','').strip().upper(), request.form.get('status', 'ACTIVE'), request.form['teacher_id'], sid))
                 conn.commit()
                 msg = "Taarifa zote za mwalimu zimesasishwa!"
             return redirect(url_for('teachers', msg=msg))
@@ -6009,7 +6017,9 @@ def ikama_page():
     ikama_rows = []
     sum_avail, sum_req, sum_short, sum_surp = 0, 0, 0, 0
     for sb in subs:
-        avail = conn.execute('SELECT COUNT(DISTINCT teacher_id) FROM teacher_subjects WHERE school_id=? AND subject_id=?', (sid, sb['id'])).fetchone()[0]
+        sb_nm = (sb['name'] or '').strip().upper(); sb_cd = (sb['code'] or '').strip().upper()
+        all_t_ik = conn.execute("SELECT COALESCE(studied_subjects,'') AS ss FROM teachers WHERE school_id=? AND UPPER(TRIM(COALESCE(status,'ACTIVE')))='ACTIVE'", (sid,)).fetchall()
+        avail = sum(1 for tr in all_t_ik if (sb_nm and sb_nm in tr['ss'].upper()) or (sb_cd and sb_cd in tr['ss'].upper()))
         alloc = conn.execute('SELECT AVG(periods_per_week) FROM timetable_allocations WHERE school_id=? AND subject_id=?', (sid, sb['id'])).fetchone()[0]
         pds_per_cls = int(round(alloc)) if alloc else 5
         wk_pds = max(1, tot_req_streams) * pds_per_cls if tot_students_all > 0 else pds_per_cls
