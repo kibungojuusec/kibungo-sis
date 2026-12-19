@@ -67,7 +67,7 @@
             <tr>
                 <th style="width:32px;"><input type="checkbox" onclick="document.querySelectorAll('.tch-cb').forEach(c=>c.checked=this.checked); updateTchButtons();"></th>
                 <th>S/N</th><th>Jina Kamili</th><th>Jinsi</th><th>TSC Na</th><th>Check Namba</th>
-                <th>Elimu</th><th>Ngazi / Cheo</th><th>Namba ya Simu</th><th>Barua Pepe</th>
+                <th>Elimu</th><th>Ngazi / Cheo</th><th>Namba ya Simu</th><th>Masomo Aliyosomea</th><th>Index ya Form IV</th><th>Chuo cha Elimu ya Juu</th><th>Barua Pepe</th>
             </tr>
         </thead>
         <tbody>
@@ -75,7 +75,7 @@
             <tr>
                 <td>
                     <input type="checkbox" value="{{ t['id'] }}" class="tch-cb" onchange="updateTchButtons()"
-                        data-tch='{{ {"id": t["id"], "fn": t["first_name"], "mn": t["middle_name"], "ln": t["last_name"], "gen": t["gender"], "tsc": t["tsc_no"], "chk": t["check_no"], "dob": t["date_of_birth"], "emp": t["employment_date"], "conf": t["confirmation_date"], "edu": t["education_level"], "sal": t["salary_scale"], "rank": t["current_rank"], "rdt": t["rank_date"], "phn": t["phone"], "ws": t["work_station"], "eml": t["email"], "nida": t["nida_no"], "st": t["status"]} | tojson | safe }}'>
+                        data-tch='{{ {"id": t["id"], "fn": t["first_name"], "mn": t["middle_name"], "ln": t["last_name"], "gen": t["gender"], "tsc": t["tsc_no"], "chk": t["check_no"], "dob": t["date_of_birth"], "emp": t["employment_date"], "conf": t["confirmation_date"], "edu": t["education_level"], "sal": t["salary_scale"], "rank": t["current_rank"], "rdt": t["rank_date"], "phn": t["phone"], "ws": t["work_station"], "eml": t["email"], "nida": t["nida_no"], "st": t["status"], "sub_st": t["studied_subjects"] or "", "f4_idx": t["form4_index"] or "", "uni": t["college_university"] or ""} | tojson | safe }}'>
                 </td>
                 <td>{{ loop.index }}</td>
                 <td>
@@ -95,7 +95,7 @@
                 <td>{{ t['education_level'] or '-' }}</td>
                 <td>{{ t['salary_scale'] or '-' }} <small>({{ t['current_rank'] or '-' }})</small></td>
                 <td>{{ t['phone'] or '-' }}</td>
-                <td><small>{{ t['email'] or '-' }}</small></td>
+                <td><strong style="color:#1e3a8a;">{{ t['studied_subjects'] or '-' }}</strong></td><td>{{ t['form4_index'] or '-' }}</td><td>{{ t['college_university'] or '-' }}</td><td><small>{{ t['email'] or '-' }}</small></td>
             </tr>
             {% endfor %}
         </tbody>
@@ -138,6 +138,12 @@
             <div class="form-grid-3">
                 <div class="form-group"><label>Barua Pepe (Email)</label><input type="email" name="email" placeholder="jina@gmail.com"></div>
                 <div class="form-group" style="grid-column: span 2;"><label>Namba ya NIDA</label><input type="text" name="nida_no" placeholder="19791206-51109-00001-20"></div>
+            </div>
+
+            <div class="form-grid-3">
+                <div class="form-group"><label>Masomo Aliyosomea *</label><input type="text" name="studied_subjects" placeholder="Mfano: PHYSICS, MATHEMATICS"></div>
+                <div class="form-group"><label>Index ya Form IV</label><input type="text" name="form4_index" placeholder="Mfano: S.1234/0045/2014"></div>
+                <div class="form-group"><label>Chuo cha Elimu ya Juu</label><input type="text" name="college_university" placeholder="Mfano: UDSM, DUCE, MUCE, UDOM"></div>
             </div>
             <button type="submit" class="btn btn-primary" style="width:100%; justify-content:center; padding:10px; margin-top:6px;">💾 Hifadhi Mwalimu</button>
         </form>
@@ -183,6 +189,12 @@
                 <div class="form-group"><label>Namba ya NIDA</label><input type="text" name="nida_no" id="et_nida"></div>
                 <div class="form-group"><label>Hali (Status)</label><select name="status" id="et_st"><option value="ACTIVE">ACTIVE</option><option value="TRANSFERRED">AMEHAMA</option><option value="RETIRED">AMESTAAFU</option></select></div>
             </div>
+
+            <div class="form-grid-3">
+                <div class="form-group"><label>Masomo Aliyosomea</label><input type="text" name="studied_subjects" id="et_sub_st"></div>
+                <div class="form-group"><label>Index ya Form IV</label><input type="text" name="form4_index" id="et_f4_idx"></div>
+                <div class="form-group"><label>Chuo cha Elimu ya Juu</label><input type="text" name="college_university" id="et_uni"></div>
+            </div>
             <button type="submit" class="btn btn-warning" style="width:100%; justify-content:center; padding:10px; margin-top:6px;">💾 Hifadhi Mabadiliko Yote</button>
         </form>
     </div>
@@ -223,7 +235,7 @@
         document.getElementById('et_sal').value = d.sal; document.getElementById('et_rank').value = d.rank;
         document.getElementById('et_rdt').value = d.rdt; document.getElementById('et_phn').value = d.phn;
         document.getElementById('et_ws').value = d.ws; document.getElementById('et_eml').value = d.eml;
-        document.getElementById('et_nida').value = d.nida; document.getElementById('et_st').value = d.st || 'ACTIVE';
+        document.getElementById('et_nida').value = d.nida; document.getElementById('et_st').value = d.st || 'ACTIVE'; document.getElementById('et_sub_st').value = d.sub_st || ''; document.getElementById('et_f4_idx').value = d.f4_idx || ''; document.getElementById('et_uni').value = d.uni || '';
         openModal('editTeacherModal');
     }
     function confirmDeleteTeachers() {
