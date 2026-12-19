@@ -272,7 +272,14 @@
                 </td>
                     <td style="padding:7px; display:flex; gap:5px; flex-wrap:wrap;">
                         <a href="{{ url_for('teachers_activity', tab='tab1', slide=3, scheme_id=sc['id']) }}" class="nav-btn" style="padding:4px 9px; font-size:11px; background:#0284c7; color:white;">👁️ View</a>
-                        {% set can_del_sc = is_admin or (work_mode=='teacher' and sc['status'] in ('DRAFT','RETURNED') and sc['teacher_id']==session.get('user_id')) or (work_mode=='leader' and is_head_or_admin and sc['status']=='SUBMITTED_HEAD') %}
+                        {% if sc['status']=='APPROVED' and sc['unlock_requested']==2 %}<span style="padding:3px 7px; border-radius:5px; font-size:10.5px; font-weight:bold; background:#fef3c7; color:#92400e; border:1px solid #f59e0b;">🔔 Ameomba Kufutiwa</span>{% endif %}
+                        {% if work_mode=='teacher' and sc['status']=='APPROVED' and sc['teacher_id']==session.get('user_id') and sc['unlock_requested']!=2 %}
+                        <form method="POST" action="{{ url_for('teachers_activity', tab='launcher') }}" onsubmit="return confirm('Je, unataka kutuma ombi kwa Mkuu wa Shule akufutie Scheme hii iliyoidhinishwa?')" style="margin:0;">
+                            <input type="hidden" name="action" value="request_scheme_delete"><input type="hidden" name="current_tab" value="launcher"><input type="hidden" name="scheme_id" value="{{ sc['id'] }}">
+                            <button type="submit" style="background:#d97706; color:white; border:none; border-radius:5px; padding:4px 8px; font-size:11px; font-weight:bold; cursor:pointer;">🔔 Omba Kufutiwa</button>
+                        </form>
+                        {% endif %}
+                        {% set can_del_sc = is_admin or (work_mode=='teacher' and sc['status'] in ('DRAFT','RETURNED') and sc['teacher_id']==session.get('user_id')) or (work_mode=='leader' and is_head_or_admin and sc['status'] in ('SUBMITTED_HEAD','APPROVED')) %}
                         {% if can_del_sc %}
                         <form method="POST" action="{{ url_for('teachers_activity', tab='launcher') }}" onsubmit="return confirm('Una uhakika unataka kufuta Scheme of Work hii?')" style="margin:0;">
                             <input type="hidden" name="action" value="delete_teacher_doc"><input type="hidden" name="current_tab" value="launcher"><input type="hidden" name="doc_type" value="scheme"><input type="hidden" name="doc_id" value="{{ sc['id'] }}">
