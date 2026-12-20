@@ -6014,20 +6014,68 @@ def ikama_page():
         tot_cur_streams += cur_strms
         tot_students_all += tot
     subs = conn.execute('SELECT * FROM subjects WHERE school_id=? ORDER BY code ASC', (sid,)).fetchall()
-    ikama_rows = []
-    sum_avail, sum_req, sum_short, sum_surp = 0, 0, 0, 0
+    all_t_ik = conn.execute("SELECT COALESCE(studied_subjects,'') AS ss FROM teachers WHERE school_id=? AND UPPER(TRIM(COALESCE(status,'ACTIVE')))='ACTIVE'", (sid,)).fetchall()
+    import re, difflib
+    grouped_subs = {}
     for sb in subs:
-        sb_nm = (sb['name'] or '').strip().upper(); sb_cd = (sb['code'] or '').strip().upper()
-        all_t_ik = conn.execute("SELECT COALESCE(studied_subjects,'') AS ss FROM teachers WHERE school_id=? AND UPPER(TRIM(COALESCE(status,'ACTIVE')))='ACTIVE'", (sid,)).fetchall()
-        avail = sum(1 for tr in all_t_ik if (sb_nm and sb_nm in tr['ss'].upper()) or (sb_cd and sb_cd in tr['ss'].upper()))
+        sb_nm_raw = (sb['name'] or '').strip().upper()
+        sb_cd_raw = (sb['code'] or '').strip().upper()
+        is_math = ('MATHEMATICS' in sb_nm_raw)
+        is_eng = (sb_nm_raw in ('ENGLISH', 'ENGLISH LANGUAGE'))
+        g_key = 'MATHEMATICS' if is_math else ('ENGLISH' if is_eng else sb_nm_raw)
+        g_name = 'MATHEMATICS' if is_math else ('ENGLISH' if is_eng else sb['name'])
+        g_code = '041' if is_math else ('022' if is_eng else sb['code'])
         alloc = conn.execute('SELECT AVG(periods_per_week) FROM timetable_allocations WHERE school_id=? AND subject_id=?', (sid, sb['id'])).fetchone()[0]
         pds_per_cls = int(round(alloc)) if alloc else 5
         wk_pds = max(1, tot_req_streams) * pds_per_cls if tot_students_all > 0 else pds_per_cls
-        req_t = math.ceil(wk_pds / std_pds) if tot_students_all > 0 else 1
-        shortage = max(0, req_t - avail)
-        surplus = max(0, avail - req_t)
-        ikama_rows.append({'code': sb['code'], 'name': sb['name'], 'wk_pds': wk_pds, 'avail': avail, 'req': req_t, 'shortage': shortage, 'surplus': surplus})
+        if g_key not in grouped_subs:
+            grouped_subs[g_key] = {'code': g_code, 'name': g_name, 'codes': {sb_cd_raw}, 'wk_pds': wk_pds, 'unreg': False}
+        else:
+            grouped_subs[g_key]['wk_pds'] += wk_pds
+            grouped_subs[g_key]['codes'].add(sb_cd_raw)
+    tie_canon = {'BIOLOGY','CHEMISTRY','PHYSICS','MATHEMATICS','GEOGRAPHY','HISTORY','CIVICS','KISWAHILI','ENGLISH','LITERATURE IN ENGLISH','HISTORIA YA TANZANIA NA MAADILI','BUSINESS STUDIES','BOOK KEEPING','COMMERCE','AGRICULTURE','COMPUTER SCIENCE','INFORMATION AND COMPUTER STUDIES','BIBLE KNOWLEDGE','ISLAMIC KNOWLEDGE','FRENCH','ARABIC','PHYSICAL EDUCATION','FINE ART','MUSIC','ECONOMICS','GENERAL STUDIES','ADVANCED MATHEMATICS','BASIC APPLIED MATHEMATICS'} | set(grouped_subs.keys())
+    abbr_map = {'BIOS':'BIOLOGY','CHEM':'CHEMISTRY','PHYS':'PHYSICS','MATH':'MATHEMATICS','MATHS':'MATHEMATICS','GEOG':'GEOGRAPHY','HIST':'HISTORY','KISW':'KISWAHILI','ENG':'ENGLISH','ENGLISH LANGUAGE':'ENGLISH','ICS':'INFORMATION AND COMPUTER STUDIES','BOOKKEEPING':'BOOK KEEPING'}
+    def norm_sub_tok(raw_t):
+        u = raw_t.strip().upper()
+        if 'MATHEMATICS' in u or u in ('MATH','MATHS'): return 'MATHEMATICS'
+        if u in abbr_map: return abbr_map[u]
+        best_c, best_r = u, 0.0
+        for c in tie_canon:
+            r = difflib.SequenceMatcher(None, u, c).ratio()
+            if r > best_r: best_c, best_r = c, r
+        return best_c if best_r >= 0.85 else u
+    t_parsed = []
+    for tr in all_t_ik:
+        raw_toks = [x.strip().upper() for x in re.split(r'[,/&;]+|\bAND\b', tr['ss'].upper()) if x.strip()]
+        norm_toks = []
+        for tk in raw_toks:
+            tk_n = norm_sub_tok(tk)
+            if tk_n not in norm_toks: norm_toks.append(tk_n)
+            matched_reg = (tk_n in grouped_subs) or any(tk_n in g['codes'] or difflib.SequenceMatcher(None, tk_n, gk).ratio() >= 0.85 for gk, g in grouped_subs.items())
+            if not matched_reg and tk_n:
+                grouped_subs[tk_n] = {'code': 'ZIADA', 'name': f"{tk_n} (Halijasajiliwa Shuleni)", 'codes': set(), 'wk_pds': 0, 'unreg': True}
+        w_t = 1.0 if len(norm_toks) == 1 else (0.5 if len(norm_toks) == 2 else (round(1.0/len(norm_toks), 2) if norm_toks else 0.0))
+        t_parsed.append((norm_toks, w_t))
+    fmt_n = lambda v: int(v) if float(v) == int(v) else round(float(v), 1)
+    ikama_rows = []
+    sum_avail, sum_req, sum_short, sum_surp = 0.0, 0, 0.0, 0.0
+    for g_key, g_info in grouped_subs.items():
+        avail = 0.0
+        for norm_toks, w_t in t_parsed:
+            if g_key in ('MATHEMATICS', 'ENGLISH'):
+                if g_key in norm_toks or any(c in norm_toks for c in g_info['codes'] if c): avail += w_t
+            else:
+                if any(g_key == tk or (tk in g_info['codes'] and tk) or difflib.SequenceMatcher(None, g_key, tk).ratio() >= 0.85 for tk in norm_toks): avail += w_t
+        if g_info.get('unreg'):
+            req_t = 0
+        else:
+            raw_req = (g_info['wk_pds'] / float(std_pds)) if (tot_students_all > 0 and std_pds > 0) else 1.0
+            req_t = int(math.floor(raw_req + 0.5))
+        shortage = max(0.0, req_t - avail)
+        surplus = max(0.0, avail - req_t)
+        ikama_rows.append({'code': g_info['code'], 'name': g_info['name'], 'wk_pds': g_info['wk_pds'], 'avail': fmt_n(avail), 'req': req_t, 'shortage': fmt_n(shortage), 'surplus': fmt_n(surplus)})
         sum_avail += avail; sum_req += req_t; sum_short += shortage; sum_surp += surplus
+    sum_avail, sum_short, sum_surp = fmt_n(sum_avail), int(math.floor(sum_short + 0.5)), int(math.floor(sum_surp + 0.5))
     conn.close()
     return render_template('ikama.html', school=school, max_stu=max_stu, std_pds=std_pds, stream_rows=stream_rows, tot_req_streams=tot_req_streams, tot_cur_streams=tot_cur_streams, tot_students_all=tot_students_all, ikama_rows=ikama_rows, sum_avail=sum_avail, sum_req=sum_req, sum_short=sum_short, sum_surp=sum_surp)
 
