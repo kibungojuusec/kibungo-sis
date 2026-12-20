@@ -270,17 +270,28 @@
                     <div style="margin-top:3px; font-size:10px; font-weight:bold; color:{{ '#15803d' if sc['is_customized'] else '#b45309' }};">{{ '✨ Imefanyiwa Maboresho' if sc['is_customized'] else '⚠️ Taarifa za Mfumo Tu' }}</div>
                      {% if sc['rollback_reason'] %}<div style="margin-top:2px; font-size:10.5px; color:#b91c1c; font-weight:bold;">↩️ {{ sc['rollback_reason'] }}</div>{% endif %}
                 </td>
-                    <td style="padding:7px; display:flex; gap:5px; flex-wrap:wrap;">
-                        <a href="{{ url_for('teachers_activity', tab='tab1', slide=3, scheme_id=sc['id']) }}" class="nav-btn" style="padding:4px 9px; font-size:11px; background:#0284c7; color:white;">👁️ View</a>
-                        {% set can_del_sc = is_admin or (work_mode=='teacher' and sc['status'] in ('DRAFT','RETURNED') and sc['teacher_id']==session.get('user_id')) or (work_mode=='leader' and is_head_or_admin and sc['status']=='SUBMITTED_HEAD') %}
+                    <td style="padding:7px; display:flex; gap:6px; flex-wrap:wrap; align-items:center;">
+                        <a href="{{ url_for('teachers_activity', tab='tab1', slide=3, scheme_id=sc['id']) }}" class="nav-btn" style="padding:4px 9px; font-size:11px; background:#0284c7; color:white;">View</a>
+                        {% set can_del_sc = (work_mode=='teacher' and sc['status'] in ('DRAFT','RETURNED') and sc['teacher_id']==session.get('user_id')) or (work_mode=='leader' and is_head_or_admin and (sc['status']=='SUBMITTED_HEAD' or (sc['status']=='APPROVED' and sc['unlock_requested']==2))) %}
+                        {% if work_mode=='leader' and is_head_or_admin and sc['status']=='APPROVED' and sc['unlock_requested']==2 %}<span style="color:#b91c1c; font-size:11px; font-weight:bold;">"Naomba hii ifutwe"</span>{% endif %}
                         {% if can_del_sc %}
-                        <form method="POST" action="{{ url_for('teachers_activity', tab='launcher') }}" onsubmit="return confirm('Una uhakika unataka kufuta Scheme of Work hii?')" style="margin:0;">
+                        <form method="POST" action="{{ url_for('teachers_activity', tab='launcher', wmode=work_mode) }}" onsubmit="return confirm('Una uhakika unataka kufuta Scheme of Work hii?')" style="margin:0;">
                             <input type="hidden" name="action" value="delete_teacher_doc"><input type="hidden" name="current_tab" value="launcher"><input type="hidden" name="doc_type" value="scheme"><input type="hidden" name="doc_id" value="{{ sc['id'] }}">
-                            <button type="submit" style="background:#dc2626; color:white; border:none; border-radius:5px; padding:4px 8px; font-size:11px; cursor:pointer;">🗑️ Futa</button>
+                            <button type="submit" style="background:#dc2626; color:white; border:none; border-radius:5px; padding:4px 8px; font-size:11px; cursor:pointer;">Futa</button>
                         </form>
                         {% endif %}
                         {% if sc['status'] in ('SUBMITTED_HEAD', 'APPROVED') %}
-                        <a href="{{ url_for('teachers_activity', tab='tab1', slide=3, scheme_id=sc['id'], autoprint=1) }}" class="nav-btn" style="padding:4px 9px; font-size:11px; background:#0f172a; color:white;">🖨️ Print</a>
+                        <a href="{{ url_for('teachers_activity', tab='tab1', slide=3, scheme_id=sc['id'], autoprint=1) }}" class="nav-btn" style="padding:4px 9px; font-size:11px; background:#0f172a; color:white;">Print</a>
+                        {% endif %}
+                        {% if work_mode=='teacher' and sc['status']=='APPROVED' and sc['teacher_id']==session.get('user_id') %}
+                            {% if sc['unlock_requested'] == 2 %}
+                            <span style="color:#94a3b8; font-size:11px; padding:4px 4px;">Ombi la kufuta limetumwa</span>
+                            {% else %}
+                            <form method="POST" action="{{ url_for('teachers_activity', tab='launcher', wmode=work_mode) }}" onsubmit="return confirm('Je, unataka kutuma ombi: Naomba hii ifutwe?')" style="margin:0;">
+                                <input type="hidden" name="action" value="request_scheme_delete"><input type="hidden" name="current_tab" value="launcher"><input type="hidden" name="scheme_id" value="{{ sc['id'] }}">
+                                <button type="submit" style="background:none; border:none; color:#94a3b8; font-size:11px; padding:4px 4px; cursor:pointer;">Ombi la kufuta</button>
+                            </form>
+                            {% endif %}
                         {% endif %}
                     </td>
                 </tr>
