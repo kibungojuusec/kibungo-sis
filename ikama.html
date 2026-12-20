@@ -1,0 +1,54 @@
+{% extends "base_layout.html" %}
+{% block title %}Ikama ya Walimu & Mikondo - {{ school["name"] }}{% endblock %}
+{% block content %}
+<div style="background:linear-gradient(135deg,#0f172a,#1e3a8a);color:#fff;padding:18px 22px;border-radius:12px;margin-bottom:16px;display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:10px;">
+  <div><h2 style="margin:0;font-size:19px;">📊 UHALISIA WA IKAMA YA WALIMU & MIKONDO KILA DARASA</h2><p style="margin:4px 0 0;font-size:12.5px;color:#cbd5e1;">Shule: <b>{{ school["name"] }}</b> | Kiwango: <b>{{ max_stu }} Wanafunzi/Mkondo</b> | <b>{{ std_pds }} Vipindi/Mwalimu/Wiki</b></p></div>
+  <button onclick="window.print()" class="no-print" style="background:#16a34a;color:#fff;border:none;padding:9px 16px;border-radius:8px;font-weight:bold;cursor:pointer;">🖨️ Chapisha Ripoti ya Ikama (PDF)</button>
+</div>
+<div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(170px,1fr));gap:12px;margin-bottom:16px;">
+  <div style="background:#fff;border:1px solid #cbd5e1;border-left:5px solid #1e3a8a;border-radius:10px;padding:12px;"><div style="font-size:11.5px;color:#64748b;font-weight:700;">WANAFUNZI WALIOHAI</div><div style="font-size:22px;font-weight:900;color:#0f172a;">{{ tot_students_all }}</div></div>
+  <div style="background:#fff;border:1px solid #cbd5e1;border-left:5px solid #0284c7;border-radius:10px;padding:12px;"><div style="font-size:11.5px;color:#64748b;font-weight:700;">MIKONDO (ILIYOPO / INAYOPASWA)</div><div style="font-size:22px;font-weight:900;color:#0284c7;">{{ tot_cur_streams }} / {{ tot_req_streams }}</div></div>
+  <div style="background:#fff;border:1px solid #cbd5e1;border-left:5px solid #16a34a;border-radius:10px;padding:12px;"><div style="font-size:11.5px;color:#64748b;font-weight:700;">WALIMU WALIOPO (MASOMO)</div><div style="font-size:22px;font-weight:900;color:#16a34a;">{{ sum_avail }}</div></div>
+  <div style="background:#fff;border:1px solid #cbd5e1;border-left:5px solid #dc2626;border-radius:10px;padding:12px;"><div style="font-size:11.5px;color:#64748b;font-weight:700;">PUNGUFU LA WALIMU</div><div style="font-size:22px;font-weight:900;color:#dc2626;">{{ sum_short }}</div></div>
+  <div style="background:#fff;border:1px solid #cbd5e1;border-left:5px solid #d97706;border-radius:10px;padding:12px;"><div style="font-size:11.5px;color:#64748b;font-weight:700;">ZIADA YA WALIMU</div><div style="font-size:22px;font-weight:900;color:#d97706;">{{ sum_surp }}</div></div>
+</div>
+<div style="background:#fff;border:1px solid #cbd5e1;border-radius:12px;padding:16px;margin-bottom:18px;overflow-x:auto;">
+  <h3 style="margin:0 0 10px;color:#1e3a8a;font-size:15px;">1. IDADI YA WANAFUNZI & MIKONDO INAYOPASWA KUWEPO KILA DARASA (Kiwango: {{ max_stu }}/Mkondo)</h3>
+  <table style="width:100%;border-collapse:collapse;font-size:12.5px;">
+    <thead><tr style="background:#1e3a8a;color:#fff;text-align:left;"><th style="padding:8px;">Darasa / Kidato</th><th style="padding:8px;">Mtaala</th><th style="padding:8px;">Wavulana (ME)</th><th style="padding:8px;">Wasichana (KE)</th><th style="padding:8px;">Jumla</th><th style="padding:8px;">Mikondo Iliyopo</th><th style="padding:8px;">Mikondo Inayopaswa</th><th style="padding:8px;">Hali ya Mikondo</th></tr></thead>
+    <tbody>
+      {% for r in stream_rows %}
+      <tr style="border-bottom:1px solid #e2e8f0;">
+        <td style="padding:8px;font-weight:700;">{{ r["form_level"] }}</td>
+        <td style="padding:8px;font-size:11.5px;color:#475569;">{{ r["curr_tag"] }}</td>
+        <td style="padding:8px;">{{ r["boys"] }}</td>
+        <td style="padding:8px;">{{ r["girls"] }}</td>
+        <td style="padding:8px;font-weight:800;">{{ r["total"] }}</td>
+        <td style="padding:8px;font-weight:700;">{{ r["cur_streams"] }}</td>
+        <td style="padding:8px;font-weight:800;color:#0284c7;">{{ r["req_streams"] }}</td>
+        <td style="padding:8px;font-weight:700;color:{{ "#dc2626" if r["diff"]  else "#16a34a" }};">{{ "⚠️ Pungufu ya Mikondo " ~ r["diff"] if r["diff"] > 0 else ("✅ Inatosha" if r["diff"] == 0 else "ℹ️ Ziada ya Mikondo " ~ (-r["diff"])) }}</td>
+      </tr>
+      {% endfor %}
+    </tbody>
+  </table>
+</div>
+<div style="background:#fff;border:1px solid #cbd5e1;border-radius:12px;padding:16px;overflow-x:auto;">
+  <h3 style="margin:0 0 10px;color:#065f46;font-size:15px;">2. IKAMA YA WALIMU KWA KILA SOMO: WALIOPO, MAHITAJI, PUNGUFU & ZIADA (Kiwango: {{ std_pds }} Vipindi/Wiki)</h3>
+  <table style="width:100%;border-collapse:collapse;font-size:12.5px;">
+    <thead><tr style="background:#065f46;color:#fff;text-align:left;"><th style="padding:8px;">Msimbo</th><th style="padding:8px;">Jina la Somo</th><th style="padding:8px;">Vipindi / Wiki</th><th style="padding:8px;">Waliopo</th><th style="padding:8px;">Mahitaji</th><th style="padding:8px;">Pungufu</th><th style="padding:8px;">Ziada</th></tr></thead>
+    <tbody>
+      {% for k in ikama_rows %}
+      <tr style="border-bottom:1px solid #e2e8f0;">
+        <td style="padding:8px;font-weight:700;">{{ k["code"] }}</td>
+        <td style="padding:8px;font-weight:700;">{{ k["name"] }}</td>
+        <td style="padding:8px;">{{ k["wk_pds"] }}</td>
+        <td style="padding:8px;font-weight:800;color:#1e3a8a;">{{ k["avail"] }}</td>
+        <td style="padding:8px;font-weight:800;color:#0f172a;">{{ k["req"] }}</td>
+        <td style="padding:8px;font-weight:800;color:{{ "#dc2626" if k["shortage"]  else "#64748b" }};">{{ k["shortage"] }}</td>
+        <td style="padding:8px;font-weight:800;color:{{ "#d97706" if k["surplus"]  else "#64748b" }};">{{ k["surplus"] }}</td>
+      </tr>
+      {% endfor %}
+    </tbody>
+  </table>
+</div>
+{% endblock %}

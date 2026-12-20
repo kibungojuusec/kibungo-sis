@@ -1,0 +1,186 @@
+<!DOCTYPE html>
+<html lang="sw">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Ingia Kwenye Mfumo | SCHOOL-SIS Tanzania</title>
+    <style>
+        * { box-sizing: border-box; margin: 0; padding: 0; font-family: 'Segoe UI', Tahoma, sans-serif; }
+        body {
+            min-height: 100vh;
+            background: linear-gradient(135deg, #060b19, #0f172a, #1e3a8a);
+            display: flex; align-items: center; justify-content: center;
+            padding: 16px; position: relative; overflow-x: hidden;
+        }
+        /* Landing Page halisi kama Background */
+        .landing-bg-frame {
+            position: fixed; inset: 0; width: 100vw; height: 100vh;
+            border: none; z-index: 0; pointer-events: none;
+            transform: scale(1.02); filter: blur(3px) brightness(0.5);
+        }
+        .landing-bg-overlay {
+            position: fixed; inset: 0; z-index: 1; pointer-events: none;
+            background: radial-gradient(circle at center, rgba(15, 23, 42, 0.3) 0%, rgba(6, 11, 25, 0.82) 100%);
+        }
+
+        .login-shell {
+            position: relative; z-index: 2; width: 100%; max-width: 920px;
+            display: grid; grid-template-columns: 1.05fr 1fr;
+            background: rgba(255, 255, 255, 0.96);
+            backdrop-filter: blur(12px);
+            border-radius: 20px; overflow: hidden;
+            box-shadow: 0 25px 60px rgba(0, 0, 0, 0.6);
+            border: 1px solid rgba(255, 255, 255, 0.3);
+        }
+        @media (max-width: 760px) { .login-shell { grid-template-columns: 1fr; } }
+
+        /* Upande wa Kushoto: Eneo la Picha & Utambulisho wa Pamoja */
+        .brand-panel {
+            background: linear-gradient(155deg, #0f172a 0%, #1e3a8a 62%, #065f46 100%);
+            color: white; padding: 26px;
+            display: flex; flex-direction: column; justify-content: space-between;
+        }
+        .tz-badge {
+            display: inline-block; background: rgba(250, 204, 21, 0.18);
+            border: 1px solid #facc15; color: #fef08a;
+            padding: 4px 12px; border-radius: 999px; font-size: 11px; font-weight: 800;
+        }
+        .photo-slot {
+            width: 100%; height: 215px; margin: 14px 0; border-radius: 14px;
+            overflow: hidden; border: 2px solid rgba(255, 255, 255, 0.35);
+            background: rgba(15, 23, 42, 0.55);
+            display: flex; align-items: center; justify-content: center;
+            box-shadow: 0 10px 25px rgba(0, 0, 0, 0.35);
+        }
+        .photo-slot img { width: 100%; height: 100%; object-fit: cover; display: block; }
+        .photo-fallback { text-align: center; padding: 16px; }
+        .feature-bullets { list-style: none; display: grid; gap: 6px; font-size: 12px; color: #e2e8f0; }
+
+        /* Upande wa Kulia: Fomu ya Kuingia */
+        .box { padding: 28px 26px; display: flex; flex-direction: column; justify-content: center; color: #0f172a; }
+        .box h2 { margin: 0 0 4px 0; color: #0f172a; font-size: 21px; }
+        p.sub { margin: 0 0 16px 0; color: #475569; font-size: 12.5px; }
+        .alert-err { background: #fee2e2; color: #991b1b; padding: 9px 12px; border-radius: 7px; font-size: 12.5px; margin-bottom: 12px; border: 1px solid #fca5a5; font-weight: 600; }
+        .alert-ok { background: #dcfce7; color: #166534; padding: 9px 12px; border-radius: 7px; font-size: 12.5px; margin-bottom: 12px; border: 1px solid #86efac; font-weight: 600; }
+        label { display: block; font-size: 12px; font-weight: bold; color: #1e293b; margin-bottom: 5px; }
+        .inp-wrap { position: relative; margin-bottom: 14px; }
+        input[type="text"], input[type="password"] { width: 100%; padding: 10px 38px 10px 12px; border: 1.5px solid #cbd5e1; border-radius: 8px; font-size: 14px; outline: none; }
+        input:focus { border-color: #0284c7; }
+        .eye-btn { position: absolute; right: 10px; top: 50%; transform: translateY(-50%); background: none; border: none; cursor: pointer; font-size: 17px; color: #475569; padding: 2px; }
+        .login-btn { width: 100%; padding: 11px; border: none; border-radius: 8px; font-size: 14px; font-weight: bold; color: white; cursor: pointer; background: #0f172a; transition: background 0.25s ease; }
+        .login-btn.ready { background: #0284c7; }
+        .nav-links { display: flex; justify-content: space-between; align-items: center; margin-top: 13px; font-size: 12px; }
+        .nav-links a { color: #0284c7; font-weight: bold; text-decoration: none; }
+        .forgot-link { display: block; text-align: center; margin-top: 12px; font-size: 12px; color: #b45309; font-weight: bold; cursor: pointer; background: none; border: none; width: 100%; text-decoration: underline; }
+        .forgot-box { display: none; margin-top: 12px; padding-top: 12px; border-top: 1px dashed #cbd5e1; }
+    </style>
+</head>
+<body>
+    <iframe src="/" class="landing-bg-frame" tabindex="-1" aria-hidden="true"></iframe>
+    <div class="landing-bg-overlay"></div>
+
+    <div class="login-shell">
+        <!-- UPANDE WA PICHA & UTAMBULISHO WA PAMOJA -->
+        <div class="brand-panel">
+            <div>
+                <span class="tz-badge">MFUMO WA PAMOJA WA SHULE NYINGI</span>
+                <h1 style="margin-top:9px; font-size:22px;">SCHOOL-SMS TANZANIA</h1>
+                <p style="font-size:12px; color:#cbd5e1; margin-top:3px;">
+                    Mfumo wa Kisasa wa Taaluma, Matokeo na Usimamizi wa Shule.
+                </p>
+
+                <!-- ENEO MAALUM LA KUWEKA PICHA -->
+                <div class="photo-slot">
+                    <img src="/static/uploads/login_photo.jpg" alt="Picha ya Mfumo"
+                         onerror="this.style.display='none'; document.getElementById('loginPhotoFallback').style.display='block';">
+                    <div id="loginPhotoFallback" class="photo-fallback" style="display:none;">
+                        <div style="font-size:50px; margin-bottom:5px;">🏫🎓</div>
+                        <div style="font-weight:800; font-size:13.5px;">ELIMU BORA KWA TEKNOLOJIA</div>
+                        <div style="font-size:11px; color:#cbd5e1; margin-top:3px;">Weka picha yako: <code>static/uploads/login_photo.jpg</code></div>
+                    </div>
+                </div>
+            </div>
+
+            <ul class="feature-bullets">
+                <li>✅ Uchambuzi wa Matokeo ya NECTA (Division &amp; GPA)</li>
+                <li>✅ TIE Scheme of Work, Lesson Plan &amp; Class Journal</li>
+                <li>✅ Admission Book, Ratiba &amp; Ripoti za Wazazi</li>
+            </ul>
+        </div>
+
+        <!-- UPANDE WA FOMU YA KUINGIA -->
+        <div class="box">
+            <h2>🔐 Ingia Kwenye Akaunti Yako</h2>
+            <p class="sub">Tumia Jina la Mtumiaji (Username) na Neno la Siri la shule yako.</p>
+
+            {% if err %}<div class="alert-err">⚠️ {{ err }}</div>{% endif %}
+            {% if msg %}<div class="alert-ok">✅ {{ msg }}</div>{% endif %}
+
+            <form method="POST" action="/login">
+                <input type="hidden" name="action" value="login">
+                <label>Jina la Mtumiaji (Username):</label>
+                <div class="inp-wrap">
+                    <input type="text" id="uname" name="username" placeholder="Andika Username yako" required oninput="checkInputs()">
+                </div>
+
+                <label>Neno la Siri (Password):</label>
+                <div class="inp-wrap">
+                    <input type="password" id="pwd" name="password" placeholder="Andika Password yako" required oninput="checkInputs()">
+                    <button type="button" class="eye-btn" onclick="togglePwd('pwd', this)" title="Ona / Ficha Neno la Siri">👁️</button>
+                </div>
+
+                <button type="submit" id="loginBtn" class="login-btn">🔒 Ingia Kwenye Mfumo</button>
+            </form>
+
+            <div class="nav-links">
+                <a href="/">🏠 Ukurasa wa Mwanzo</a>
+                <a href="/register_school" style="color:#15803d;">🏫 Sajili Shule Mpya ➔</a>
+            </div>
+
+            <button type="button" class="forgot-link" onclick="toggleForgot()">🔑 Umesahau Neno la Siri? (Forgot Password)</button>
+
+            <div id="forgotBox" class="forgot-box">
+                <form method="POST" action="/login">
+                    <input type="hidden" name="action" value="forgot_password">
+                    <label>Weka Username Yako Ili Kuweka Default Password (1234):</label>
+                    <div class="inp-wrap" style="margin-bottom:8px;">
+                        <input type="text" name="username" placeholder="Mfano: mwl_juma" required>
+                    </div>
+                    <button type="submit" class="login-btn" style="background:#dc2626; padding:9px;">🔄 Weka Default Password (1234)</button>
+                </form>
+            </div>
+        </div>
+    </div>
+
+<script>
+function togglePwd(id, btn) {
+    const inp = document.getElementById(id);
+    if (inp.type === 'password') {
+        inp.type = 'text';
+        btn.textContent = '🙈';
+    } else {
+        inp.type = 'password';
+        btn.textContent = '👁️';
+    }
+}
+function checkInputs() {
+    const u = document.getElementById('uname').value.trim();
+    const p = document.getElementById('pwd').value.trim();
+    const btn = document.getElementById('loginBtn');
+    if (u.length > 0 && p.length > 0) {
+        btn.classList.add('ready');
+    } else {
+        btn.classList.remove('ready');
+    }
+}
+function toggleForgot() {
+    const fb = document.getElementById('forgotBox');
+    fb.style.display = (fb.style.display === 'block') ? 'none' : 'block';
+}
+window.addEventListener('pageshow', function(e) {
+    if (e.persisted) { window.location.reload(); }
+});
+</script>
+<script src="/static/english_polisher.js"></script>
+</body>
+</html>
