@@ -4,14 +4,15 @@
 (function(){
   window.initUniversalTables = function initUniversalTables(){
     var curPath = window.location.pathname;
+    if (/lesson|journal|logbook|log_book|teachers_activity/i.test(curPath)) return;
     var savedPath = sessionStorage.getItem('sis_pg_path');
     if (savedPath !== curPath) { sessionStorage.removeItem('sis_pg_size'); sessionStorage.setItem('sis_pg_path', curPath); }
     var skipIds = ['official-scheme-sheet','official-lp-sheet','official-jb-sheet','official-lb-sheet'];
     document.querySelectorAll('table').forEach(function(tbl){
-      if (skipIds.indexOf(tbl.id) !== -1 || tbl.closest('.print-only') || tbl.dataset.paginated) return;
+      if (skipIds.indexOf(tbl.id) !== -1 || tbl.closest('.print-only') || tbl.dataset.paginated || tbl.classList.contains('no-page') || tbl.closest('td') || tbl.closest('[id^=lsubPane]') || tbl.closest('[id^=lsubPane]') || tbl.parentElement.closest('table')) return;
       var tbody = tbl.querySelector('tbody');
       if (!tbody) return;
-      var rows = Array.prototype.slice.call(tbody.rows);
+      var rows = Array.prototype.slice.call(tbody.rows).filter(function(r){ return !(r.id && r.id.indexOf('det_')===0); });
       if (rows.length < 1) return;
       tbl.dataset.paginated = '1';
       var pageSize = parseInt(sessionStorage.getItem('sis_pg_size') || '30', 10);
@@ -21,7 +22,7 @@
       barTop.className = 'no-print';
       barTop.style.cssText = 'display:flex;flex-wrap:wrap;justify-content:space-between;align-items:center;gap:8px;background:#f8fafc;border:1px solid #cbd5e1;border-radius:10px;padding:8px 12px;margin:8px 0;font-family:Segoe UI,sans-serif;font-size:12px;';
       var barBot = barTop.cloneNode(false);
-      var wrap = tbl.closest('div[style*=overflow]') || tbl;
+      var wrap = tbl;
       wrap.parentNode.insertBefore(barTop, wrap);
       wrap.parentNode.insertBefore(barBot, wrap.nextSibling);
       function render(){
