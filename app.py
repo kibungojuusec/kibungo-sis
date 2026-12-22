@@ -69,8 +69,15 @@ def optimize_database():
             "CREATE INDEX IF NOT EXISTS idx_exams_school_yr ON school_exams(school_id, exam_year, is_locked)",
             "CREATE INDEX IF NOT EXISTS idx_marks_lookup ON exam_marks(school_id, exam_id, subject_id, student_id)",
             "CREATE INDEX IF NOT EXISTS idx_marks_stu ON exam_marks(exam_id, student_id)",
+            "DELETE FROM student_subjects WHERE id NOT IN (SELECT MIN(id) FROM student_subjects GROUP BY student_id, subject_id)",
+            "CREATE UNIQUE INDEX IF NOT EXISTS idx_stusub_unique ON student_subjects(student_id, subject_id)",
+            "CREATE TRIGGER IF NOT EXISTS trg_max10_student_subjects BEFORE INSERT ON student_subjects BEGIN SELECT RAISE(ABORT, 'MAX10_SUBS') WHERE (SELECT COUNT(DISTINCT subject_id) FROM student_subjects WHERE student_id = NEW.student_id) >= 10; END;",
             "CREATE INDEX IF NOT EXISTS idx_stusub_lookup ON student_subjects(student_id, subject_id)",
-            "CREATE INDEX IF NOT EXISTS idx_users_school ON users(school_id, username)"
+            "CREATE INDEX IF NOT EXISTS idx_users_school ON users(school_id, username)",
+            "CREATE INDEX IF NOT EXISTS idx_teachers_school_st ON teachers(school_id, status)",
+            "CREATE INDEX IF NOT EXISTS idx_schemes_school_st ON teacher_schemes(school_id, teacher_id, status)",
+            "CREATE INDEX IF NOT EXISTS idx_scheme_rows_sid ON teacher_scheme_rows(scheme_id)",
+            "CREATE INDEX IF NOT EXISTS idx_tsub_school ON teacher_subjects(school_id, teacher_id)"
         ]:
             try: conn.execute(idx_sql)
             except Exception: pass
@@ -82,6 +89,24 @@ def optimize_database():
 optimize_database()
 
 
+
+@app.after_request
+def compress_gzip_response(response):
+    import gzip
+    if response.status_code < 200 or response.status_code >= 300 or 'Content-Encoding' in response.headers:
+        return response
+    ae = request.headers.get('Accept-Encoding', '')
+    ct = response.headers.get('Content-Type', '')
+    if 'gzip' not in ae.lower() or not any(x in ct for x in ('text/html', 'application/json')):
+        return response
+    raw = response.get_data()
+    if len(raw) < 1024:
+        return response
+    comp = gzip.compress(raw, compresslevel=5)
+    response.set_data(comp)
+    response.headers['Content-Encoding'] = 'gzip'
+    response.headers['Content-Length'] = str(len(comp))
+    return response
 
 def init_advanced_exam_tables():
     try:
@@ -383,7 +408,7 @@ def pwa_sw():
 @app.route('/')
 def landing_page():
     if 'user_id' in session:
-        return redirect(url_for('edu_officer_portal') if any(r in str(u['role']).upper() for r in ('AEK','DSEO','DPEO')) else url_for('dashboard'))
+        return redirect(url_for('edu_officer_portal') if any(r in str(session.get('role', '')).upper() for r in ('AEK','DSEO','DPEO')) else url_for('dashboard'))
     conn = get_db()
     try:
         schools_cnt = conn.execute("SELECT COUNT(*) AS c FROM schools").fetchone()['c']
@@ -591,27 +616,29 @@ def fromjson_filter(val):
 @app.context_processor
 def inject_leadership_notes():
     if 'user_id' not in session or not session.get('school_id'):
-        return dict(global_notes=[], latest_note_id=0)
+        return dict(global_notes=[], latest_note_id=0, allowed_targets=[], can_send_notes=False)
     conn = None
     try:
         conn = get_db()
-        if not getattr(app, '_notes_tbl_ok', False):
-            conn.execute('''CREATE TABLE IF NOT EXISTS leadership_notes (
-                id INTEGER PRIMARY KEY AUTOINCREMENT, school_id INTEGER,
-                author_name TEXT, author_role TEXT, area_topic TEXT,
-                message_text TEXT, created_at TEXT)''')
-            conn.commit()
-            app._notes_tbl_ok = True
-        rows = conn.execute("SELECT * FROM leadership_notes WHERE school_id=? ORDER BY id DESC LIMIT 10", (session['school_id'],)).fetchall()
-        top_id = rows[0]['id'] if rows else 0
-        return dict(global_notes=rows, latest_note_id=top_id)
+        from messaging_engine import load_user_inbox, get_allowed_targets
+        sid, uid = session['school_id'], int(session['user_id'])
+        rl, fn = session.get('role', ''), session.get('full_name') or session.get('username') or ''
+        vis, rk = load_user_inbox(conn, sid, uid, rl, fn)
+        tgts = get_allowed_targets(conn, sid, uid, rl, fn)
+        return dict(global_notes=vis, latest_note_id=(vis[0]['id'] if vis else 0), allowed_targets=tgts, can_send_notes=(rk > 0))
     except Exception:
-        return dict(global_notes=[], latest_note_id=0)
+        return dict(global_notes=[], latest_note_id=0, allowed_targets=[], can_send_notes=False)
     finally:
-        if conn:
-            conn.close()
+        if conn: conn.close()
 
-@app.route('/set_lang/<lang>')
+@app.route('/mark_notes_read', methods=['POST'])
+def mark_notes_read():
+    if 'user_id' in session and session.get('school_id'):
+        conn = get_db()
+        from messaging_engine import record_note_reads
+        record_note_reads(conn, session['school_id'], int(session['user_id']), session.get('role', ''), session.get('full_name') or '')
+        conn.close()
+    return ('', 204)
 def set_lang(lang):
     if lang in ('sw', 'en'):
         session['lang'] = lang
@@ -759,7 +786,6 @@ def check_january_auto_promotion(conn, sid):
 #     upload_sis_pool, admit_from_sis, promote_smart, demote_smart, promote_all, promote_one, demote_one]
 # ==============================================================================
 @app.route('/admitted_students')
-@app.route('/students')
 def admitted_students():
     if 'user_id' not in session:
         return redirect(url_for('login'))
@@ -767,6 +793,7 @@ def admitted_students():
     conn = get_db()
     ensure_student_columns(conn)
 
+    f_year = request.args.get('year', str(datetime.now().year))
     f_form = request.args.get('form', 'ALL')
     f_stream = request.args.get('stream', 'ALL')
     f_status = request.args.get('status', 'ACTIVE')
@@ -774,6 +801,9 @@ def admitted_students():
 
     sql = "SELECT * FROM students WHERE school_id=?"
     params = [sid]
+    if f_year and f_year != 'ALL':
+        sql += " AND CAST(COALESCE(admission_year, 0) AS TEXT)=?"
+        params.append(str(f_year))
     if f_status and f_status != 'ALL':
         sql += " AND UPPER(TRIM(COALESCE(status,'ACTIVE')))=?"
         params.append(f_status.upper())
@@ -1477,7 +1507,7 @@ def admission_book():
                 return redirect(url_for('admission_book', msg=f"✅ MAFANIKIO: Wanafunzi {d_cnt} wamerudishwa hadi {to_form_sel or 'Kidato cha Nyuma'}!"))
             return redirect(url_for('admission_book', msg=f"⚠️ HAKUNA ALIYEBADILIKA: Tayari wapo {to_form_sel} au kidato cha chini."))
 
-    sel_year = request.args.get('year', 'ALL')
+    sel_year = request.args.get('year', str(datetime.now().year))
     sel_form = request.args.get('form', 'ALL')
     query = "SELECT * FROM students WHERE school_id=?"
     params = [sid]
@@ -1946,20 +1976,19 @@ def post_leadership_note():
     u_roles = [r.strip() for r in str(session.get('role', '')).upper().split(',')]
     if not any(r in ('HEAD', 'ADMIN', 'SUPER_ADMIN', 'DEO', 'WEO', 'QA') for r in u_roles):
         return redirect(url_for('dashboard'))
-    conn = get_db()
-    conn.execute('''CREATE TABLE IF NOT EXISTS leadership_notes (
-        id INTEGER PRIMARY KEY AUTOINCREMENT, school_id INTEGER,
-        author_name TEXT, author_role TEXT, area_topic TEXT,
-        message_text TEXT, created_at TEXT)''')
-    topic = request.form.get('area_topic', 'TAALUMA & NIDHAMU').strip().upper()
+    from messaging_engine import ensure_msg_tables, get_allowed_targets
+    ensure_msg_tables(conn)
+    uid = int(session.get('user_id') or 0); rl = session.get('role', ''); fn = session.get('full_name') or session.get('username') or ''
+    allowed = dict(get_allowed_targets(conn, sid, uid, rl, fn))
+    tcode = request.form.get('target_code', 'GRP:ALL').strip()
+    topic = request.form.get('area_topic', 'MAAGIZO & TAALUMA').strip().upper()
     msg_t = request.form.get('message_text', '').strip()
-    if msg_t:
-        conn.execute("INSERT INTO leadership_notes (school_id, author_name, author_role, area_topic, message_text, created_at) VALUES (?,?,?,?,?,?)",
-                     (sid, session.get('full_name') or session.get('username'), session.get('role', ''), topic, msg_t, datetime.now().strftime('%Y-%m-%d %H:%M')))
+    if msg_t and tcode in allowed:
+        rec_id = int(tcode.split(':')[1]) if tcode.startswith('USR:') else 0
+        conn.execute("INSERT INTO leadership_notes (school_id, author_id, author_name, author_role, recipient_id, recipient_name, target_code, area_topic, message_text, created_at) VALUES (?,?,?,?,?,?,?,?,?,?)", (sid, uid, fn, rl, rec_id, allowed[tcode], tcode, topic, msg_t, datetime.now().strftime('%Y-%m-%d %H:%M')))
         conn.commit()
     conn.close()
-    return redirect(url_for('dashboard'))
-
+    return redirect(request.referrer or url_for('dashboard'))
 @app.route('/dashboard')
 def dashboard():
     if 'user_id' not in session:
@@ -2354,7 +2383,10 @@ def school_setup():
                     if new_cmb:
                         conn.execute("UPDATE students SET combination=? WHERE id=? AND school_id=?", (new_cmb, st_id, sid))
                     for sb_id in sub_ids:
-                        conn.execute("INSERT OR IGNORE INTO student_subjects (school_id, student_id, subject_id) VALUES (?, ?, ?)", (sid, st_id, sb_id))
+                        try:
+                            conn.execute("INSERT OR IGNORE INTO student_subjects (school_id, student_id, subject_id) VALUES (?, ?, ?)", (sid, st_id, sb_id))
+                        except Exception:
+                            msg = "⚠️ ZUIO: Mwanafunzi hawezi kusajiliwa zaidi ya masomo 10 (kwa vidato vyote) wala kurudia somo!"
                 conn.commit()
                 msg = f"✅ Wanafunzi {len(s_ids)} wamepangiwa Kidato/Mkondo/Masomo kikamilifu!"
 
@@ -2371,7 +2403,10 @@ def school_setup():
                 for sb_id in rem_subs:
                     conn.execute("DELETE FROM student_subjects WHERE school_id=? AND student_id=? AND subject_id=?", (sid, st_id, sb_id))
                 for sb_id in add_subs:
-                    conn.execute("INSERT OR IGNORE INTO student_subjects (school_id, student_id, subject_id) VALUES (?, ?, ?)", (sid, st_id, sb_id))
+                    try:
+                        conn.execute("INSERT OR IGNORE INTO student_subjects (school_id, student_id, subject_id) VALUES (?, ?, ?)", (sid, st_id, sb_id))
+                    except Exception:
+                        msg = "⚠️ ZUIO: Mwanafunzi hawezi kusajiliwa zaidi ya masomo 10 (kwa vidato vyote) wala kurudia somo!"
             conn.commit()
             msg = f"✅ Masomo ya wanafunzi {len(st_ids)} yamesasishwa!"
 
@@ -2506,7 +2541,9 @@ def students():
     cur_yr = datetime.now().year
 
     msg = request.args.get('msg', '')
-    f_form = request.args.get('form_level', 'ALL')
+    sch_lvl = (school['level'] or 'O-Level') if school else 'O-Level'
+    def_form = 'Darasa la VII' if sch_lvl == 'Primary' else ('Form Six' if sch_lvl == 'A-Level' else 'Form Four')
+    f_form = request.args.get('form_level', def_form)
     f_stream = request.args.get('stream', 'ALL')
     f_gender = request.args.get('gender', 'ALL')
     sort_mode = request.args.get('sort_mode', session.get('stu_sort_mode', 'F_FIRST'))
@@ -2535,17 +2572,20 @@ def students():
             conn.commit()
             return redirect(url_for('students', form_level=f_form, stream=f_stream, msg="Hali ya mwanafunzi imesasishwa!"))
 
-    q = "SELECT s.*, (SELECT COUNT(*) FROM student_subjects ss WHERE ss.student_id=s.id AND ss.school_id=s.school_id) AS sub_cnt FROM students s WHERE s.school_id=? AND UPPER(COALESCE(s.status, 'ACTIVE'))='ACTIVE'"
+    q = "SELECT s.*, COALESCE(NULLIF((SELECT COUNT(DISTINCT ss.subject_id) FROM student_subjects ss WHERE ss.student_id=s.id), 0), NULLIF((SELECT COUNT(DISTINCT m.subject_id) FROM marks m WHERE m.student_id=s.id), 0), (SELECT COUNT(DISTINCT em.subject_id) FROM exam_marks em WHERE em.student_id=s.id), 0) AS sub_cnt FROM students s WHERE s.school_id=? AND UPPER(TRIM(COALESCE(s.status, 'ACTIVE')))='ACTIVE'"
     params = [sid]
-    if f_form and f_form != 'ALL':
-        q += " AND s.form_level=?"
-        params.append(f_form)
-    if f_stream and f_stream != 'ALL':
-        q += " AND s.stream=?"
-        params.append(f_stream)
-    if f_gender and f_gender != 'ALL':
-        q += " AND UPPER(s.gender)=?"
-        params.append(f_gender.upper())
+    if f_form and f_form.strip().upper() != 'ALL':
+        q += " AND TRIM(LOWER(s.form_level))=TRIM(LOWER(?))"
+        params.append(f_form.strip())
+    if f_stream and f_stream.strip().upper() != 'ALL':
+        q += " AND TRIM(UPPER(s.stream))=TRIM(UPPER(?))"
+        params.append(f_stream.strip())
+    if f_gender and f_gender.strip().upper() != 'ALL':
+        g_u = f_gender.strip().upper()
+        if g_u in ('ME', 'M', 'MALE'):
+            q += " AND TRIM(UPPER(s.gender)) IN ('M','ME','MALE')"
+        elif g_u in ('KE', 'F', 'FEMALE'):
+            q += " AND TRIM(UPPER(s.gender)) IN ('F','KE','FEMALE')"
 
     stus = conn.execute(q, params).fetchall()
     if sort_mode == 'F_FIRST':
@@ -2650,13 +2690,15 @@ def teachers():
                 conn.commit()
                 msg = "Mwalimu amesajiliwa kikamilifu!"
             else:
+                _old_t = conn.execute("SELECT full_name FROM teachers WHERE id=? AND school_id=?", (request.form['teacher_id'], sid)).fetchone()
                 conn.execute('''UPDATE teachers SET first_name=?, middle_name=?, last_name=?, full_name=?, gender=?,
                                 tsc_no=?, check_no=?, date_of_birth=?, employment_date=?, confirmation_date=?,
                                 education_level=?, salary_scale=?, current_rank=?, rank_date=?, phone=?,
                                 work_station=?, email=?, nida_no=?, role_title=?, studied_subjects=?, form4_index=?, college_university=?, status=?
                                 WHERE id=? AND school_id=?''', (*vals, request.form.get('studied_subjects','').strip().upper(), request.form.get('form4_index','').strip().upper(), request.form.get('college_university','').strip().upper(), request.form.get('status', 'ACTIVE'), request.form['teacher_id'], sid))
+                if _old_t and (_old_t['full_name'] or '').strip().upper() != vals[3].strip().upper():
+                    [conn.execute(f"UPDATE {tb} SET {cl}=? WHERE school_id=? AND UPPER(TRIM({cl}))=?", (vals[3].strip().upper(), sid, _old_t['full_name'].strip().upper())) for tb,cl in (('users','full_name'),('teacher_schemes','teacher_name'),('teacher_lesson_plans','teacher_name'),('class_journals','teacher_name'),('subject_logbooks','teacher_name'))]
                 conn.commit()
-                msg = "Taarifa zote za mwalimu zimesasishwa!"
             return redirect(url_for('teachers', msg=msg))
 
         elif act == 'bulk_delete_teachers':
@@ -2876,6 +2918,23 @@ def inventory():
     subjects = conn.execute("SELECT * FROM subjects WHERE school_id=? ORDER BY name", (sid,)).fetchall()
     books = conn.execute("SELECT * FROM school_books WHERE school_id=? ORDER BY form_level, subject_name, title", (sid,)).fetchall()
     teachers = conn.execute("SELECT id, full_name FROM teachers WHERE school_id=? ORDER BY full_name", (sid,)).fetchall()
+    my_tr = conn.execute("SELECT id FROM teachers WHERE school_id=? AND UPPER(TRIM(full_name))=?", (sid, (session.get('full_name') or '').strip().upper())).fetchone()
+    my_tid = my_tr['id'] if my_tr else 0
+    ct_r = conn.execute("SELECT form_level, stream FROM class_teachers WHERE school_id=? AND teacher_id=?", (sid, my_tid)).fetchall() if my_tid else []
+    is_mgr = any(r in ('HEAD','MKUU','PRINCIPAL','ADMIN','SUPERADMIN','SUPER_ADMIN','ACADEMIC') for r in u_roles)
+    is_edu = any(r in ('AEK','DSEO','DPEO','DEO','WEO','QA','AFISA') for r in u_roles)
+    tt_scope = 'MGR' if is_mgr else ('EDU' if is_edu else ('CT' if (ct_r or 'CLASS_TEACHER' in u_roles) else 'SUB_TCH'))
+    can_edit_tt = any(r in ('HEAD','MKUU','PRINCIPAL','ADMIN','SUPERADMIN','SUPER_ADMIN') for r in u_roles) or ('ACADEMIC' in u_roles and not int(school['tt_locked'] or 0))
+    if tt_scope == 'SUB_TCH':
+        if view_mode not in ('general', 'teacher'): view_mode = 'general'
+        teachers = [t for t in teachers if t['id'] == my_tid]; sel_tch = str(my_tid)
+    elif tt_scope == 'CT':
+        if view_mode not in ('general', 'class', 'teacher'): view_mode = 'general'
+        ct_fls = set(r['form_level'] for r in ct_r)
+        ct_tids = set(r[0] for r in conn.execute("SELECT DISTINCT teacher_id FROM school_timetable WHERE school_id=? AND form_level IN (%s)" % (','.join('?'*len(ct_fls)) or "''"), (sid, *ct_fls)).fetchall()) if ct_fls else set()
+        teachers = [t for t in teachers if t['id'] in ct_tids or t['id'] == my_tid]
+    elif tt_scope == 'EDU' and view_mode not in ('general', 'class', 'teacher'):
+        view_mode = 'general'
     students = conn.execute("SELECT id, reg_no, full_name, form_level, stream FROM students WHERE school_id=? AND status IN ('ACTIVE','TRANSFERRED_IN') ORDER BY form_level, stream, full_name", (sid,)).fetchall()
     issues = conn.execute('''SELECT bi.*, sb.title AS book_title, sb.subject_name, sb.form_level
                              FROM book_issues bi JOIN school_books sb ON bi.book_id = sb.id
@@ -2904,8 +2963,6 @@ def timetable():
     if 'user_id' not in session:
         return redirect(url_for('login'))
     u_roles = [r.strip() for r in str(session.get('role', '')).upper().split(',')]
-    if not any(r in ('ADMIN', 'HEAD', 'SUPERADMIN', 'PRINCIPAL') for r in u_roles):
-        return redirect(url_for('dashboard'))
     sid = session['school_id']
     conn = get_db()
 
@@ -2978,9 +3035,10 @@ def timetable():
             conn.close()
             return redirect(url_for('timetable', view=view_mode, form_level=sel_cls, stream=sel_str, teacher_id=sel_tch, student_id=sel_stu, msg=msg))
 
-        if is_locked:
+        is_admin_tt = any(r in ('ADMIN', 'SUPERADMIN', 'SUPER_ADMIN') for r in u_roles)
+        if is_locked or not (is_head_tt or is_admin_tt or 'ACADEMIC' in u_roles):
             conn.close()
-            return redirect(url_for('timetable', view=view_mode, form_level=sel_cls, stream=sel_str, teacher_id=sel_tch, student_id=sel_stu, msg="🔒 ZUIO: Ratiba IMEFUNGWA (LOCKED) na Mkuu wa Shule! Mtaaluma hawezi kuifungua wala kubadilisha chochote."))
+            return redirect(url_for('timetable', view=view_mode, form_level=sel_cls, stream=sel_str, teacher_id=sel_tch, student_id=sel_stu, msg="🔒 ZUIO: Huna ruhusa ya kubadilisha Ratiba (au imefungwa na Mkuu wa Shule)."))
         if act == 'save_template_headers':
             n_per = max(3, min(20, int(request.form['total_periods'])))
             conn.execute("DELETE FROM timetable_periods WHERE school_id=? AND period_no > ?", (sid, n_per))
@@ -3145,6 +3203,23 @@ def timetable():
     subjects = conn.execute("SELECT * FROM subjects WHERE school_id=? ORDER BY code", (sid,)).fetchall()
     teachers = conn.execute("SELECT id, full_name FROM teachers WHERE school_id=? ORDER BY full_name", (sid,)).fetchall()
     students = conn.execute("SELECT id, reg_no, full_name, form_level, stream FROM students WHERE school_id=? AND status IN ('ACTIVE','TRANSFERRED_IN') ORDER BY form_level, stream, full_name", (sid,)).fetchall()
+    my_tr = conn.execute("SELECT id FROM teachers WHERE school_id=? AND UPPER(TRIM(full_name))=?", (sid, (session.get('full_name') or '').strip().upper())).fetchone()
+    my_tid = my_tr['id'] if my_tr else 0
+    ct_r = conn.execute("SELECT form_level, stream FROM class_teachers WHERE school_id=? AND teacher_id=?", (sid, my_tid)).fetchall() if my_tid else []
+    is_mgr = any(r in ('HEAD','MKUU','PRINCIPAL','ADMIN','SUPERADMIN','SUPER_ADMIN','ACADEMIC') for r in u_roles)
+    is_edu = any(r in ('AEK','DSEO','DPEO','DEO','WEO','QA','AFISA') for r in u_roles)
+    tt_scope = 'MGR' if is_mgr else ('EDU' if is_edu else ('CT' if (ct_r or 'CLASS_TEACHER' in u_roles) else 'SUB_TCH'))
+    can_edit_tt = any(r in ('HEAD','MKUU','PRINCIPAL','ADMIN','SUPERADMIN','SUPER_ADMIN') for r in u_roles) or ('ACADEMIC' in u_roles and not int(school['tt_locked'] or 0))
+    if tt_scope == 'SUB_TCH':
+        if view_mode not in ('general', 'teacher'): view_mode = 'general'
+        teachers = [t for t in teachers if t['id'] == my_tid]; sel_tch = str(my_tid)
+    elif tt_scope == 'CT':
+        if view_mode not in ('general', 'class', 'teacher'): view_mode = 'general'
+        ct_fls = set(r['form_level'] for r in ct_r)
+        ct_tids = set(r[0] for r in conn.execute("SELECT DISTINCT teacher_id FROM school_timetable WHERE school_id=? AND form_level IN (%s)" % (','.join('?'*len(ct_fls)) or "''"), (sid, *ct_fls)).fetchall()) if ct_fls else set()
+        teachers = [t for t in teachers if t['id'] in ct_tids or t['id'] == my_tid]
+    elif tt_scope == 'EDU' and view_mode not in ('general', 'class', 'teacher'):
+        view_mode = 'general'
 
     base_q = "SELECT tt.*, s.name AS subject_name, t.full_name AS teacher_name FROM school_timetable tt LEFT JOIN subjects s ON tt.subject_id=s.id LEFT JOIN teachers t ON tt.teacher_id=t.id WHERE tt.school_id=?"
     grid, student_obj, student_sub_ids = {}, None, []
@@ -3181,6 +3256,11 @@ def timetable():
     old_only_codes = {'041'}
     new_only_codes = {'043', '060', '065'}
 
+    bank_ppw = {}
+    try:
+        for r in conn.execute("SELECT UPPER(TRIM(sub_code)) AS cd, UPPER(TRIM(form_level)) AS fl, MAX(periods_per_week) AS p FROM custom_syllabi_bank GROUP BY cd, fl").fetchall(): bank_ppw[(r['cd'], r['fl'])] = int(r['p'] or 4)
+        for r in conn.execute("SELECT UPPER(TRIM(sub_code)) AS cd, UPPER(TRIM(form_level)) AS fl, ppw_f12 AS p FROM syllabi_period_overrides").fetchall(): bank_ppw[(r['cd'], r['fl'])] = int(r['p'] or 4)
+    except Exception: pass
     subjects_by_form = {}
     auto_periods_map = {}
     for fl_name in ['Form One', 'Form Two', 'Form Three', 'Form Four']:
@@ -3205,7 +3285,7 @@ def timetable():
                 auto_periods_map[f"{fl_name}|{s_id}"] = int(f_cur[s_id]['periods_per_week'])
             else:
                 pmap = tie_periods_old if fl_name == 'Form Four' else tie_periods_new
-                auto_periods_map[f"{fl_name}|{s_id}"] = pmap.get(code_s, 3)
+                auto_periods_map[f"{fl_name}|{s_id}"] = (pmap.get(code_s, 3) if fl_name == 'Form Four' else bank_ppw.get((code_s.upper(), fl_name.upper()), pmap.get(code_s, 3)))
         subjects_by_form[fl_name] = fl_subs if fl_subs else [dict(s) for s in subjects]
 
     conn.close()
@@ -3215,7 +3295,7 @@ def timetable():
                            teachers=teachers, students=students, grid=grid, days=days, periods=periods,
                            view_mode=view_mode, sel_cls=sel_cls, sel_str=sel_str, sel_tch=sel_tch,
                            sel_stu=sel_stu, student_obj=student_obj, student_sub_ids=student_sub_ids,
-                           sub_allocs=sub_allocs, activities=activities, format_teacher_tt=format_teacher_tt, msg=msg)
+                           sub_allocs=sub_allocs, activities=activities, format_teacher_tt=format_teacher_tt, tt_scope=tt_scope, can_edit_tt=can_edit_tt, msg=msg)
 
 # ==============================================================================
 # MWENDELEZO WA SECTION YA 8: EXAMS (SEHEMU YA 1 - GRADE, TEMPLATE & PRINT SHEET)
@@ -3429,7 +3509,7 @@ def exams():
     msg = request.args.get('msg', '')
 
     sel_year = request.args.get('year', str(datetime.now().year))
-    sel_form = request.args.get('form', 'Form One')
+    sel_form = request.args.get('form', 'Form Four')
     sel_term = request.args.get('term', 'Term I')
     sel_exam_id = int(request.args.get('exam_id') or 0)
     sel_sub_id = int(request.args.get('subject_id') or 0)
@@ -3934,7 +4014,18 @@ def generate_smart_scheme_rows(conn, sub_code, sub_name, form_level, term_filter
     is_sw = c_str in ('021', '060')
     if form_level == 'Form Four' and c_str in ('043', '060', '065', '037'): return []
     if form_level != 'Form Four' and c_str in ('011', '041', '061', '062', '036'): return []
-    raw_res = get_full_tie_topics(c_str, sub_name, form_level, term_filter)
+    raw_res = []
+    if str(form_level or '').strip() != 'Form Four':
+      try:
+        c_rows = conn.execute("SELECT * FROM custom_syllabi_bank WHERE (UPPER(TRIM(sub_code))=? OR UPPER(TRIM(sub_name))=?) AND UPPER(TRIM(form_level))=? ORDER BY id ASC", (c_str.upper(), str(sub_name or '').strip().upper(), str(form_level or '').strip().upper())).fetchall()
+        if c_rows:
+            m_seq = [('Term I','January','Week 2-4'),('Term I','February','Week 1-4'),('Term I','March','Week 1-4'),('Term I','April','Week 1-4'),('Term I','May','Week 1-3'),('Term II','July','Week 1-4'),('Term II','August','Week 1-4'),('Term II','September','Week 1-4'),('Term II','October','Week 1-4')]
+            for idx, r in enumerate(c_rows):
+                tm, mn, wk = m_seq[min(len(m_seq)-1, int(idx * len(m_seq) / max(1, len(c_rows))))]
+                if term_filter not in ('ALL', tm): continue
+                raw_res.append({'term':tm, 'main_competence':r['main_comp'] or sub_name, 'specific_competence':r['spec_comp'] or r['learn_act'], 'teaching_activities':r['learn_act'], 'learning_activities':r['learn_act'], 'specific_activities':r['learn_act'], 'month_name':mn, 'week_no':wk, 'periods_cnt':int(r['periods'] or 4), 'methods':r['methods'] or 'Group discussion, Demonstration', 'resources':r['resources'] or 'TIE Textbook', 'assessment_tools':r['criteria'] or 'Observation, Quiz', 'references_txt':r['ref_book'] or f'TIE {sub_name} ({form_level})'})
+      except Exception: pass
+    if not raw_res: raw_res = get_full_tie_topics(c_str, sub_name, form_level, term_filter)
     if not raw_res and c_str == '037': raw_res = get_full_tie_topics('036', sub_name, form_level, term_filter)
     if not raw_res:
         ref_yr = '2010' if form_level == 'Form Four' else '2023'
@@ -3998,7 +4089,8 @@ def teachers_activity():
     is_head = any(r in ('HEAD', 'MKUU') for r in u_roles)
     is_head_or_admin = is_head
     is_academic = ('ACADEMIC' in u_roles)
-    is_leadership = is_head or is_academic
+    is_edu_officer = any(r in ('AEK', 'DSEO', 'DPEO', 'DEO', 'WEO', 'QA', 'AFISA') for r in u_roles)
+    is_leadership = is_head or is_academic or is_edu_officer
     scope = get_user_scope(conn, sid)
 
     u_rec = conn.execute("SELECT teacher_id, full_name, role FROM users WHERE id=?", (uid,)).fetchone()
@@ -4009,7 +4101,8 @@ def teachers_activity():
         is_head = any(r in ('HEAD', 'MKUU') for r in u_roles)
         is_head_or_admin = is_head
         is_academic = ('ACADEMIC' in u_roles)
-        is_leadership = is_head or is_academic
+        is_edu_officer = any(r in ('AEK', 'DSEO', 'DPEO', 'DEO', 'WEO', 'QA', 'AFISA') for r in u_roles)
+        is_leadership = is_head or is_academic or is_edu_officer
 
     real_tid = int(u_rec['teacher_id']) if (u_rec and u_rec['teacher_id']) else 0
     if not real_tid:
@@ -4264,12 +4357,12 @@ def teachers_activity():
                     sr = conn.execute("SELECT * FROM teacher_scheme_rows WHERE scheme_id=? AND COALESCE(specific_competence,'')!='' ORDER BY row_order ASC LIMIT 1", (sc_id,)).fetchone()
                 boys_c = conn.execute("SELECT COUNT(*) FROM students WHERE school_id=? AND form_level=? AND stream=? AND UPPER(gender) IN ('M','ME','MALE') AND status='ACTIVE'", (sid, sc_obj['form_level'], strm)).fetchone()[0]
                 girls_c = conn.execute("SELECT COUNT(*) FROM students WHERE school_id=? AND form_level=? AND stream=? AND UPPER(gender) IN ('F','KE','FEMALE') AND status='ACTIVE'", (sid, sc_obj['form_level'], strm)).fetchone()[0]
-                mc_t = sr['main_competence'] if sr else f"Demonstrate mastery of {sc_obj['subject_name']} concepts"
-                sc_t = sr['specific_competence'] if sr else f"Apply core concepts of {sc_obj['subject_name']}"
-                ma_t = sr['teaching_activities'] if sr else f"Guide students through demonstration and inquiry on {sc_t}"
-                sa_t = sr['specific_activities'] if sr else f"Perform hands-on competency tasks under {sc_t}"
-                rs_t = sr['resources'] if sr else f"TIE {sc_obj['subject_name']} {sc_obj['form_level']} Textbook, Charts, Models"
-                rf_t = sr['references_txt'] if sr else f"TIE ({'2010' if sc_obj['form_level']=='Form Four' else '2023'}). {sc_obj['subject_name'].title()} for Secondary Schools {sc_obj['form_level']}."
+                mc_t = (sr['main_competence'] or '').strip() if sr and (sr['main_competence'] or '').strip() else f"Demonstrate mastery of {sc_obj['subject_name']} concepts"
+                sc_t = (sr['specific_competence'] or '').strip() if sr and (sr['specific_competence'] or '').strip() else f"Apply core concepts of {sc_obj['subject_name']}"
+                ma_t = (sr['teaching_activities'] or sr['learning_activities'] or '').strip() if sr and (sr['teaching_activities'] or sr['learning_activities'] or '').strip() else f"Guide students through demonstration and inquiry on {sc_t}"
+                sa_t = (sr['specific_activities'] or sr['learning_activities'] or '').strip() if sr and (sr['specific_activities'] or sr['learning_activities'] or '').strip() else f"Perform hands-on competency tasks under {sc_t}"
+                rs_t = (sr['resources'] or '').strip() if sr and (sr['resources'] or '').strip() else f"TIE {sc_obj['subject_name']} {sc_obj['form_level']} Textbook, Charts, Models"
+                rf_t = (sr['references_txt'] or '').strip() if sr and (sr['references_txt'] or '').strip() else f"Tanzania Institute of Education (TIE) (2023). {sc_obj['subject_name'].title()} for Secondary Schools {sc_obj['form_level']}. Dar es Salaam: TIE."
                 st_ev_def = f"Majority of students demonstrated clear understanding and actively participated in tasks on {sc_t}."
                 tc_ev_def = f"The lesson was well delivered within the allocated {dur_m} minutes; interactive methods engaged learners effectively."
                 rem_def = "Proceed to the next sub-topic as scheduled in the Scheme of Work."
@@ -4896,29 +4989,19 @@ def teachers_activity():
         all_journals = conn.execute("SELECT * FROM class_journals WHERE school_id=? AND teacher_id=? ORDER BY journal_date DESC, period_no ASC LIMIT 80", (sid, uid)).fetchall()
         all_logbooks = conn.execute("SELECT * FROM subject_logbooks WHERE school_id=? AND teacher_id=? ORDER BY id DESC LIMIT 80", (sid, uid)).fetchall()
 
-     # Hesabu za Kisasa za Asilimia (%) za Maandalizi na Ufuatiliaji
-    target_sub_cnt = max(1, conn.execute("SELECT COUNT(DISTINCT subject_id || '-' || form_level) FROM teacher_subjects WHERE school_id=?", (sid,)).fetchone()[0] if (view_as_leader and is_leadership) else len(allowed_pairs))
+    from teacher_analytics_engine import compute_teacher_analytics
+    all_ta = compute_teacher_analytics(conn, sid, schemes_list, lesson_plans, all_journals, all_logbooks, class_filter=(my_class_forms if (not (view_as_leader and is_leadership) and my_class_forms) else None))
+    my_ta = all_ta if (view_as_leader and is_leadership) else [r for r in all_ta if r['name'].upper()==u_name.upper()]
+    sc_prep_tot = sum(r['sc_prep'] for r in my_ta); sc_req_tot = max(1, sum(r['sc_req'] for r in my_ta))
+    lp_prep_tot = sum(r['lp_prep'] for r in my_ta); lp_req_tot = max(1, sum(r['lp_req'] for r in my_ta))
+    cj_prep_tot = sum(r['cj_sess'] for r in my_ta); cj_req_tot = max(1, sum(r['tot_sess'] for r in my_ta))
+    lb_prep_tot = sum(r['lb_filled'] for r in my_ta); lb_req_tot = max(1, sum(r['sc_req'] for r in my_ta))
     sc_app_cnt = sum(1 for s in schemes_list if s['status'] == 'APPROVED')
-    sc_pct = min(100, round((len(schemes_list) / target_sub_cnt) * 100)) if target_sub_cnt else 0
-    lp_denom = max(1, len(all_journals), len(lesson_plans))
-    lp_pct = min(100, round((len(lesson_plans) / lp_denom) * 100)) if lesson_plans else 0
-    cj_signed_cnt = sum(1 for j in all_journals if (j['signed_at'] or '').strip())
-    cj_pct = min(100, round((cj_signed_cnt / max(1, len(all_journals))) * 100)) if all_journals else 0
-    lb_done_cnt = sum(1 for lb in all_logbooks if (lb['head_name'] or lb['hod_name'] or '').strip())
-    lb_pct = min(100, round((lb_done_cnt / max(1, len(all_logbooks))) * 100)) if all_logbooks else 0
-
-    teacher_analytics = []
-    if view_as_leader and is_leadership:
-        tch_all = conn.execute("SELECT id, full_name FROM teachers WHERE school_id=? ORDER BY full_name ASC", (sid,)).fetchall()
-        for t_r in tch_all:
-            tnm = t_r['full_name']
-            t_sc = sum(1 for s in schemes_list if (s['teacher_name'] or '').upper() == tnm.upper())
-            t_lp = sum(1 for l in lesson_plans if (l['teacher_name'] or '').upper() == tnm.upper())
-            t_cj = sum(1 for j in all_journals if (j['teacher_name'] or '').upper() == tnm.upper())
-            t_lb = sum(1 for lb in all_logbooks if (lb['teacher_name'] or '').upper() == tnm.upper())
-            t_score = min(100, round(((min(t_sc, 2) * 25) + (min(t_lp, 4) * 12.5) + (min(t_cj, 5) * 5) + (min(t_lb, 2) * 12.5))))
-            teacher_analytics.append({'name': tnm, 'schemes': t_sc, 'lps': t_lp, 'journals': t_cj, 'logbooks': t_lb, 'pct': t_score})
-
+    sc_pct = min(100, round((sc_prep_tot / sc_req_tot) * 100))
+    lp_pct = min(100, round((lp_prep_tot / lp_req_tot) * 100))
+    cj_pct = min(100, round((cj_prep_tot / cj_req_tot) * 100))
+    lb_pct = min(100, round((lb_prep_tot / lb_req_tot) * 100))
+    teacher_analytics = all_ta if ((view_as_leader and is_leadership) or my_class_forms) else []
     audit_docs = []
     if view_as_leader:
         for s in schemes_list[:10]:
@@ -4941,7 +5024,7 @@ def teachers_activity():
                            active_lp=active_lp, lp_stages=lp_stages,
                            timetable_slots=timetable_slots, journal_entries=journal_entries,
                            logbook_entries=logbook_entries, all_journals=all_journals, all_logbooks=all_logbooks,
-                           sc_pct=sc_pct, lp_pct=lp_pct, cj_pct=cj_pct, lb_pct=lb_pct, sc_app_cnt=sc_app_cnt,
+                           sc_pct=sc_pct, lp_pct=lp_pct, cj_pct=cj_pct, lb_pct=lb_pct, sc_app_cnt=sc_app_cnt, sc_prep_tot=sc_prep_tot, sc_req_tot=sc_req_tot, lp_prep_tot=lp_prep_tot, lp_req_tot=lp_req_tot, cj_prep_tot=cj_prep_tot, cj_req_tot=cj_req_tot, lb_prep_tot=lb_prep_tot, lb_req_tot=lb_req_tot,
                            teacher_analytics=teacher_analytics, sel_form=sel_form, sel_stream=sel_stream,
                            sel_date=sel_date, day_str=day_str, audit_docs=audit_docs,
                            is_leadership=is_leadership, is_academic=is_academic,
@@ -5005,9 +5088,10 @@ def profile():
                     pass
                 session['user_photo'] = new_u_photo
 
-            conn.execute("UPDATE users SET full_name=?, phone=?, email=? WHERE id=?",
-                         (fn_upper, request.form.get('phone', '').strip(),
-                          request.form.get('email', '').strip().lower(), uid))
+            _old_u = conn.execute("SELECT full_name FROM users WHERE id=?", (uid,)).fetchone()
+            conn.execute("UPDATE users SET full_name=?, phone=?, email=? WHERE id=?", (fn_upper, request.form.get('phone', '').strip(), request.form.get('email', '').strip().lower(), uid))
+            if _old_u and (_old_u['full_name'] or '').strip().upper() != fn_upper:
+                [conn.execute(f"UPDATE {tb} SET {cl}=? WHERE UPPER(TRIM({cl}))=?", (fn_upper, _old_u['full_name'].strip().upper())) for tb,cl in (('teachers','full_name'),('teacher_schemes','teacher_name'),('teacher_lesson_plans','teacher_name'),('class_journals','teacher_name'),('subject_logbooks','teacher_name'))]
             conn.commit()
             session['full_name'] = fn_upper
             msg = "✅ Taarifa zako za Profile na picha zimesasishwa!"
@@ -5164,7 +5248,7 @@ def reports():
         sms_page = max(1, int(request.args.get('sms_page', 1) or 1))
         r_year = request.args.get('r_year', '')
         r_term = request.args.get('r_term', '')
-        r_form = request.args.get('r_form', '')
+        r_form = request.args.get('r_form', 'Form Four')
         r_stream = request.args.get('r_stream', 'ALL')
         r_gender = request.args.get('r_gender', 'ALL')
         sel_exam_id = request.args.get('exam_id', '')
@@ -6109,7 +6193,7 @@ def edu_officer_portal():
         s_ward = (s['ward'] or '').strip().upper()
         s_counc = (s['council'] or s['district'] or '').strip().upper()
         if officer_type == 'AEK':
-            if not ward_scope or s_ward == ward_scope: scoped_schs.append(s)
+            if not ward_scope or (ward_scope in s_ward) or (s_ward and s_ward in ward_scope): scoped_schs.append(s)
         elif officer_type == 'DSEO':
             if s_lvl != 'Primary' and (not counc_scope or s_counc == counc_scope): scoped_schs.append(s)
         elif officer_type == 'DPEO':
@@ -6131,10 +6215,108 @@ def edu_officer_portal():
         sc_app = conn.execute("SELECT COUNT(*) FROM teacher_schemes WHERE school_id=? AND status='APPROVED'", (s_id,)).fetchone()[0]
         lp_app = conn.execute("SELECT COUNT(*) FROM teacher_lesson_plans WHERE school_id=? AND status='APPROVED'", (s_id,)).fetchone()[0]
         notes = conn.execute('SELECT * FROM edu_inspection_notes WHERE school_id=? ORDER BY id DESC LIMIT 3', (s_id,)).fetchall()
-        school_cards.append({'s': s, 'boys': boys, 'girls': girls, 'tot_stu': len(stus), 't_cnt': t_cnt, 'sc_app': sc_app, 'lp_app': lp_app, 'notes': notes})
+        from teacher_analytics_engine import compute_teacher_analytics
+        ta_r = compute_teacher_analytics(conn, s_id, conn.execute("SELECT * FROM teacher_schemes WHERE school_id=?",(s_id,)).fetchall(), conn.execute("SELECT * FROM teacher_lesson_plans WHERE school_id=?",(s_id,)).fetchall(), conn.execute("SELECT * FROM class_journals WHERE school_id=?",(s_id,)).fetchall(), conn.execute("SELECT * FROM subject_logbooks WHERE school_id=?",(s_id,)).fetchall())
+        school_cards.append({'s': s, 'boys': boys, 'girls': girls, 'tot_stu': len(stus), 't_cnt': t_cnt, 'sc_app': sc_app, 'lp_app': lp_app, 'notes': notes, 'ta_rows': ta_r})
         tot_stu_all += len(stus); tot_tch_all += t_cnt; tot_sc_app += sc_app
     conn.close()
     return render_template('edu_officer.html', school=my_sch, officer_type=officer_type, ward_scope=ward_scope, counc_scope=counc_scope, school_cards=school_cards, wards_avail=wards_avail, filter_ward=filter_ward, tot_stu_all=tot_stu_all, tot_tch_all=tot_tch_all, tot_sc_app=tot_sc_app, msg=msg)
+
+@app.route('/syllabi_bank/template')
+def download_syllabus_template():
+    if 'user_id' not in session: return redirect(url_for('login'))
+    import openpyxl, io
+    wb = openpyxl.Workbook(); ws = wb.active; ws.title = 'TIE_Syllabus'
+    ws.append(['Main Competences', 'Specific Competences', 'Learning Activities', 'Suggested Teaching & Learning Methods', 'Assessment Criteria', 'Suggested Resources', 'Number of Periods'])
+    ws.append(['1.0 Demonstrate mastery...', '1.1 Describe concepts...', '(a) Explain basic concepts...', 'Brainstorming: Guide students... Group discussion: ...', 'Concepts are clearly explained', 'TIE Textbook, Charts, Online resources', 12])
+    bio = io.BytesIO(); wb.save(bio); bio.seek(0)
+    return send_file(bio, as_attachment=True, download_name='TIE_Syllabus_Template.xlsx', mimetype='application/vnd.openxmlformats-officedocument.spreadsheetml.sheet')
+
+@app.route('/syllabi_bank', methods=['GET', 'POST'])
+def syllabi_bank_page():
+    if 'user_id' not in session: return redirect(url_for('login'))
+    import openpyxl
+    conn = get_db()
+    conn.execute("CREATE TABLE IF NOT EXISTS custom_syllabi_bank (id INTEGER PRIMARY KEY AUTOINCREMENT, level_type TEXT, sub_code TEXT, sub_name TEXT, form_level TEXT, periods_per_week INTEGER DEFAULT 4, ppw_f12 INTEGER DEFAULT 4, ppw_f34 INTEGER DEFAULT 4, ref_book TEXT, main_comp TEXT, spec_comp TEXT, learn_act TEXT, methods TEXT, criteria TEXT, resources TEXT, periods INTEGER DEFAULT 4)")
+    conn.execute("CREATE TABLE IF NOT EXISTS syllabi_period_overrides (level_type TEXT, sub_code TEXT, form_level TEXT, sub_name TEXT, ppw_f12 INTEGER DEFAULT 4, ppw_f34 INTEGER DEFAULT 4, PRIMARY KEY(level_type, sub_code, form_level))")
+    for sq in ("ALTER TABLE custom_syllabi_bank ADD COLUMN ppw_f12 INTEGER DEFAULT 4", "ALTER TABLE custom_syllabi_bank ADD COLUMN ppw_f34 INTEGER DEFAULT 4"):
+        try: conn.execute(sq)
+        except Exception: pass
+    conn.commit()
+    msg = request.args.get('msg', '')
+    if request.method == 'POST':
+        act = request.form.get('action', '')
+        lvl_t = request.form.get('level_type', 'Secondary').strip()
+        s_cd = request.form.get('sub_code', '').strip().upper()
+        s_nm = request.form.get('sub_name', '').strip().upper()
+        f_lv = request.form.get('form_level', '').strip()
+        ppw = int(request.form.get('periods_per_week') or 4); ppw_f12 = ppw; ppw_f34 = ppw
+        ref_b = request.form.get('ref_book', '').strip()
+        if act == 'upload_excel' and 'syllabus_file' in request.files:
+            f_up = request.files['syllabus_file']
+            if f_up and f_up.filename and f_up.filename.lower().endswith('.pdf'):
+                from tie_syllabi_bank import parse_tie_syllabus_pdf
+                pdf_rows = parse_tie_syllabus_pdf(f_up.stream, default_form=f_lv)
+                for fl_r, mc, sc, la, mth, crt, res, pds in pdf_rows:
+                    conn.execute("INSERT INTO custom_syllabi_bank (level_type, sub_code, sub_name, form_level, periods_per_week, ref_book, main_comp, spec_comp, learn_act, methods, criteria, resources, periods) VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?)", (lvl_t, s_cd, s_nm, fl_r, ppw, ref_b, mc, sc, la, mth, crt, res, pds))
+                conn.commit(); msg = f"Kitabu cha PDF cha {s_nm} kimesomwa! Mada {len(pdf_rows)} zimehifadhiwa kwenye Hifadhi ya Mihutasari!"
+            elif f_up and f_up.filename:
+                wb = openpyxl.load_workbook(f_up, data_only=True); ws = wb.active; added = 0
+                for idx_r, row in enumerate(ws.iter_rows(values_only=True)):
+                    if idx_r == 0 or not row or not any(row): continue
+                    mc = str(row[0] or '').strip(); sc = str(row[1] or '').strip(); la = str(row[2] or '').strip()
+                    if not la and not sc: continue
+                    mth = str(row[3] or '').strip() if len(row)>3 else ''
+                    crt = str(row[4] or '').strip() if len(row)>4 else ''
+                    res = str(row[5] or '').strip() if len(row)>5 else ''
+                    pds = int(float(row[6] or 4)) if len(row)>6 and str(row[6] or '').strip().replace('.','').isdigit() else 4
+                    conn.execute("INSERT INTO custom_syllabi_bank (level_type, sub_code, sub_name, form_level, periods_per_week, ref_book, main_comp, spec_comp, learn_act, methods, criteria, resources, periods) VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?)", (lvl_t, s_cd, s_nm, f_lv, ppw, ref_b, mc, sc, la, mth, crt, res, pds)); added += 1
+                conn.commit(); msg = f"Mada {added} za {s_nm} ({f_lv}) zimehifadhiwa kwenye Hifadhi ya Mihutasari!"
+        elif act == 'add_single_row':
+            conn.execute("INSERT INTO custom_syllabi_bank (level_type, sub_code, sub_name, form_level, periods_per_week, ref_book, main_comp, spec_comp, learn_act, methods, criteria, resources, periods) VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?)", (lvl_t, s_cd, s_nm, f_lv, ppw, ref_b, request.form.get('main_comp','').strip(), request.form.get('spec_comp','').strip(), request.form.get('learn_act','').strip(), request.form.get('methods','').strip(), request.form.get('criteria','').strip(), request.form.get('resources','').strip(), int(request.form.get('periods') or 4)))
+            conn.commit(); msg = f"Mada mpya ya {s_nm} ({f_lv}) imeongezwa!"
+        elif act == 'delete_custom_syllabus':
+            conn.execute("DELETE FROM custom_syllabi_bank WHERE level_type=? AND sub_code=? AND form_level=?", (lvl_t, s_cd, f_lv)); conn.commit(); msg = "Muhtasari wa ziada umefutwa!"
+        elif act == 'update_syllabus_meta':
+            old_fl = request.form.get('old_form_level', f_lv).strip()
+            conn.execute("INSERT OR REPLACE INTO syllabi_period_overrides (level_type, sub_code, form_level, sub_name, ppw_f12, ppw_f34) VALUES (?,?,?,?,?,?)", (lvl_t, s_cd, f_lv, s_nm, ppw_f12, ppw_f34))
+            conn.execute("UPDATE custom_syllabi_bank SET level_type=?, sub_name=?, form_level=?, periods_per_week=?, ppw_f12=?, ppw_f34=? WHERE level_type=? AND sub_code=? AND form_level=?", (lvl_t, s_nm, f_lv, ppw, ppw_f12, ppw_f34, request.form.get('old_level_type', lvl_t), s_cd, old_fl))
+            conn.commit(); msg = f"Taarifa na vipindi ({ppw_f12}/{ppw_f34}) vya {s_nm} zimesasishwa!"
+    from tie_syllabi_bank import SYLLABI_BANK
+    ov_map = {(r['level_type'], r['sub_code'], r['form_level']): dict(r) for r in conn.execute("SELECT * FROM syllabi_period_overrides").fetchall()}
+    bank_items = []
+    sub_names_map = {'031':'PHYSICS', '060':'BUSINESS STUDIES', '037':'MATHEMATICS'}
+    for (lv, cd, fl), info in sorted(SYLLABI_BANK.items()):
+        ov = ov_map.get((lv, cd, fl), {}); d_p = info.get('periods_per_week', 4)
+        bank_items.append({'source':'TIE 2023 (Built-in)', 'level':lv, 'code':cd, 'name':ov.get('sub_name') or sub_names_map.get(cd, cd), 'form_level':fl, 'ppw':ov.get('ppw_f12') or d_p, 'ppw_f12':ov.get('ppw_f12') or d_p, 'ppw_f34':ov.get('ppw_f34') or d_p, 'rows_cnt':len(info.get('rows',[])), 'ref_book':info.get('ref_book',''), 'rows':info.get('rows',[])})
+    cust_groups = conn.execute("SELECT level_type, sub_code, MAX(sub_name) AS sub_name, form_level, MAX(periods_per_week) AS ppw, MAX(ref_book) AS ref_b, COUNT(*) AS cnt FROM custom_syllabi_bank GROUP BY level_type, sub_code, form_level ORDER BY level_type, sub_code, form_level").fetchall()
+    for cg in cust_groups:
+        c_rows = conn.execute("SELECT main_comp, spec_comp, learn_act, methods, criteria, resources, periods FROM custom_syllabi_bank WHERE level_type=? AND sub_code=? AND form_level=? ORDER BY id ASC", (cg['level_type'], cg['sub_code'], cg['form_level'])).fetchall()
+        bank_items.append({'source':'Uploaded (Custom)', 'level':cg['level_type'], 'code':cg['sub_code'], 'name':cg['sub_name'], 'form_level':cg['form_level'], 'ppw':cg['ppw'], 'ppw_f12':cg['ppw'], 'ppw_f34':cg['ppw'], 'rows_cnt':cg['cnt'], 'ref_book':cg['ref_b'], 'rows':[tuple(r) for r in c_rows]})
+    my_sch = conn.execute('SELECT * FROM schools WHERE id=?', (session.get('school_id') or 1,)).fetchone()
+    conn.close()
+    return render_template('syllabi_bank.html', school=my_sch, bank_items=bank_items, msg=msg)
+
+@app.route('/admission_book/download_excel')
+def dl_adm_xls():
+    import openpyxl, io
+    conn=get_db(); sid=session['school_id']; yr=request.args.get('year','ALL'); fl=request.args.get('form','ALL')
+    sql="SELECT * FROM students WHERE school_id=?"; prm=[sid]
+    if yr!='ALL': sql+=" AND CAST(COALESCE(admission_year,0) AS TEXT)=?"; prm.append(str(yr))
+    if fl!='ALL': sql+=" AND TRIM(LOWER(form_level))=TRIM(LOWER(?))"; prm.append(str(fl))
+    rows=conn.execute(sql+" ORDER BY reg_no",prm).fetchall(); conn.close()
+    wb=openpyxl.Workbook(); ws=wb.active; ws.append(['ADM NO','FULL NAME','GENDER','FORM','STREAM','YEAR','DOB','PARENT','PHONE','VILLAGE','SUB-VILLAGE','PRIMARY','PSLE','STATUS'])
+    for r in rows: ks=r.keys(); pcol=next((c for c in ('psle_index','psle_no','prem_no') if c in ks),''); ws.append([r[c] if c in ks else '' for c in ('reg_no','full_name','gender','form_level','stream','admission_year','dob','parent_name','parent_phone','village','sub_village','primary_school',pcol,'status')])
+    b=io.BytesIO(); wb.save(b); b.seek(0)
+    return send_file(b,as_attachment=True,download_name=f"Admission_Book_{yr}_{fl}.xlsx")
+
+@app.route('/admission_book/download_template')
+def dl_adm_tpl():
+    import openpyxl, io
+    wb=openpyxl.Workbook(); ws=wb.active
+    ws.append(['ADM NO','FULL NAME','GENDER','FORM LEVEL','STREAM','ADMISSION YEAR','DOB','PARENT NAME','PARENT PHONE','VILLAGE','SUB-VILLAGE','PRIMARY SCHOOL','PSLE INDEX','STATUS'])
+    b=io.BytesIO(); wb.save(b); b.seek(0)
+    return send_file(b,as_attachment=True,download_name='Admission_Book_Template.xlsx')
 
 @app.errorhandler(500)
 def internal_error_debug(err):

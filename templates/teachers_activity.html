@@ -3,7 +3,7 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>Teacher's Activity - {{ school['name'] }}</title>
+    <title>Teaching Records (Nyaraka za Kitaaluma) - {{ school['name'] }}</title>
     <style>
         body { margin: 0; padding: 14px; background: #f1f5f9; font-family: 'Segoe UI', Tahoma, sans-serif; color: #0f172a; }
         .floating-overlay {
@@ -107,7 +107,7 @@
 
 </style>
         
-</head>
+{% set _r = (session.get("role") or "").upper() %}{% if "AEK" in _r or "DSEO" in _r or "DPEO" in _r or "DEO" in _r or "WEO" in _r %}<style>.top-nav-bar,.wigo-banner,#lsubBtn1,#lsubBtn2,#lsubBtn3,#lsubBtn4,#lsubPane1,#lsubPane2,#lsubPane3,#lsubPane4{display:none!important;}#lsubPane5{display:block!important;}</style>{% endif %}</head>
 <body>
     {% if msg %}
         {% if msg.startswith('DUP_SC_90|') %}
@@ -223,34 +223,34 @@
     <!-- KADI 4 ZA TAKWIMU & ASILIMIA (%) ZA MAANDALIZI -->
     <div style="display:grid; grid-template-columns:repeat(auto-fit, minmax(210px, 1fr)); gap:10px; margin-bottom:14px;">
         <div style="background:#eff6ff; border:1px solid #93c5fd; border-radius:10px; padding:11px;">
-            <div style="display:flex; justify-content:space-between; font-weight:bold; color:#1e3a8a; font-size:12.5px;"><span>📋 Scheme of Work</span><span>{{ schemes_list|length }} ({{ sc_pct }}%)</span></div>
+            <div style="display:flex; justify-content:space-between; font-weight:bold; color:#1e3a8a; font-size:12.5px;"><span>📋 Scheme of Work</span><span>{{ sc_prep_tot }}/{{ sc_req_tot }} ({{ sc_pct }}%)</span></div>
             <div style="background:#dbeafe; height:7px; border-radius:999px; margin:7px 0;"><div style="background:#1e3a8a; width:{{ sc_pct }}%; height:7px; border-radius:999px;"></div></div>
-            <div style="font-size:11px; color:#334155;">Approved: <strong>{{ sc_app_cnt }}</strong> / {{ schemes_list|length }}</div>
+            <div style="font-size:11px; color:#334155;">Zilizoandaliwa: <strong>{{ sc_prep_tot }}</strong> / {{ sc_req_tot }}</div>
         </div>
         <div style="background:#f0fdf4; border:1px solid #86efac; border-radius:10px; padding:11px;">
-            <div style="display:flex; justify-content:space-between; font-weight:bold; color:#065f46; font-size:12.5px;"><span>📘 Lesson Plan</span><span>{{ lesson_plans|length }} ({{ lp_pct }}%)</span></div>
+            <div style="display:flex; justify-content:space-between; font-weight:bold; color:#065f46; font-size:12.5px;"><span>📘 Lesson Plan</span><span>{{ lp_prep_tot }}/{{ lp_req_tot }} ({{ lp_pct }}%)</span></div>
             <div style="background:#dcfce7; height:7px; border-radius:999px; margin:7px 0;"><div style="background:#059669; width:{{ lp_pct }}%; height:7px; border-radius:999px;"></div></div>
-            <div style="font-size:11px; color:#334155;">Maandalio yaliyoandaliwa: <strong>{{ lesson_plans|length }}</strong></div>
+            <div style="font-size:11px; color:#334155;">Zilizoandaliwa: <strong>{{ lp_prep_tot }}</strong> / {{ lp_req_tot }}</div>
         </div>
         <div style="background:#fff7ed; border:1px solid #fdba74; border-radius:10px; padding:11px;">
-            <div style="display:flex; justify-content:space-between; font-weight:bold; color:#9a3412; font-size:12.5px;"><span>📓 Class Journal</span><span>{{ all_journals|length }} ({{ cj_pct }}%)</span></div>
+            <div style="display:flex; justify-content:space-between; font-weight:bold; color:#9a3412; font-size:12.5px;"><span>📓 Class Journal</span><span>{{ cj_prep_tot }}/{{ cj_req_tot }} ({{ cj_pct }}%)</span></div>
             <div style="background:#ffedd5; height:7px; border-radius:999px; margin:7px 0;"><div style="background:#ea580c; width:{{ cj_pct }}%; height:7px; border-radius:999px;"></div></div>
-            <div style="font-size:11px; color:#334155;">Vipindi vilivyosainiwa: <strong>{{ cj_pct }}%</strong></div>
+            <div style="font-size:11px; color:#334155;">Zilizojazwa: <strong>{{ cj_prep_tot }}</strong> / {{ cj_req_tot }}</div>
         </div>
         <div style="background:#faf5ff; border:1px solid #d8b4fe; border-radius:10px; padding:11px;">
-            <div style="display:flex; justify-content:space-between; font-weight:bold; color:#6b21a8; font-size:12.5px;"><span>📚 Subject Log-Book</span><span>{{ all_logbooks|length }} ({{ lb_pct }}%)</span></div>
+            <div style="display:flex; justify-content:space-between; font-weight:bold; color:#6b21a8; font-size:12.5px;"><span>📚 Subject Log-Book</span><span>{{ lb_prep_tot }}/{{ lb_req_tot }} ({{ lb_pct }}%)</span></div>
             <div style="background:#f3e8ff; height:7px; border-radius:999px; margin:7px 0;"><div style="background:#7e22ce; width:{{ lb_pct }}%; height:7px; border-radius:999px;"></div></div>
-            <div style="font-size:11px; color:#334155;">Syllabus Coverage: <strong>{{ lb_pct }}%</strong></div>
+            <div style="font-size:11px; color:#334155;">Zilizojazwa: <strong>{{ lb_prep_tot }}</strong> / {{ lb_req_tot }}</div>
         </div>
     </div>
 
     <!-- SUB-TABS 4 ZA NYARAKA NDANI YA TAB YA MWANZO -->
     <div style="display:flex; flex-wrap:wrap; gap:6px; border-bottom:2px solid #e2e8f0; padding-bottom:8px; margin-bottom:12px;">
-        <button type="button" id="lsubBtn1" onclick="showLauncherSub(1)" class="nav-btn active" style="font-size:12px;">📋 1. Scheme of Work ({{ schemes_list|length }} | {{ sc_pct }}%)</button>
-        <button type="button" id="lsubBtn2" onclick="showLauncherSub(2)" class="nav-btn" style="font-size:12px;">📘 2. Lesson Plan ({{ lesson_plans|length }} | {{ lp_pct }}%)</button>
-        <button type="button" id="lsubBtn3" onclick="showLauncherSub(3)" class="nav-btn" style="font-size:12px;">📓 3. Class Journal ({{ all_journals|length }} | {{ cj_pct }}%)</button>
-        <button type="button" id="lsubBtn4" onclick="showLauncherSub(4)" class="nav-btn" style="font-size:12px;">📚 4. Subject Log-Book ({{ all_logbooks|length }} | {{ lb_pct }}%)</button>
-        {% if view_as_leader and teacher_analytics %}
+        <button type="button" id="lsubBtn1" onclick="showLauncherSub(1)" class="nav-btn active" style="font-size:12px;">📋 1. Scheme of Work ({{ sc_prep_tot }}/{{ sc_req_tot }} | {{ sc_pct }}%)</button>
+        <button type="button" id="lsubBtn2" onclick="showLauncherSub(2)" class="nav-btn" style="font-size:12px;">📘 2. Lesson Plan ({{ lp_prep_tot }}/{{ lp_req_tot }} | {{ lp_pct }}%)</button>
+        <button type="button" id="lsubBtn3" onclick="showLauncherSub(3)" class="nav-btn" style="font-size:12px;">📓 3. Class Journal ({{ cj_prep_tot }}/{{ cj_req_tot }} | {{ cj_pct }}%)</button>
+        <button type="button" id="lsubBtn4" onclick="showLauncherSub(4)" class="nav-btn" style="font-size:12px;">📚 4. Subject Log-Book ({{ lb_prep_tot }}/{{ lb_req_tot }} | {{ lb_pct }}%)</button>
+        {% if teacher_analytics %}
         <button type="button" id="lsubBtn5" onclick="showLauncherSub(5)" class="nav-btn" style="font-size:12px; background:#fefce8; border-color:#facc15; color:#854d0e;">📈 5. Uchambuzi wa Walimu ({{ teacher_analytics|length }})</button>
         {% endif %}
     </div>
@@ -398,27 +398,17 @@
     </div>
  
     <!-- SUB-TAB 5: UCHAMBUZI WA TAKWIMU ZA WALIMU (KWA MKUU & MTAALUMA) -->
-   {% if view_as_leader and teacher_analytics %}
-    <div id="lsubPane5" style="display:none;">
-        <table style="width:100%; border-collapse:collapse; font-size:12px;">
-            <thead><tr style="background:#0f172a; color:white; text-align:left;"><th style="padding:7px;">Mwalimu</th><th>Schemes</th><th>Lesson Plans</th><th>Class Journal</th><th>Log-Book</th><th>Ufanisi (%)</th></tr></thead>
-            <tbody>
-                {% for ta in teacher_analytics %}
-                <tr style="border-bottom:1px solid #e2e8f0;">
-                    <td style="padding:7px; font-weight:bold;">{{ ta['name'] }}</td>
-                    <td style="padding:7px;">{{ ta['schemes'] }}</td>
-                    <td style="padding:7px;">{{ ta['lps'] }}</td>
-                    <td style="padding:7px;">{{ ta['journals'] }}</td>
-                    <td style="padding:7px;">{{ ta['logbooks'] }}</td>
-                    <td style="padding:7px; width:170px;">
-                        <div style="display:flex; align-items:center; gap:6px;">
-                            <div style="flex:1; background:#e2e8f0; height:8px; border-radius:999px;"><div style="background:{{ '#16a34a' if ta['pct']>=75 else ('#f59e0b' if ta['pct']>=40 else '#dc2626') }}; width:{{ ta['pct'] }}%; height:8px; border-radius:999px;"></div></div>
-                            <strong>{{ ta['pct'] }}%</strong>
-                        </div>
-                    </td>
-                </tr>
-                {% endfor %}
-            </tbody>
+   {% if teacher_analytics %}
+    <div id="lsubPane5" style="display:none; overflow-x:auto;">
+        <div style="display:flex; flex-wrap:wrap; gap:8px; align-items:center; justify-content:space-between; background:#f8fafc; padding:8px; border:1px solid #cbd5e1; border-radius:8px; margin-bottom:8px;">
+            <div style="display:flex; flex-wrap:wrap; gap:6px; align-items:center;"><select id="taDocF" onchange="filterTA()" style="padding:5px; border-radius:6px; border:1px solid #94a3b8; font-size:12px;"><option value="ALL">📄 Nyaraka Zote (4)</option><option value="sc">📋 Scheme of Work</option><option value="lp">📘 Lesson Plan</option><option value="cj">📓 Class Journal</option><option value="lb">📚 Log Book</option></select><select id="taTchF" onchange="filterTA()" style="padding:5px; border-radius:6px; border:1px solid #94a3b8; font-size:12px;"><option value="ALL">👤 Walimu Wote</option>{% for ta in teacher_analytics %}<option value="{{ ta['name'] }}">{{ ta['name'] }}</option>{% endfor %}</select><select id="taSubF" onchange="filterTA()" style="padding:5px; border-radius:6px; border:1px solid #94a3b8; font-size:12px;"><option value="ALL">📚 Masomo Yote</option>{% set ns=namespace(subs=[]) %}{% for ta in teacher_analytics %}{% for sb in ta['subs'] %}{% if sb and sb not in ns.subs %}{% set ns.subs=ns.subs+[sb] %}{% endif %}{% endfor %}{% endfor %}{% for sb in ns.subs|sort %}<option value="{{ sb }}">{{ sb }}</option>{% endfor %}</select><select id="taFrmF" onchange="filterTA()" style="padding:5px; border-radius:6px; border:1px solid #94a3b8; font-size:12px;"><option value="ALL">🏫 Madarasa Yote</option>{% for f in ['Form One','Form Two','Form Three','Form Four'] %}<option value="{{ f }}">{{ f }}</option>{% endfor %}</select></div><div style="display:flex; gap:6px;"><button type="button" onclick="printTA(true)" class="nav-btn" style="background:#1d4ed8; color:#fff; font-weight:bold; font-size:12px;">🖨️ Print Colored</button><button type="button" onclick="printTA(false)" class="nav-btn" style="background:#0f172a; color:#fff; font-weight:bold; font-size:12px;">🖨️ Print B&amp;W</button></div>
+        </div>
+        <table style="width:100%; border-collapse:collapse; font-size:11px; text-align:center;">
+            <thead>
+                <tr style="background:#0f172a; color:white;"><th rowspan="2" style="padding:6px; border:1px solid #334155;">SN</th><th rowspan="2" style="padding:6px; border:1px solid #334155; text-align:left;">Mwalimu</th><th colspan="4" style="padding:6px; border:1px solid #334155; background:#1e3a8a;">SCHEME OF WORK</th><th colspan="6" style="padding:6px; border:1px solid #334155; background:#0f766e;">LESSON PLAN</th><th colspan="4" style="padding:6px; border:1px solid #334155; background:#7c2d12;">CLASS JOURNAL</th><th colspan="3" style="padding:6px; border:1px solid #334155; background:#4c1d95;">LOG BOOK</th></tr>
+                <tr style="background:#1e293b; color:#f8fafc; font-size:10.5px;"><th style="padding:5px; border:1px solid #475569;">Req/Prep</th><th style="padding:5px; border:1px solid #475569;">% Prep</th><th style="padding:5px; border:1px solid #475569;">Tot/Taught Pds</th><th style="padding:5px; border:1px solid #475569;">% Pds</th><th style="padding:5px; border:1px solid #475569;">Req/Prep</th><th style="padding:5px; border:1px solid #475569;">% Prep</th><th style="padding:5px; border:1px solid #475569;">Tot/Taught Pds</th><th style="padding:5px; border:1px solid #475569;">% Pds</th><th style="padding:5px; border:1px solid #475569;">Tot/Taught Sess</th><th style="padding:5px; border:1px solid #475569;">% Sess</th><th style="padding:5px; border:1px solid #475569;">Tot/Taught Pds</th><th style="padding:5px; border:1px solid #475569;">% Pds</th><th style="padding:5px; border:1px solid #475569;">Tot/Taught Sess</th><th style="padding:5px; border:1px solid #475569;">% Sess</th><th style="padding:5px; border:1px solid #475569;">Tot/Taught Pds</th><th style="padding:5px; border:1px solid #475569;">% Pds</th><th style="padding:5px; border:1px solid #475569;">Zilizojazwa</th></tr>
+            </thead>
+            <tbody>{% for ta in teacher_analytics %}<tr data-tch="{{ ta['name'] }}" data-subs="{{ ta['subs']|join('|') }}" data-forms="{{ ta['forms']|join('|') }}" style="border-bottom:1px solid #cbd5e1;"><td style="padding:5px; border:1px solid #e2e8f0;">{{ loop.index }}</td><td style="padding:5px; border:1px solid #e2e8f0; text-align:left; font-weight:bold;">{{ ta['name'] }}</td><td style="padding:5px; border:1px solid #cbd5e1; background:#dbeafe;">{{ ta['sc_req'] }}/{{ ta['sc_prep'] }}</td><td style="padding:5px; border:1px solid #cbd5e1; {{ ta['pct_bg'](ta['sc_pct']) }}">{{ ta['sc_pct'] }}%</td><td style="padding:5px; border:1px solid #cbd5e1; background:#dbeafe;">{{ ta['sc_tot_pds'] }}/{{ ta['sc_taught_pds'] }}</td><td style="padding:5px; border:1px solid #cbd5e1; {{ ta['pct_bg'](ta['sc_pds_pct']) }}">{{ ta['sc_pds_pct'] }}%</td><td style="padding:5px; border:1px solid #cbd5e1; background:#d1fae5;">{{ ta['lp_req'] }}/{{ ta['lp_prep'] }}</td><td style="padding:5px; border:1px solid #cbd5e1; {{ ta['pct_bg'](ta['lp_prep_pct']) }}">{{ ta['lp_prep_pct'] }}%</td><td style="padding:5px; border:1px solid #cbd5e1; background:#d1fae5;">{{ ta['sc_tot_pds'] }}/{{ ta['lp_taught_pds'] }}</td><td style="padding:5px; border:1px solid #cbd5e1; {{ ta['pct_bg'](ta['lp_pds_pct']) }}">{{ ta['lp_pds_pct'] }}%</td><td style="padding:5px; border:1px solid #cbd5e1; background:#d1fae5;">{{ ta['tot_sess'] }}/{{ ta['lp_taught_sess'] }}</td><td style="padding:5px; border:1px solid #cbd5e1; {{ ta['pct_bg'](ta['lp_sess_pct']) }}">{{ ta['lp_sess_pct'] }}%</td><td style="padding:5px; border:1px solid #cbd5e1; background:#ffedd5;">{{ ta['sc_tot_pds'] }}/{{ ta['cj_pds'] }}</td><td style="padding:5px; border:1px solid #cbd5e1; {{ ta['pct_bg'](ta['cj_pds_pct']) }}">{{ ta['cj_pds_pct'] }}%</td><td style="padding:5px; border:1px solid #cbd5e1; background:#ffedd5;">{{ ta['tot_sess'] }}/{{ ta['cj_sess'] }}</td><td style="padding:5px; border:1px solid #cbd5e1; {{ ta['pct_bg'](ta['cj_sess_pct']) }}">{{ ta['cj_sess_pct'] }}%</td><td style="padding:5px; border:1px solid #cbd5e1; background:#ede9fe;">{{ ta['sc_tot_pds'] }}/{{ ta['lb_pds'] }}</td><td style="padding:5px; border:1px solid #cbd5e1; {{ ta['pct_bg'](ta['lb_pds_pct']) }}">{{ ta['lb_pds_pct'] }}%</td><td style="padding:5px; border:1px solid #cbd5e1; background:#ede9fe;">{{ ta['lb_filled'] }}</td></tr>{% endfor %}</tbody>
         </table>
     </div>
     {% endif %}
@@ -566,7 +556,7 @@ document.addEventListener('DOMContentLoaded', filterSchemeSubjects);
         <div style="text-align:center; border-bottom:1.5px solid #000; padding-bottom:4px; margin-bottom:6px;">
             <div style="font-size:10pt; font-weight:bold;">{{ school['ministry_name'] or "THE PRIME MINISTER'S OFFICE — REGIONAL ADMINISTRATION AND LOCAL GOVERNMENT" }}</div>
             <div style="font-size:13pt; font-weight:bold;">{{ school['name'] }} — SCHEME OF WORK ({{ school['academic_year'] or '2026' }})</div>
-            <div style="font-size:10pt;">SUBJECT: .............................. | CLASS: .................... | TEACHER: ........................................</div>
+            <table style="width:100%; border-collapse:collapse; font-size:9.5pt; margin-top:4px; text-align:left;"><tr><td style="border:1px solid #000; padding:4px;"><strong>TEACHER:</strong> ..............................</td><td style="border:1px solid #000; padding:4px;"><strong>SUBJECT:</strong> ..........................</td><td style="border:1px solid #000; padding:4px;"><strong>CLASS/FORM:</strong> ................</td><td style="border:1px solid #000; padding:4px;"><strong>TERM:</strong> I &amp; II | <strong>PDS/WK:</strong> ......</td></tr></table>
         </div>
         <table style="width:100%; border-collapse:collapse; font-size:10px;">
             <thead><tr style="background:#f1f5f9;">
@@ -1677,6 +1667,6 @@ document.addEventListener('DOMContentLoaded', function() {
 
 <script src="{{ url_for('static', filename='english_polisher.js') }}"></script>
 
-</body>
+<script>function filterTA(){var d=document.getElementById('taDocF').value,tc=document.getElementById('taTchF').value,sb=document.getElementById('taSubF').value,fr=document.getElementById('taFrmF').value,tb=document.querySelector('#lsubPane5 table');tb.querySelectorAll('tbody tr').forEach(function(r){var ok=(tc==='ALL'||r.dataset.tch===tc)&&(sb==='ALL'||r.dataset.subs.indexOf(sb)!==-1)&&(fr==='ALL'||r.dataset.forms.indexOf(fr)!==-1);r.style.display=ok?'':'none';});var map={sc:[2,3,4,5],lp:[6,7,8,9,10,11],cj:[12,13,14,15],lb:[16,17,18]};var gmap={sc:2,lp:3,cj:4,lb:5};var r1=tb.rows[0].cells;for(var k in gmap)r1[gmap[k]].style.display=(d==='ALL'||d===k)?'':'none';for(var i=1;i<tb.rows.length;i++){var cs=tb.rows[i].cells,off=(i===1?2:0);for(var j=2-off;j<cs.length;j++){var ci=j+off,sh=(d==='ALL'||map[d].indexOf(ci)!==-1);cs[j].style.display=sh?'':'none';}}}function printTA(col){var h=document.querySelector('#lsubPane5 table').outerHTML,st=col?'*{-webkit-print-color-adjust:exact!important;print-color-adjust:exact!important;}':'*{background:#fff!important;color:#000!important;border-color:#000!important;}',w=window.open('','_blank');w.document.write('<html><head><style>@page{size:A4 landscape;margin:8mm;}table{width:100%;border-collapse:collapse;font-size:10px;text-align:center;}th,td{border:1px solid #334155;padding:4px;}'+st+'</style></head><body><h3 style=text-align:center>{{ school["name"] }} - UCHAMBUZI WA UTENDAJI WA WALIMU</h3>'+h+'<script>document.addEventListener("DOMContentLoaded",function(){var rl="{{ (session.get("role") or "").upper() }}";var isEdu=(rl.indexOf("AEK")!==-1||rl.indexOf("DSEO")!==-1||rl.indexOf("DPEO")!==-1||rl.indexOf("DEO")!==-1||rl.indexOf("WEO")!==-1);var isHead=(rl.indexOf("HEAD")!==-1||rl.indexOf("MKUU")!==-1);if(isEdu){["lsubBtn1","lsubBtn2","lsubBtn3","lsubBtn4"].forEach(function(id){var e=document.getElementById(id);if(e)e.style.display="none";});}if((isEdu||(!isHead&&document.getElementById("lsubBtn5")))&&typeof showLauncherSub==="function")showLauncherSub(5);});</script></body></html></script></body>
 </html>
-<script src="/static/pwa_init.js?v=2027"></script>
+<script>window.initUniversalTables=function(){};</script>

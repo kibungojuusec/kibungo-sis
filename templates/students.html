@@ -64,8 +64,8 @@
         <a href="/students?form_level=Form Three&stream={{ f_stream }}&gender={{ f_gender }}&sort_mode={{ sort_mode }}" class="form-pill {{ 'active' if f_form=='Form Three' else '' }}">3️⃣ Form Three</a>
         <a href="/students?form_level=Form Four&stream={{ f_stream }}&gender={{ f_gender }}&sort_mode={{ sort_mode }}" class="form-pill {{ 'active' if f_form=='Form Four' else '' }}">4️⃣ Form Four</a>
     </div>
-    <a href="/admitted_students" class="btn" style="background:#0f766e; color:white; font-weight:bold; text-decoration:none; padding:9px 15px; border-radius:8px; box-shadow:0 3px 8px rgba(15,118,110,0.28); white-space:nowrap;">
-        📋 Admitted Students (Miaka Yote)
+    <a href="/admission_book" class="btn" style="background:#0f766e; color:white; font-weight:bold; text-decoration:none; padding:9px 15px; border-radius:8px; box-shadow:0 3px 8px rgba(15,118,110,0.28); white-space:nowrap;">
+        📘 Admission Book
     </a>
 </div>
 
@@ -111,7 +111,6 @@
             <th>JINA LA MWANAFUNZI</th>
             <th>JINSI</th>
             <th>KIDATO &amp; MKONDO</th>
-            <th>IDADI YA MASOMO</th>
             <th>KIJIJI / KITONGOJI</th>
             <th>SIMU YA MZAZI</th>
             <th>HALI (STATUS)</th>
@@ -125,7 +124,6 @@
             <td><strong>{{ s['full_name'] }}</strong></td>
             <td style="text-align:center;">{{ s['gender'] }}</td>
             <td>{{ s['form_level'] }} ({{ s['stream'] or 'A' }})</td>
-            <td style="text-align:center;"><span class="badge-subs">📚 Masomo {{ s['sub_cnt'] or 0 }}</span></td>
             <td>{{ s['village'] or '-' }} / {{ s['sub_village'] or '-' }}</td>
             <td>{{ s['parent_phone'] or '-' }}</td>
             <td style="text-align:center;"><span class="badge-active">{{ (s['status'] or 'ACTIVE').upper() }}</span></td>

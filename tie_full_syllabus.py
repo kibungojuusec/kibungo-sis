@@ -561,7 +561,7 @@ def get_full_tie_topics(sub_code, sub_name, form_level, term_filter='ALL'):
     ref_book = f"TIE ({ref_yr}). {sub_name.title()} for Secondary Schools {fl_s}."
 
     # Zuia kabisa somo lisilokuwepo kwenye mtaala wa kidato husika
-    if fl_s == "Form Four" and code_s in ("043", "060", "065", "037"):
+    if fl_s == "Form Four" and code_s in ("043", "065"):
         return []
     if fl_s in ("Form One", "Form Two", "Form Three") and code_s in ("011", "041", "061", "062", "036"):
         return []
@@ -612,6 +612,11 @@ def get_full_tie_topics(sub_code, sub_name, form_level, term_filter='ALL'):
             if term_filter != 'ALL' and tm != term_filter: continue
             res_m4.append({'term': tm, 'is_milestone': ms, 'main_competence': mc, 'specific_competence': go, 'month_name': mo, 'week_no': wk, 'teaching_activities': mt, 'specific_activities': st, 'periods_cnt': pd, 'learning_activities': ta, 'methods': la, 'resources': tl, 'references_txt': rf, 'assessment_tools': ass})
         return res_m4
+    try:
+        from tie_syllabi_bank import compile_syllabus_to_scheme
+        _bank_res = compile_syllabus_to_scheme(code_s, sub_name, fl_s, term_filter=term_filter)
+        if _bank_res is not None: return _bank_res
+    except Exception: pass
     if code_s == "033" and fl_s == "Form One":
         f1_exact = [
             ("Term I", 1, "ORIENTATION COURSE (JANUARY - FEBRUARY 2027)", "Orientation course", "", "", "January - February", "2nd-4th / 1st-4th", 0, "", "", "", ""),

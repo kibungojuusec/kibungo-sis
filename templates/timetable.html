@@ -71,12 +71,11 @@
 {% if msg %}<div class="alert-msg no-print">🔔 {{ msg }}</div>{% endif %}
 
 
-<div class="view-tabs no-print">
-    <a href="/timetable?view=class&form_level={{ sel_cls }}&stream={{ sel_str }}" class="v-tab {{ 'active' if view_mode=='class' else '' }}">🏫 1. Class Timetable</a>
-    <a href="/timetable?view=general" class="v-tab {{ 'active' if view_mode=='general' else '' }}">📋 2. General Teaching Timetable</a>
-    <a href="/timetable?view=teacher" class="v-tab {{ 'active' if view_mode=='teacher' else '' }}">👨‍🏫 3. Teacher's Timetable</a>
-    <a href="/timetable?view=student" class="v-tab {{ 'active' if view_mode=='student' else '' }}">🎓 4. Student's Timetable</a>
-    <a href="/timetable?view=settings&form_level={{ sel_cls }}" class="v-tab {{ 'active' if view_mode=='settings' else '' }}">⚙️ 5. Template, Vipindi & Vigezo</a>
+    {% if tt_scope in ('MGR','EDU','CT') %}<a href="/timetable?view=class&form_level={{ sel_cls }}&stream={{ sel_str }}" class="v-tab {{ 'active' if view_mode=='class' else '' }}">1. Class Timetable</a>{% endif %}
+    <a href="/timetable?view=general" class="v-tab {{ 'active' if view_mode=='general' else '' }}">2. General Teaching Timetable</a>
+    <a href="/timetable?view=teacher" class="v-tab {{ 'active' if view_mode=='teacher' else '' }}">3. Teacher Timetable</a>
+    {% if tt_scope == 'MGR' %}<a href="/timetable?view=settings&form_level={{ sel_cls }}" class="v-tab {{ 'active' if view_mode=='settings' else '' }}">5. Template, Vipindi & Vigezo</a>{% endif %}
+    {% if not can_edit_tt %}<style>form[method="POST"]{display:none!important;}</style>{% endif %}
 </div>
 {% if view_mode == 'settings' %}
 <!-- ===================================================================== -->

@@ -1,0 +1,47 @@
+{% extends 'base_layout.html' %}
+{% block content %}
+<div style="max-width:1280px; margin:0 auto; padding:12px;">
+  <div style="background:linear-gradient(135deg,#0f172a,#1e3a8a); color:white; padding:16px 20px; border-radius:12px; margin-bottom:14px; display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:10px;">
+    <div><h2 style="margin:0; font-size:19px;">📚 HIFADHI YA MIHUTASARI YA TIE (MSINGI & SEKONDARI)</h2><div style="font-size:12px; opacity:0.9; margin-top:4px;">Mihutasari yote inatumika kiotomatiki kwenye Scheme of Work & Lesson Plan.</div></div>
+    <a href="/syllabi_bank/template" style="background:#16a34a; color:white; text-decoration:none; padding:9px 14px; border-radius:8px; font-size:12px; font-weight:bold;">📥 Pakua Kiolezo cha Excel</a>
+  </div>
+  {% if msg %}<div style="background:#dcfce7; border:1px solid #16a34a; color:#166534; padding:10px 14px; border-radius:8px; margin-bottom:12px; font-weight:bold; font-size:13px;">✅ {{ msg }}</div>{% endif %}
+  <div style="background:white; border:1px solid #cbd5e1; border-radius:10px; padding:14px 16px; margin-bottom:16px;">
+    <h3 style="margin:0 0 10px; color:#1e3a8a; font-size:15px;">📤 Pakia Muhtasari Mpya (Kitabu cha PDF au Excel - Msingi & Sekondari)</h3>
+    <form method="POST" enctype="multipart/form-data" style="display:grid; grid-template-columns:repeat(auto-fit,minmax(175px,1fr)); gap:10px; align-items:end;">
+      <input type="hidden" name="action" value="upload_excel">
+      <div><label style="font-size:11.5px; font-weight:bold;">Ngazi</label><select name="level_type" style="width:100%; padding:7px; border:1px solid #94a3b8; border-radius:6px;"><option value="Secondary">Sekondari (Secondary)</option><option value="Primary">Msingi (Primary)</option><option value="Advanced">Advanced Level (F5-F6)</option></select></div>
+      <div><label style="font-size:11.5px; font-weight:bold;">Msimbo *</label><input type="text" name="sub_code" required placeholder="Mf. 032 au HISABATI" style="width:100%; padding:7px; border:1px solid #94a3b8; border-radius:6px;"></div>
+      <div><label style="font-size:11.5px; font-weight:bold;">Jina la Somo *</label><input type="text" name="sub_name" required placeholder="Mf. CHEMISTRY" style="width:100%; padding:7px; border:1px solid #94a3b8; border-radius:6px;"></div>
+      <div><label style="font-size:11.5px; font-weight:bold;">Kidato / Darasa *</label><input type="text" name="form_level" placeholder="Acha wazi kama PDF ina vidato 1-4" style="width:100%; padding:7px; border:1px solid #94a3b8; border-radius:6px;"></div>
+      <div><label style="font-size:11.5px; font-weight:bold;">Vipindi F1&2 (au F5/I-II)</label><input type="number" name="ppw_f12" value="3" style="width:100%;padding:7px;border:1px solid #94a3b8;border-radius:6px;"></div><div><label style="font-size:11.5px;font-weight:bold;">Vipindi F3&4 (au F6/III-VII)</label><input type="number" name="ppw_f34" value="4" style="width:100%; padding:7px; border:1px solid #94a3b8; border-radius:6px;"></div>
+      <div><label style="font-size:11.5px; font-weight:bold;">Faili la PDF au Excel *</label><input type="file" name="syllabus_file" accept=".pdf,.xlsx" required style="width:100%; padding:5px; border:1px solid #94a3b8; border-radius:6px;"></div>
+      <div><button type="submit" style="width:100%; background:#1e3a8a; color:white; border:none; padding:9px; border-radius:7px; font-weight:bold; cursor:pointer;">⬆️ Hifadhi Muhtasari</button></div>
+    </form>
+  </div>
+  <div style="background:white; border:1px solid #cbd5e1; border-radius:10px; padding:14px 16px;">
+    <h3 style="margin:0 0 10px; color:#0f172a; font-size:15px;">📋 Mihutasari Iliyohifadhiwa Kwenye Mfumo ({{ bank_items|length }})</h3>
+    <div style="overflow-x:auto;">
+      <table style="width:100%; border-collapse:collapse; font-size:12.5px;">
+        <thead><tr style="background:#1e293b; color:white; text-align:left;"><th style="padding:8px;">Ngazi</th><th style="padding:8px;">Msimbo</th><th style="padding:8px;">Somo</th><th style="padding:8px;">Kidato/Darasa</th><th style="padding:8px;">VIPINDI</th><th style="padding:8px;">Mada</th><th style="padding:8px;">Chanzo</th><th style="padding:8px;">Hatua</th></tr></thead>
+        <tbody>
+          {% for it in bank_items %}
+          <tr style="border-bottom:1px solid #e2e8f0;">
+            <td style="padding:8px; font-weight:bold;">{{ it['level'] }}</td><td style="padding:8px;">{{ it['code'] }}</td><td style="padding:8px; font-weight:bold; color:#1e3a8a;">{{ it['name'] }}</td><td style="padding:8px;">{{ it['form_level'] }}</td><td style="padding:8px; text-align:center;">{{ it['ppw'] }}</td><td style="padding:8px; text-align:center; font-weight:bold;">{{ it['rows_cnt'] }}</td>
+            <td style="padding:8px;"><span style="background:{{ '#dcfce7' if 'Built-in' in it['source'] else '#fef3c7' }}; color:{{ '#166534' if 'Built-in' in it['source'] else '#92400e' }}; padding:2px 8px; border-radius:999px; font-size:11px; font-weight:bold;">{{ it['source'] }}</span></td>
+            <td style="padding:8px; display:flex; gap:6px;">
+              <button type="button" onclick="var r=document.getElementById('det_{{ loop.index }}');r.hidden=!r.hidden;r.style.display=r.hidden?'none':'table-row';" style="background:#0284c7;color:#fff;border:none;border-radius:5px;padding:4px 9px;font-size:11px;cursor:pointer;">👁️ Angalia Mada</button><button type="button" onclick="var u=document.getElementById('upd_{{ loop.index }}');u.hidden=!u.hidden;u.style.display=u.hidden?'none':'table-row';" style="background:#d97706;color:#fff;border:none;border-radius:5px;padding:4px 9px;font-size:11px;font-weight:bold;cursor:pointer;">✏️ Update</button>
+              {% if 'Uploaded' in it['source'] %}<form method="POST" onsubmit="return confirm('Futa muhtasari huu?')" style="margin:0;"><input type="hidden" name="action" value="delete_custom_syllabus"><input type="hidden" name="level_type" value="{{ it['level'] }}"><input type="hidden" name="sub_code" value="{{ it['code'] }}"><input type="hidden" name="form_level" value="{{ it['form_level'] }}"><button type="submit" style="background:#dc2626;color:#fff;border:none;border-radius:5px;padding:4px 8px;font-size:11px;cursor:pointer;">🗑️ Futa</button></form>{% endif %}
+            </td>
+          </tr>
+          <tr class="no-page" id="det_{{ loop.index }}" hidden style="display:none; background:#f8fafc;"><td colspan="8" hidden style="padding:10px;">
+            <table class="no-page" style="width:100%; border-collapse:collapse; font-size:11px; background:white;"><thead><tr style="background:#e2e8f0;"><th style="border:1px solid #cbd5e1; padding:5px;">Main Comp.</th><th style="border:1px solid #cbd5e1; padding:5px;">Specific Comp.</th><th style="border:1px solid #cbd5e1; padding:5px;">Learning Activity</th><th style="border:1px solid #cbd5e1; padding:5px;">Methods</th><th style="border:1px solid #cbd5e1; padding:5px;">Assessment</th><th style="border:1px solid #cbd5e1; padding:5px;">Resources</th><th style="border:1px solid #cbd5e1; padding:5px;">Pds</th></tr></thead>
+            <tbody>{% for rw in it['rows'] %}<tr><td style="border:1px solid #cbd5e1; padding:5px;">{{ rw[0] }}</td><td style="border:1px solid #cbd5e1; padding:5px;">{{ rw[1] }}</td><td style="border:1px solid #cbd5e1; padding:5px;">{{ rw[2] }}</td><td style="border:1px solid #cbd5e1; padding:5px;">{{ rw[3] }}</td><td style="border:1px solid #cbd5e1; padding:5px;">{{ rw[4] }}</td><td style="border:1px solid #cbd5e1; padding:5px;">{{ rw[5] }}</td><td style="border:1px solid #cbd5e1; padding:5px; text-align:center;">{{ rw[6] }}</td></tr>{% endfor %}</tbody></table>
+          </td></tr>
+          <tr class="no-page" id="upd_{{ loop.index }}" hidden style="display:none;background:#fffbeb;"><td colspan="8" style="padding:10px;border:1px solid #f59e0b;"><form method="POST" style="display:flex;flex-wrap:wrap;gap:8px;align-items:center;"><input type="hidden" name="action" value="update_syllabus_meta"><input type="hidden" name="old_level_type" value="{{ it['level'] }}"><input type="hidden" name="sub_code" value="{{ it['code'] }}"><input type="hidden" name="old_form_level" value="{{ it['form_level'] }}">Ngazi: <select name="level_type" style="padding:5px;border:1px solid #94a3b8;border-radius:5px;"><option value="Primary" {% if it['level']=='Primary' %}selected{% endif %}>Primary</option><option value="Secondary" {% if it['level']=='Secondary' %}selected{% endif %}>Secondary</option><option value="Advanced" {% if it['level']=='Advanced' %}selected{% endif %}>Advanced</option></select> Somo: <input type="text" name="sub_name" value="{{ it['name'] }}" style="padding:5px;border:1px solid #94a3b8;border-radius:5px;"> Kidato: <input type="text" name="form_level" value="{{ it['form_level'] }}" style="padding:5px;border:1px solid #94a3b8;border-radius:5px;width:110px;"> VIPINDI: <input type="number" name="periods_per_week" value="{{ it['ppw'] }}" style="padding:5px;border:1px solid #94a3b8;border-radius:5px;width:70px;"><button type="submit" style="background:#15803d;color:#fff;border:none;border-radius:6px;padding:6px 12px;font-weight:bold;cursor:pointer;">💾 Hifadhi Mabadiliko</button></form></td></tr>
+          {% endfor %}
+        </tbody></table>
+    </div>
+  </div>
+</div>
+{% endblock %}

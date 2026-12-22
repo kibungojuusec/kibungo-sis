@@ -267,9 +267,10 @@
         {% set u_roles = session.get('role', '').upper() %}
         {% if 'ADMIN' in u_roles or 'HEAD' in u_roles or 'PRINCIPAL' in u_roles or 'ACADEMIC' in u_roles or 'AEK' in u_roles or 'DSEO' in u_roles or 'DPEO' in u_roles %}
         {% if 'AEK' in u_roles or 'DSEO' in u_roles or 'DPEO' in u_roles or 'ADMIN' in u_roles %}
-        <a href="/edu_officer" class="{{ 'active' if request.path == '/edu_officer' else '' }}"><span>Portal ya AEK / DSEO / DPEO</span><span class="nav-badge">UKAGUZI</span></a>
+        <a href="/edu_officer" class="{{ 'active' if request.path == '/edu_officer' else '' }}"><span style="color:#fecaca;font-weight:bold;">Fanya Ufuatiliaji na Maoni</span><span class="nav-badge" style="background:#dc2626;color:#fff;">UKAGUZI</span></a>
         {% endif %}
         <a href="/ikama" class="{{ 'active' if request.path == '/ikama' else '' }}"><span>Ikama & Mikondo</span><span class="nav-badge">IKAMA</span></a>
+        <a href="/syllabi_bank" class="{{ 'active' if request.path == '/syllabi_bank' else '' }}"><span>Hifadhi ya Mihutasari</span><span class="nav-badge">TIE</span></a>
         {% endif %}
         <!-- MENU KUU YA SAJILI SHULE YENYE SUB-MENU 3 (ADMIN & HEAD PEKEE) -->
         {% set u_roles = session.get('role', '').upper() %}
@@ -316,8 +317,8 @@
         {% endif %}
 
         <a href="/teachers_activity?tab=launcher" class="{{ 'active' if request.path == '/teachers_activity' else '' }}">
-            <span>📚 {{ "Teacher's Activity" if is_en else "Shughuli za Mwalimu" }}</span>
-            <span class="nav-badge">TAT</span>
+            <span>📚 {{ "Teaching Records" if is_en else "Nyaraka za Kitaaluma" }}</span>
+            <span class="nav-badge">TR</span>
         </a>
 
         <a href="/students" class="{{ 'active' if request.path == '/students' else '' }}">
@@ -453,26 +454,18 @@ window.addEventListener('pageshow', function(event) {
     <div style="background:#ffffff; border-radius:16px; max-width:740px; width:100%; padding:22px; box-shadow:0 25px 50px -12px rgba(0,0,0,0.45); max-height:88vh; overflow-y:auto;">
         <div style="display:flex; justify-content:space-between; align-items:center; border-bottom:2px solid #e2e8f0; padding-bottom:10px; margin-bottom:12px;">
             <div>
-                <h3 style="margin:0; color:#1e3a8a; font-size:17px;">📢 Ushauri wa Afisa Elimu & Maelekezo ya Mkuu wa Shule</h3>
-                <span style="font-size:12px; color:#64748b;">Ujumbe na maelekezo ya kitaalamu kwa uongozi na walimu wote.</span>
+                <h3 style="margin:0; color:#1e3a8a; font-size:17px;">📢 UJUMBE</h3>
+                <span style="font-size:12px; color:#64748b;">Soma ujumbe na uchukue hatua</span>
             </div>
             <button type="button" onclick="document.getElementById('leadershipNotesModal').style.display='none'" style="background:#e2e8f0; border:none; border-radius:8px; padding:6px 12px; font-weight:bold; cursor:pointer;">✖ Funga</button>
         </div>
 
-        {% set u_r_top = (session.get('role','') or '').upper() %}
-        {% if 'HEAD' in u_r_top or 'MKUU' in u_r_top or 'ADMIN' in u_r_top or 'SUPER_ADMIN' in u_r_top or 'DEO' in u_r_top or 'WEO' in u_r_top or 'QA' in u_r_top or 'AFISA' in u_r_top or 'ACADEMIC' in u_r_top %}
-        <form method="POST" action="{{ url_for('post_leadership_note') }}" style="background:#f8fafc; padding:12px; border-radius:10px; border:1px solid #cbd5e1; margin-bottom:14px; display:flex; flex-direction:column; gap:8px;">
-            <div style="display:flex; flex-wrap:wrap; gap:8px;">
-                <select name="area_topic" style="padding:8px 10px; border:1px solid #94a3b8; border-radius:7px; font-size:12.5px; font-weight:bold;">
-                    <option value="USHAURI WA AFISA ELIMU">🏛️ Ushauri wa Afisa Elimu</option>
-                    <option value="MAELEKEZO YA MKUU WA SHULE">🎓 Maelekezo ya Mkuu wa Shule</option>
-                    <option value="TAALUMA & MITIHANI">📊 Taaluma & Mitihani</option>
-                    <option value="NIDHAMU & MAHUDHURIO">🛡️ Nidhamu & Mahudhurio</option>
-                    <option value="MIUNDOMBINU & MAZINGIRA">🏫 Miundombinu & Mazingira</option>
-                </select>
-                <input type="text" name="message_text" required placeholder="Andika ushauri, pongezi, au maelekezo hapa..." style="flex:1; min-width:220px; padding:8px 12px; border:1px solid #94a3b8; border-radius:7px; font-size:12.5px;">
-                <button type="submit" style="background:#1e3a8a; color:white; border:none; padding:8px 16px; border-radius:8px; font-weight:bold; font-size:12.5px; cursor:pointer;">📤 Tuma Ujumbe</button>
-            </div>
+        {% if can_send_notes and allowed_targets %}
+        <form method="POST" action="{{ url_for('post_leadership_note') }}" style="background:#f8fafc;padding:12px;border-radius:10px;border:1px solid #cbd5e1;margin-bottom:14px;display:flex;flex-wrap:wrap;gap:8px;">
+            <select name="target_code" style="padding:8px;border:1px solid #94a3b8;border-radius:7px;font-size:12.5px;font-weight:bold;background:#fffbeb;">{% for code, lbl in allowed_targets %}<option value="{{ code }}">{{ lbl }}</option>{% endfor %}</select>
+            
+            <input type="text" name="message_text" required placeholder="Andika ujumbe kwenda chini ya cheo chako..." style="flex:1;min-width:190px;padding:8px;border:1px solid #94a3b8;border-radius:7px;font-size:12.5px;">
+            <button type="submit" style="background:#1e3a8a;color:#fff;border:none;padding:8px 16px;border-radius:8px;font-weight:bold;cursor:pointer;">Tuma Ujumbe</button>
         </form>
         {% endif %}
 
@@ -480,11 +473,11 @@ window.addEventListener('pageshow', function(event) {
             {% for note in global_notes %}
             <div style="background:{{ '#eff6ff' if 'AFISA' in note['area_topic'] else '#f0fdf4' }}; border-left:4px solid {{ '#1d4ed8' if 'AFISA' in note['area_topic'] else '#15803d' }}; padding:10px 14px; border-radius:8px;">
                 <div style="display:flex; justify-content:space-between; font-size:11px; font-weight:bold; color:#334155; margin-bottom:4px;">
-                    <span>{{ note['area_topic'] }}</span>
+                    
                     <span>{{ note['created_at'] }}</span>
                 </div>
-                <div style="font-size:13.5px; color:#0f172a; margin-bottom:5px;">{{ note['message_text'] }}</div>
-                <div style="font-size:11px; color:#475569; font-weight:bold;">— {{ note['author_name'] }} ({{ note['author_role'] }})</div>
+                <div style="font-size:13.5px; font-weight:600; color:{{ '#0f172a' if note['is_mine'] else '#15803d' }}; margin-bottom:5px;">{{ note['message_text'] }}</div>
+                <div style="font-size:11px; color:#475569; font-weight:bold;">— {{ note['author_name'] }} ({{ note['author_role'] }}) | Kwa: {{ note['recipient_name'] }}</div>{% if note['is_mine'] %}<details style="margin-top:4px;font-size:11px;color:#1e3a8a;"><summary style="cursor:pointer;font-weight:bold;">Wamefungua: {{ note['read_count'] }} (Bofya kuona majina & muda)</summary>{% for rd in note['readers'] %}<div style="padding:2px 0 0 10px;color:#334155;">- {{ rd['reader_name'] }} ({{ rd['reader_role'] }}) - {{ rd['read_at'] }}</div>{% else %}<div style="padding-left:10px;color:#64748b;">Hakuna aliyefungua bado.</div>{% endfor %}</details>{% endif %}
             </div>
             {% else %}
             <p style="color:#64748b; font-size:13px; text-align:center; padding:12px;">Hakuna ushauri au maelekezo mapya yaliyotumwa bado.</p>
@@ -504,8 +497,7 @@ window.addEventListener('pageshow', function(event) {
         if (latestId > seenId) {
             badge.style.display = 'inline-block';
             badge.style.background = '#ef4444';
-            badge.innerText = 'NEW';
-            btn.style.borderColor = '#ef4444';
+            badge.innerText = 'UJUMBE MPYA!'; badge.style.fontSize = '11px'; badge.style.padding = '2px 7px'; btn.style.background = '#dc2626'; btn.style.borderColor = '#facc15'; btn.style.boxShadow = '0 0 12px #ef4444';
         } else if (latestId > 0) {
             badge.style.display = 'inline-block';
             badge.style.background = '#16a34a';
@@ -534,4 +526,4 @@ window.addEventListener('pageshow', function(event) {
 
 </html>
 
-<script src="/static/pwa_init.js?v=2027"></script>
+<script src="/static/pwa_init.js?v=5?v=2027"></script>
