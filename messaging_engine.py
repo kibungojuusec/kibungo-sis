@@ -9,13 +9,17 @@ def get_rank(role_str, is_ct=False):
     if is_ct or 'CLASS_TEACHER' in r: return 1
     return 0
 
+_MSG_READY = False
 def ensure_msg_tables(conn):
+    global _MSG_READY
+    if _MSG_READY: return
     conn.execute("CREATE TABLE IF NOT EXISTS leadership_notes (id INTEGER PRIMARY KEY AUTOINCREMENT, school_id INTEGER, author_id INTEGER DEFAULT 0, author_name TEXT, author_role TEXT, recipient_id INTEGER DEFAULT 0, recipient_name TEXT DEFAULT 'WOTE', target_code TEXT DEFAULT 'GRP:ALL', area_topic TEXT, message_text TEXT, created_at TEXT)")
     for sql in ('ALTER TABLE leadership_notes ADD COLUMN author_id INTEGER DEFAULT 0','ALTER TABLE leadership_notes ADD COLUMN recipient_id INTEGER DEFAULT 0','ALTER TABLE leadership_notes ADD COLUMN recipient_name TEXT DEFAULT "WOTE"','ALTER TABLE leadership_notes ADD COLUMN target_code TEXT DEFAULT "GRP:ALL"'):
         try: conn.execute(sql)
         except Exception: pass
     conn.execute("CREATE TABLE IF NOT EXISTS leadership_note_reads (id INTEGER PRIMARY KEY AUTOINCREMENT, note_id INTEGER, user_id INTEGER, reader_name TEXT, reader_role TEXT, read_at TEXT, UNIQUE(note_id, user_id))")
     conn.commit()
+    _MSG_READY = True
 
 def is_user_ct(conn, sid, full_name):
     t = conn.execute("SELECT id FROM teachers WHERE school_id=? AND UPPER(TRIM(full_name))=?", (sid, (full_name or '').strip().upper())).fetchone()
