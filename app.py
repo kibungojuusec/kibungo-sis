@@ -90,40 +90,6 @@ optimize_database()
 
 
 
-def init_advanced_exam_tables():
-    try:
-        conn = sqlite3.connect(DB_PATH, timeout=30)
-        conn.execute('''CREATE TABLE IF NOT EXISTS exam_candidates (
-            id INTEGER PRIMARY KEY AUTOINCREMENT, school_id INTEGER, exam_id INTEGER,
-            student_id INTEGER, candidate_no TEXT, sn INTEGER, UNIQUE(exam_id, student_id))''')
-        conn.execute('''CREATE TABLE IF NOT EXISTS grade_remarks (
-            id INTEGER PRIMARY KEY AUTOINCREMENT, school_id INTEGER, exam_id INTEGER,
-            form_level TEXT, grade_letter TEXT, class_teacher_remark TEXT DEFAULT '',
-            head_teacher_remark TEXT DEFAULT '', closing_date TEXT DEFAULT '', opening_date TEXT DEFAULT '',
-            UNIQUE(school_id, exam_id, form_level, grade_letter))''')
-        conn.execute('''CREATE TABLE IF NOT EXISTS character_assessments (
-            id INTEGER PRIMARY KEY AUTOINCREMENT, school_id INTEGER, exam_id INTEGER, student_id INTEGER,
-            c901 TEXT DEFAULT 'B', c902 TEXT DEFAULT 'B', c903 TEXT DEFAULT 'B', c904 TEXT DEFAULT 'B',
-            c905 TEXT DEFAULT 'B', c906 TEXT DEFAULT 'B', c907 TEXT DEFAULT 'B', c908 TEXT DEFAULT 'B',
-            c909 TEXT DEFAULT 'B', c910 TEXT DEFAULT 'B', c911 TEXT DEFAULT 'B', UNIQUE(exam_id, student_id))''')
-        conn.execute('''CREATE TABLE IF NOT EXISTS sms_settings (
-            school_id INTEGER PRIMARY KEY, api_url TEXT DEFAULT '', api_key TEXT DEFAULT '', sender_id TEXT DEFAULT 'NEXTSMS')''')
-        conn.execute('''CREATE TABLE IF NOT EXISTS sms_logs (
-            id INTEGER PRIMARY KEY AUTOINCREMENT, school_id INTEGER, phone TEXT, sms_type TEXT,
-            message TEXT, status TEXT, sent_at TEXT DEFAULT CURRENT_TIMESTAMP)''')
-        try: conn.execute("ALTER TABLE students ADD COLUMN admission_year INTEGER DEFAULT 2026")
-        except Exception: pass
-        conn.execute("UPDATE students SET admission_year=2026 WHERE admission_year IS NULL")
-        conn.execute("CREATE INDEX IF NOT EXISTS idx_cand_exam ON exam_candidates(exam_id, student_id)")
-        for sql_dt in ["ALTER TABLE grade_remarks ADD COLUMN closing_date TEXT DEFAULT ''", "ALTER TABLE grade_remarks ADD COLUMN opening_date TEXT DEFAULT ''"]:
-            try: conn.execute(sql_dt)
-            except Exception: pass
-        conn.commit()
-        conn.close()
-    except Exception:
-        pass
-
-init_advanced_exam_tables()
 
 @app.after_request
 def compress_response(response):
@@ -285,6 +251,43 @@ def get_db():
     except Exception:
         pass
     return conn
+
+def init_advanced_exam_tables():
+    try:
+        conn = get_db()
+        conn.execute('''CREATE TABLE IF NOT EXISTS marks (id INTEGER PRIMARY KEY AUTOINCREMENT, school_id INTEGER, exam_id INTEGER, student_id INTEGER, subject_id INTEGER, score REAL, grade TEXT, remarks TEXT)''')
+        conn.execute('''CREATE TABLE IF NOT EXISTS exam_candidates (
+            id INTEGER PRIMARY KEY AUTOINCREMENT, school_id INTEGER, exam_id INTEGER,
+            student_id INTEGER, candidate_no TEXT, sn INTEGER, UNIQUE(exam_id, student_id))''')
+        conn.execute('''CREATE TABLE IF NOT EXISTS grade_remarks (
+            id INTEGER PRIMARY KEY AUTOINCREMENT, school_id INTEGER, exam_id INTEGER,
+            form_level TEXT, grade_letter TEXT, class_teacher_remark TEXT DEFAULT '',
+            head_teacher_remark TEXT DEFAULT '', closing_date TEXT DEFAULT '', opening_date TEXT DEFAULT '',
+            UNIQUE(school_id, exam_id, form_level, grade_letter))''')
+        conn.execute('''CREATE TABLE IF NOT EXISTS character_assessments (
+            id INTEGER PRIMARY KEY AUTOINCREMENT, school_id INTEGER, exam_id INTEGER, student_id INTEGER,
+            c901 TEXT DEFAULT 'B', c902 TEXT DEFAULT 'B', c903 TEXT DEFAULT 'B', c904 TEXT DEFAULT 'B',
+            c905 TEXT DEFAULT 'B', c906 TEXT DEFAULT 'B', c907 TEXT DEFAULT 'B', c908 TEXT DEFAULT 'B',
+            c909 TEXT DEFAULT 'B', c910 TEXT DEFAULT 'B', c911 TEXT DEFAULT 'B', UNIQUE(exam_id, student_id))''')
+        conn.execute('''CREATE TABLE IF NOT EXISTS sms_settings (
+            school_id INTEGER PRIMARY KEY, api_url TEXT DEFAULT '', api_key TEXT DEFAULT '', sender_id TEXT DEFAULT 'NEXTSMS')''')
+        conn.execute('''CREATE TABLE IF NOT EXISTS sms_logs (
+            id INTEGER PRIMARY KEY AUTOINCREMENT, school_id INTEGER, phone TEXT, sms_type TEXT,
+            message TEXT, status TEXT, sent_at TEXT DEFAULT CURRENT_TIMESTAMP)''')
+        try: conn.execute("ALTER TABLE students ADD COLUMN admission_year INTEGER DEFAULT 2026")
+        except Exception: pass
+        conn.execute("UPDATE students SET admission_year=2026 WHERE admission_year IS NULL")
+        conn.execute("CREATE INDEX IF NOT EXISTS idx_cand_exam ON exam_candidates(exam_id, student_id)")
+        for sql_dt in ["ALTER TABLE grade_remarks ADD COLUMN closing_date TEXT DEFAULT ''", "ALTER TABLE grade_remarks ADD COLUMN opening_date TEXT DEFAULT ''"]:
+            try: conn.execute(sql_dt)
+            except Exception: pass
+        conn.commit()
+        conn.close()
+    except Exception:
+        pass
+
+init_advanced_exam_tables()
+
 
 
 def get_user_scope(conn, sid):
