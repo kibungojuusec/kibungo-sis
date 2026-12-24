@@ -57,6 +57,7 @@ def init_teachers_activity_tables(conn):
         "ALTER TABLE teacher_lesson_plans ADD COLUMN is_saved INTEGER DEFAULT 0",
         "ALTER TABLE teacher_lesson_plans ADD COLUMN is_certified INTEGER DEFAULT 0",
         "ALTER TABLE teacher_schemes ADD COLUMN is_customized INTEGER DEFAULT 0",
+        "ALTER TABLE teacher_schemes ADD COLUMN uploaded_file TEXT DEFAULT ''",
         "ALTER TABLE teacher_lesson_plans ADD COLUMN is_customized INTEGER DEFAULT 0",
         "ALTER TABLE class_journals ADD COLUMN is_customized INTEGER DEFAULT 1",
         "ALTER TABLE subject_logbooks ADD COLUMN is_customized INTEGER DEFAULT 0"
@@ -270,9 +271,12 @@ def register_routes(app):
                     msg = "⛔ ZUIO LA MADARAKA: Hujapangiwa kufundisha somo hili katika kidato hiki!"
                 else:
                     confirm_dup_sc = request.form.get('confirm_dup', '0')
-                    dup_sc = conn.execute("SELECT id, status FROM teacher_schemes WHERE school_id=? AND teacher_id=? AND subject_id=? AND form_level=? AND academic_year=? AND term=?",
+                    dup_sc = conn.execute("SELECT id, status, is_customized, uploaded_file FROM teacher_schemes WHERE school_id=? AND teacher_id=? AND subject_id=? AND form_level=? AND academic_year=? AND term=?",
                                           (sid, uid, sub_id, fl, yr, tm)).fetchone()
-                    if dup_sc and confirm_dup_sc != '1':
+                    if dup_sc and (int(dup_sc['is_customized'] or 0)==1 or (dup_sc['uploaded_file'] or '').strip()):
+                        active_tab, slide_no, sel_scheme_id = 'tab1', 2, dup_sc['id']
+                        msg = '🛡️ ULINZI WA MABORESHO: Scheme yako iliyoboreshwa/kupakiwa imefunguliwa bila kufutwa!'
+                    elif dup_sc and confirm_dup_sc != '1':
                         active_tab, slide_no = 'tab1', 1
                         msg = f"DUP_SC_90|{sub_id}|{fl}|{yr}|{tm}"
                     else:
@@ -338,6 +342,20 @@ def register_routes(app):
                 conn.execute("UPDATE teacher_schemes SET unlock_requested=2 WHERE id=? AND school_id=? AND teacher_id=? AND status='APPROVED'", (sc_id, sid, uid))
                 conn.commit()
                 msg = "🔔 Ombi la kufutiwa Scheme of Work iliyoidhinishwa limetumwa kwa Mkuu wa Shule!"
+            elif act == 'upload_teacher_scheme':
+                import os, werkzeug.utils
+                sub_id=int(request.form.get('subject_id') or 0); fl=request.form.get('form_level','Form Two'); yr=int(request.form.get('academic_year') or 2026); tm=request.form.get('term','Term I & II'); fobj=request.files.get('scheme_file')
+                if fobj and fobj.filename and (is_admin or (sub_id,fl) in allowed_pairs):
+                    os.makedirs('static/uploads/schemes',exist_ok=True)
+                    fn=f'{sid}_{uid}_{sub_id}_{werkzeug.utils.secure_filename(fobj.filename)}'
+                    fobj.save(os.path.join('static/uploads/schemes',fn))
+                    sub_r=conn.execute('SELECT id,code,name FROM subjects WHERE id=? AND school_id=?',(sub_id,sid)).fetchone()
+                    ex=conn.execute('SELECT id FROM teacher_schemes WHERE school_id=? AND teacher_id=? AND subject_id=? AND form_level=? AND academic_year=?',(sid,uid,sub_id,fl,yr)).fetchone()
+                    if ex:
+                        conn.execute('UPDATE teacher_schemes SET uploaded_file=?,is_saved=1,is_customized=1 WHERE id=?',(fn,ex['id'])); sel_scheme_id=ex['id']
+                    elif sub_r:
+                        c2=conn.execute("INSERT INTO teacher_schemes(school_id,teacher_id,teacher_name,subject_id,subject_code,subject_name,form_level,academic_year,term,status,is_saved,is_customized,uploaded_file,created_at) VALUES(?,?,?,?,?,?,?,?,?,'DRAFT',1,1,?,DATE('now'))",(sid,uid,u_name,sub_r['id'],sub_r['code'],sub_r['name'],fl,yr,tm,fn)); sel_scheme_id=c2.lastrowid
+                    conn.commit(); active_tab,slide_no='tab1',2; msg='✅ Scheme yako imepakiwa salama katika ngazi yako pekee (haitafutwa na Default)!'
             elif act == 'save_scheme_rows':
                 sc_id = int(request.form.get('scheme_id') or 0)
                 sc_obj = conn.execute("SELECT * FROM teacher_schemes WHERE id=? AND school_id=?", (sc_id, sid)).fetchone()
