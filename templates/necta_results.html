@@ -29,11 +29,12 @@
     .nec-table th { background: #0f172a; color: white; font-weight: bold; }
     .nec-table tbody tr:hover { background: #f8fafc; }
     @media print {
-        .no-print { display: none !important; }
+        .no-print, .sis-pager, .sidebar, .topbar, nav, header, footer, aside { display: none !important; } body, .main, .container, .content { background:#fff !important; margin:0 !important; padding:0 !important; width:100% !important; max-width:100% !important; } .nec-table th, .nec-table td { border:1px solid #000 !important; padding:4px 5px !important; font-size:10px !important; } .nec-table th { background:#e2e8f0 !important; color:#000 !important; -webkit-print-color-adjust:exact; print-color-adjust:exact; }
         .nec-card { box-shadow: none; border: none; padding: 0; }
     }
 </style>
 
+{% if ok_msg %}<div style="background:#f0fdf4;border:1.5px solid #16a34a;color:#166534;padding:10px 14px;border-radius:8px;margin-bottom:12px;font-weight:bold;">{{ ok_msg }}</div>{% endif %}
 {% if err_msg %}
 <div style="background:#fef2f2; border:1.5px solid #dc2626; color:#991b1b; padding:11px 14px; border-radius:8px; margin-bottom:12px; font-weight:bold;">{{ err_msg }}</div>
 {% endif %}
@@ -48,141 +49,23 @@
 <div class="nec-card no-print">
     <form method="POST" action="/necta_results" style="display:grid; grid-template-columns:repeat(auto-fit, minmax(180px, 1fr)); gap:12px; align-items:end;">
         <div>
-            <label style="font-size:12px; font-weight:bold; display:block; margin-bottom:4px;">Namba ya Kituo (Centre No) *</label>
-            <input type="text" name="centre_no" value="{{ centre_no }}" required placeholder="Mf. S3218 au S0101" style="width:100%; padding:8px; border:1.5px solid #cbd5e1; border-radius:6px; font-weight:bold; text-transform:uppercase;">
+            <label style="font-size:12px; font-weight:bold; display:block; margin-bottom:4px;">Namba au Jina la Shule Yoyote *</label>
+            <input type="text" name="centre_no" value="{{ centre_no }}" required placeholder="Mf. S3218, P0101, PS0101001 au KIBUNGOJUU" style="width:100%; padding:8px; border:1.5px solid #cbd5e1; border-radius:6px; font-weight:bold; text-transform:uppercase;">
         </div>
         <div>
             <label style="font-size:12px; font-weight:bold; display:block; margin-bottom:4px;">Aina ya Mtihani *</label>
             <select name="exam_type" style="width:100%; padding:8px; border:1.5px solid #cbd5e1; border-radius:6px; font-weight:bold;">
                 <option value="csee" {{ 'selected' if exam_type=='csee' else '' }}>CSEE (Form Four)</option>
                 <option value="ftna" {{ 'selected' if exam_type=='ftna' else '' }}>FTNA (Form Two)</option>
-                <option value="acsee" {{ 'selected' if exam_type=='acsee' else '' }}>ACSEE (Form Six)</option>
+                <option value="acsee" {{ 'selected' if exam_type=='acsee' else '' }}>ACSEE (Form Six)</option><option value="psle" {{ 'selected' if exam_type=='psle' else '' }}>PSLE (Standard Seven)</option><option value="sfna" {{ 'selected' if exam_type=='sfna' else '' }}>SFNA (Standard Four)</option>
             </select>
         </div>
         <div>
             <label style="font-size:12px; font-weight:bold; display:block; margin-bottom:4px;">Mwaka wa Mtihani *</label>
-            <input type="number" name="exam_year" value="{{ exam_year }}" min="2015" max="2030" required style="width:100%; padding:8px; border:1.5px solid #cbd5e1; border-radius:6px; font-weight:bold;">
+            <input type="number" name="exam_year" value="{{ exam_year }}" min="2005" max="2035" required style="width:100%; padding:8px; border:1.5px solid #cbd5e1; border-radius:6px; font-weight:bold;">
         </div>
         <div style="display:flex; gap:8px;">
-            <button type="submit" class="btn btn-primary" style="padding:9px 18px; font-weight:bold; flex:1;">🔍 Vuta Matokeo NECTA</button>
-            {% if results_rows %}
-            <button type="button" onclick="window.print()" class="btn" style="background:#0f766e; color:white; padding:9px 14px; font-weight:bold; border:none; border-radius:6px; cursor:pointer;">🖨️ Print</button>
-            {% endif %}
-        </div>
-    </form>
-</div>
-{% if results_rows %}
-<div class="div-grid">
-    <div class="div-box"><h3>{{ results_rows|length }}</h3><span>Watahiniwa Wote</span></div>
-    <div class="div-box" style="border-bottom:4px solid #16a34a;"><h3>{{ div_summary['I'] }}</h3><span>Division I</span></div>
-    <div class="div-box" style="border-bottom:4px solid #0284c7;"><h3>{{ div_summary['II'] }}</h3><span>Division II</span></div>
-    <div class="div-box" style="border-bottom:4px solid #ca8a04;"><h3>{{ div_summary['III'] }}</h3><span>Division III</span></div>
-    <div class="div-box" style="border-bottom:4px solid #ea580c;"><h3>{{ div_summary['IV'] }}</h3><span>Division IV</span></div>
-    <div class="div-box" style="border-bottom:4px solid #dc2626;"><h3>{{ div_summary['0'] }}</h3><span>Division 0</span></div>
-</div>
-
-<div class="nec-card">
-    <h3 style="margin:0 0 10px 0; color:#0f172a;">📋 {{ fetched_title }}</h3>
-    <div style="overflow-x:auto;">
-    <table class="nec-table">
-        <thead>
-            <tr>
-                <th>SN</th>
-                <th>CNO (Namba)</th>
-                <th>Jina Kamili (Admission Book)</th>
-                <th>Jinsi</th>
-                <th>Point (AGGT)</th>
-                <th>Division</th>
-                <th>Alama za Masomo (Detailed Subjects)</th>
-            </tr>
-        </thead>
-        <tbody>
-            {% for r in results_rows %}
-            <tr>
-                <td style="text-align:center;">{{ loop.index }}</td>
-                <td><strong>{{ r['cno'] }}</strong></td>
-                <td><strong>{{ r['name'] }}</strong></td>
-                <td style="text-align:center;">{{ r['sex'] }}</td>
-                <td style="text-align:center; font-weight:bold;">{{ r['aggt'] }}</td>
-                <td style="text-align:center; font-weight:bold; color:{{ '#16a34a' if r['div']=='I' else ('#dc2626' if r['div']=='0' else '#1e3a8a') }};">{{ r['div'] }}</td>
-                <td style="font-size:11.5px;">{{ r['subjects'] }}</td>
-            </tr>
-            {% endfor %}
-        </tbody>
-    </table>
-    </div>
-</div>
-{% endif %}
-{% if ok_msg %}
-<div style="background:#f0fdf4; border:1.5px solid #16a34a; color:#14532d; padding:11px 14px; border-radius:8px; margin-bottom:12px; font-weight:bold;">{{ ok_msg }}</div>
-{% endif %}
-
-<div class="nec-card no-print" style="border-top-color:#0f766e; background:#f0fdfa;">
-    <div style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:8px; margin-bottom:10px;">
-        <strong style="color:#0f766e; font-size:13.5px;">📤 Unganisha Majina ya Watahiniwa (Pakia Faili la NECTA Excel / CSV)</strong>
-        <a href="/necta_results?download_template=1&centre_no={{ centre_no }}" class="btn" style="background:#0f766e; color:white; padding:6px 12px; font-size:12px; font-weight:bold; text-decoration:none; border-radius:6px;">📥 Download Template Excel</a>
-    </div>
-    <form method="POST" action="/necta_results" enctype="multipart/form-data" style="display:grid; grid-template-columns:repeat(auto-fit, minmax(170px, 1fr)); gap:10px; align-items:end;">
-        <input type="hidden" name="action" value="upload_necta_names">
-        <div>
-            <label style="font-size:11.5px; font-weight:bold; display:block; margin-bottom:3px;">Kituo (Centre No) *</label>
-            <input type="text" name="up_centre_no" value="{{ centre_no }}" required placeholder="Mf. S3218" style="width:100%; padding:7px; border:1px solid #cbd5e1; border-radius:6px; font-weight:bold; text-transform:uppercase;">
-        </div>
-        <div>
-            <label style="font-size:11.5px; font-weight:bold; display:block; margin-bottom:3px;">Mwaka wa Mtihani *</label>
-            <input type="number" name="up_exam_year" value="{{ exam_year }}" required style="width:100%; padding:7px; border:1px solid #cbd5e1; border-radius:6px; font-weight:bold;">
-        </div>
-        <div>
-            <label style="font-size:11.5px; font-weight:bold; display:block; margin-bottom:3px;">Chagua Faili (Excel / CSV) *</label>
-            <input type="file" name="names_file" accept=".xlsx,.xls,.csv" required style="width:100%; padding:5px; background:white; border:1px solid #cbd5e1; border-radius:6px;">
-        </div>
-        <div>
-            <button type="submit" class="btn btn-success" style="width:100%; padding:8px 14px; font-weight:bold;">⬆️ Pakia Majina</button>
-        </div>
-    </form>
-    {% if saved_archives %}
-    <div style="margin-top:12px; padding-top:10px; border-top:1px dashed #cbd5e1;">
-        <span style="font-size:12px; font-weight:bold; color:#0f172a; display:block; margin-bottom:6px;">🗄️ Kumbukumbu za Matokeo ya NECTA Zilizohifadhiwa Kwenye Database (Miaka Yote):</span>
-        <div style="display:flex; gap:8px; flex-wrap:wrap;">
-            {% for sa in saved_archives %}
-            <a href="/necta_results?load_saved=1&centre_no={{ sa['centre_no'] }}&exam_type={{ sa['exam_type'] }}&exam_year={{ sa['exam_year'] }}"
-               style="background:#e0f2fe; color:#0369a1; border:1px solid #7dd3fc; padding:5px 11px; border-radius:6px; font-size:12px; font-weight:bold; text-decoration:none;">
-                📂 {{ sa['centre_no'] }} — {{ sa['exam_type']|upper }} {{ sa['exam_year'] }} ({{ sa['cnt'] }} watahiniwa)
-            </a>
-            {% endfor %}
-        </div>
-    </div>
-    {% endif %}
-	
-</div>
-<div class="nec-card no-print" style="border-top-color:#7c3aed; background:#faf5ff;">
-    <strong style="color:#6d28d9; font-size:13px; display:block; margin-bottom:8px;">📄 Njia Mbadala (Offline): Pakia Ukurasa wa Matokeo ya NECTA Uliouhifadhi Kutoka Chrome (.htm / .html)</strong>
-    <form method="POST" action="/necta_results" enctype="multipart/form-data" style="display:grid; grid-template-columns:repeat(auto-fit, minmax(150px, 1fr)); gap:10px; align-items:end;">
-        <input type="hidden" name="action" value="upload_necta_html">
-        <div>
-            <label style="font-size:11px; font-weight:bold; display:block;">Kituo (Centre No)</label>
-            <input type="text" name="htm_centre_no" value="{{ centre_no }}" required style="width:100%; padding:6px; border:1px solid #cbd5e1; border-radius:6px; font-weight:bold; text-transform:uppercase;">
-        </div>
-        <div>
-            <label style="font-size:11px; font-weight:bold; display:block;">Mtihani</label>
-            <select name="htm_exam_type" style="width:100%; padding:6px; border:1px solid #cbd5e1; border-radius:6px; font-weight:bold;">
-                <option value="csee" {{ 'selected' if exam_type=='csee' else '' }}>CSEE</option>
-                <option value="ftna" {{ 'selected' if exam_type=='ftna' else '' }}>FTNA</option>
-                <option value="acsee" {{ 'selected' if exam_type=='acsee' else '' }}>ACSEE</option>
-            </select>
-        </div>
-        <div>
-            <label style="font-size:11px; font-weight:bold; display:block;">Mwaka</label>
-            <input type="number" name="htm_exam_year" value="{{ exam_year }}" required style="width:100%; padding:6px; border:1px solid #cbd5e1; border-radius:6px; font-weight:bold;">
-        </div>
-        <div>
-            <label style="font-size:11px; font-weight:bold; display:block;">Faili la NECTA (.htm)</label>
-            <input type="file" name="necta_html_file" accept=".htm,.html" required style="width:100%; padding:4px; background:white; border:1px solid #cbd5e1; border-radius:6px;">
-        </div>
-        <div>
-            <button type="submit" class="btn" style="width:100%; background:#7c3aed; color:white; padding:7px 12px; font-weight:bold; border:none; border-radius:6px; cursor:pointer;">📥 Soma &amp; Hifadhi NECTA</button>
-        </div>
-    </form>
-</div>
-
+            <button type="submit" class="btn btn-primary" style="padding:9px 18px; font-weight:bold; flex:1;">🔍 Vuta Matokeo NECTA</button><button type="submit" name="action" value="link_necta_names" style="background:#15803d;color:#fff;padding:9px 14px;font-weight:bold;border:none;border-radius:6px;cursor:pointer;">🔗 Unganisha Matokeo na Majina</button><button type="button" onclick="window.print()" style="background:#0f766e;color:#fff;padding:9px 14px;font-weight:bold;border:none;border-radius:6px;cursor:pointer;">🖨️ Print</button></div></form></div>
+            <style>.ns-tbl{width:100%;border-collapse:collapse;font-size:10.5px;background:#fff;margin-bottom:10px;}.ns-tbl th,.ns-tbl td{border:1px solid #0f172a;padding:3px 4px;text-align:center;}.ns-tbl th{background:#e2e8f0;color:#0f172a;font-weight:bold;}.v-sub{writing-mode:vertical-rl;transform:rotate(180deg);white-space:nowrap;height:148px;padding:5px 2px!important;font-size:9.5px;}@media print{.ns-tbl{font-size:9px;}}</style>{% if results_rows %}<div style="background:#fff;border:2px solid #0f172a;padding:10px 14px;margin-bottom:8px;display:grid;grid-template-columns:70px 1fr 70px;align-items:center;text-align:center;"><div>{% if school['logo_path'] %}<img src="/static/{{ school['logo_path'] }}" style="width:64px;height:68px;object-fit:contain;">{% endif %}</div><div><h3 style="margin:0;font-size:12.5px;color:#0f172a;">NATIONAL EXAMINATIONS COUNCIL OF TANZANIA</h3><h2 style="margin:2px 0;font-size:16px;color:#0369a1;">{{ ana['ex_title'] }}</h2><p style="margin:2px 0;font-size:12.5px;font-weight:bold;color:#1e293b;">{{ ana['c_line'] }}</p></div><div></div></div><table class="ns-tbl no-page"><tr><th colspan="24">DIVISION PERFORMANCE SUMMARY - {{ ana['ex_title'] }}</th></tr><tr><th colspan="3">REGISTERED</th><th colspan="3">SAT</th><th colspan="3">ABS</th><th colspan="3">DIV I</th><th colspan="3">DIV II</th><th colspan="3">DIV III</th><th colspan="3">DIV IV</th><th colspan="3">DIV 0 (INC. REFERRED)</th></tr><tr>{% for _ in range(8) %}<th>M</th><th>F</th><th>T</th>{% endfor %}</tr><tr>{% for k in ['REG','SAT','ABS','I','II','III','IV','0'] %}<td>{{ ana['ds'][k]['M'] }}</td><td>{{ ana['ds'][k]['F'] }}</td><td style="font-weight:bold;">{{ ana['ds'][k]['T'] }}</td>{% endfor %}</tr><tr><td colspan="8"><strong>PASSED (DIV I-IV): {{ ana['passed'] }} ({{ ana['pass_pct'] }}%)</strong></td><td colspan="8"><strong>FAILED (DIV 0 / REFERRED): {{ ana['failed'] }}</strong></td><td colspan="8"><strong>SCHOOL G.P.A: {{ ana['gpa'] }}</strong></td></tr></table><table class="ns-tbl no-page"><tr><th colspan="29">EXAMINATION CENTRE SUBJECTS PERFORMANCE</th></tr><tr><th rowspan="2">SUBJECT</th><th colspan="3">REGISTERED</th><th colspan="3">SAT</th><th colspan="3">ABS</th><th colspan="3">A</th><th colspan="3">B</th><th colspan="3">C</th><th colspan="3">D</th><th colspan="3">F</th><th rowspan="2">PASS</th><th rowspan="2">PERCENT</th><th rowspan="2">G.P.A</th><th rowspan="2">COMPETENCY LEVEL</th></tr><tr>{% for _ in range(8) %}<th>M</th><th>F</th><th>T</th>{% endfor %}</tr>{% for sm in ana['subs'] %}<tr><td style="text-align:left;font-weight:bold;">{{ sm['label'] }}</td>{% for k in ['REG','SAT','ABS','A','B','C','D','F'] %}<td>{{ sm[k]['M'] }}</td><td>{{ sm[k]['F'] }}</td><td style="font-weight:bold;">{{ sm[k]['T'] }}</td>{% endfor %}<td style="font-weight:bold;">{{ sm['PASS'] }}</td><td>{{ sm['PCT'] }}%</td><td>{{ sm['GPA'] }}</td><td>{{ sm['COMP'] }}</td></tr>{% endfor %}</table><table class="ns-tbl no-top-page"><tr><th rowspan="2">SN</th><th rowspan="2">CAND. NO</th><th rowspan="2">CANDIDATE NAME</th><th rowspan="2">SEX</th><th colspan="{{ ana['subs']|length }}">SUBJECTS (GRADE ONLY)</th><th rowspan="2">AGGT</th><th rowspan="2">DIV</th><th rowspan="2">POS</th><th rowspan="2">STATUS</th></tr><tr>{% for sm in ana['subs'] %}<th class="v-sub">{{ sm['label'] }}</th>{% endfor %}</tr>{% for c in ana['cands'] %}<tr><td>{{ loop.index }}</td><td style="font-weight:bold;">{{ c['cno'] }}</td><td style="text-align:left;font-weight:bold;">{{ c['name'] }}</td><td>{{ c['sex'] }}</td>{% for sm in ana['subs'] %}<td style="font-weight:bold;">{{ c['grades'].get(sm['key'], '-') }}</td>{% endfor %}<td style="font-weight:bold;">{{ c['aggt'] }}</td><td style="font-weight:bold;">{{ c['div'] }}</td><td>{{ c['pos'] }}</td><td style="font-weight:bold;">{{ c['status'] }}</td></tr>{% endfor %}</table>{% endif %}
+<div class="no-print" style="display:grid;grid-template-columns:repeat(auto-fit,minmax(310px,1fr));gap:14px;margin-top:14px;"><div class="nec-card" style="margin:0;border-top-color:#15803d;"><h4 style="margin:0 0 10px;color:#15803d;">📤 1. Unganisha Majina (Pakia Excel / CSV)</h4><form method="POST" enctype="multipart/form-data" style="display:grid;grid-template-columns:1fr 1fr;gap:8px;"><input type="hidden" name="action" value="upload_necta_names"><div><label style="font-size:11px;font-weight:bold;">Kituo (Centre No)</label><input type="text" name="up_centre_no" value="{{ centre_no }}" style="width:100%;padding:7px;border:1px solid #cbd5e1;border-radius:6px;"></div><div><label style="font-size:11px;font-weight:bold;">Mwaka</label><input type="number" name="up_exam_year" value="{{ exam_year }}" style="width:100%;padding:7px;border:1px solid #cbd5e1;border-radius:6px;"></div><div style="grid-column:1/-1;"><label style="font-size:11px;font-weight:bold;">Faili la Majina (.xlsx / .csv)</label><input type="file" name="names_file" accept=".xlsx,.xls,.csv" required style="width:100%;padding:6px;border:1px solid #cbd5e1;border-radius:6px;background:#f8fafc;"></div><button type="submit" style="grid-column:1/-1;background:#15803d;color:#fff;padding:8px;border:none;border-radius:6px;font-weight:bold;cursor:pointer;">⬆️ Pakia & Hifadhi Majina</button></form></div><div class="nec-card" style="margin:0;border-top-color:#0284c7;"><h4 style="margin:0 0 10px;color:#0369a1;">📄 2. Pakia Ukurasa wa NECTA (.htm Kutoka Chrome)</h4><form method="POST" enctype="multipart/form-data" style="display:grid;grid-template-columns:1fr 1fr 1fr;gap:8px;"><input type="hidden" name="action" value="upload_necta_html"><div><label style="font-size:11px;font-weight:bold;">Kituo</label><input type="text" name="htm_centre_no" value="{{ centre_no }}" style="width:100%;padding:7px;border:1px solid #cbd5e1;border-radius:6px;"></div><div><label style="font-size:11px;font-weight:bold;">Mtihani</label><select name="htm_exam_type" style="width:100%;padding:7px;border:1px solid #cbd5e1;border-radius:6px;"><option value="ftna">FTNA</option><option value="csee">CSEE</option><option value="acsee">ACSEE</option><option value="psle">PSLE</option><option value="sfna">SFNA</option></select></div><div><label style="font-size:11px;font-weight:bold;">Mwaka</label><input type="number" name="htm_exam_year" value="{{ exam_year }}" style="width:100%;padding:7px;border:1px solid #cbd5e1;border-radius:6px;"></div><div style="grid-column:1/-1;"><label style="font-size:11px;font-weight:bold;">Faili la NECTA (.htm / .html)</label><input type="file" name="necta_html_file" accept=".htm,.html" required style="width:100%;padding:6px;border:1px solid #cbd5e1;border-radius:6px;background:#f8fafc;"></div><button type="submit" style="grid-column:1/-1;background:#0369a1;color:#fff;padding:8px;border:none;border-radius:6px;font-weight:bold;cursor:pointer;">📥 Soma & Hifadhi Matokeo NECTA</button></form></div></div>{% if saved_archives %}<div class="nec-card no-print" style="margin-top:14px;"><h4 style="margin:0 0 8px;color:#0f172a;">🗄️ 3. Kumbukumbu za Matokeo ya NECTA Zilizohifadhiwa</h4><div style="display:flex;flex-wrap:wrap;gap:8px;">{% for sa in saved_archives %}<div style="display:inline-flex;align-items:center;gap:8px;background:#f8fafc;padding:6px 12px;border-radius:8px;border:1px solid #cbd5e1;"><a href="/necta_results?centre_no={{ sa['centre_no'] }}&exam_type={{ sa['exam_type'] }}&exam_year={{ sa['exam_year'] }}&load_saved=1" style="font-weight:bold;color:#1e3a8a;text-decoration:none;">📂 {{ sa['centre_no'] }} - {{ sa['exam_type']|upper }} {{ sa['exam_year'] }} ({{ sa['cnt'] }} watahiniwa)</a><form method="POST" style="margin:0;" onsubmit="return confirm('Futa matokeo haya?')"><input type="hidden" name="action" value="delete_necta_archive"><input type="hidden" name="centre_no" value="{{ sa['centre_no'] }}"><input type="hidden" name="exam_type" value="{{ sa['exam_type'] }}"><input type="hidden" name="exam_year" value="{{ sa['exam_year'] }}"><button type="submit" style="background:#dc2626;color:#fff;border:none;border-radius:5px;padding:3px 8px;font-size:11px;font-weight:bold;cursor:pointer;">🗑️ Futa</button></form></div>{% endfor %}</div></div>{% endif %}
 {% endblock %}

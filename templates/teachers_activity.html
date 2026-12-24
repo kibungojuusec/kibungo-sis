@@ -1,10 +1,8 @@
-<!DOCTYPE html>
-<html lang="sw">
-<head>
-    <meta charset="UTF-8">
-    <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>Teaching Records (Nyaraka za Kitaaluma) - {{ school['name'] }}</title>
-    <style>
+{% extends "base_layout.html" %}
+{% block title %}Nyaraka za Kitaaluma - {{ school['name'] }}<style>.nav-btn{display:inline-flex;align-items:center;gap:4px;padding:6px 11px;border-radius:8px;border:1.5px solid #cbd5e1;background:#fff;color:#0f172a;font-weight:700;text-decoration:none;cursor:pointer;}.nav-btn.active,#lsubBtn5.active{background:#1e3a8a!important;color:#fff!important;border-color:#1e3a8a!important;}</style>
+{% endblock %}
+{% block extra_css %}
+<style>
         body { margin: 0; padding: 14px; background: #f1f5f9; font-family: 'Segoe UI', Tahoma, sans-serif; color: #0f172a; }
         .floating-overlay {
             position: fixed; inset: 0; background: rgba(15, 23, 42, 0.76);
@@ -106,9 +104,10 @@
         }
 
 </style>
-        
-{% set _r = (session.get("role") or "").upper() %}{% if "AEK" in _r or "DSEO" in _r or "DPEO" in _r or "DEO" in _r or "WEO" in _r %}<style>.top-nav-bar,.wigo-banner,#lsubBtn1,#lsubBtn2,#lsubBtn3,#lsubBtn4,#lsubPane1,#lsubPane2,#lsubPane3,#lsubPane4{display:none!important;}#lsubPane5{display:block!important;}</style>{% endif %}</head>
-<body>
+<style>@page{size:A4 landscape;margin:8mm;}table{width:100%;border-collapse:collapse;font-size:10px;text-align:center;}th,td{border:1px solid #334155;padding:4px;}'+st+'</style>
+{% endblock %}
+{% block content %}
+
     {% if msg %}
         {% if msg.startswith('DUP_SC_90|') %}
         {% set ds = msg.split('|') %}
@@ -173,6 +172,7 @@
 </div>
 {% endif %}
 
+{% if not view_as_leader %}
 <div class="top-bar no-print">
     <div style="font-size:16px; font-weight:bold;">📚 TEACHER'S ACTIVITY (TIE CBC) — {{ school['name'] }}</div>
     <div style="display:flex; flex-wrap:wrap; gap:6px;">
@@ -202,6 +202,7 @@
 
     </div>
 </div>
+{% endif %}
 <!-- FLOATING LAUNCHPAD YA TAB 4 & SUB-TABS ZA UFUATILIAJI -->
 {% if active_tab == 'launcher' %}
 <div class="card-box">
@@ -251,7 +252,7 @@
         <button type="button" id="lsubBtn3" onclick="showLauncherSub(3)" class="nav-btn" style="font-size:12px;">📓 3. Class Journal ({{ cj_prep_tot }}/{{ cj_req_tot }} | {{ cj_pct }}%)</button>
         <button type="button" id="lsubBtn4" onclick="showLauncherSub(4)" class="nav-btn" style="font-size:12px;">📚 4. Subject Log-Book ({{ lb_prep_tot }}/{{ lb_req_tot }} | {{ lb_pct }}%)</button>
         {% if teacher_analytics %}
-        <button type="button" id="lsubBtn5" onclick="showLauncherSub(5)" class="nav-btn" style="font-size:12px; background:#fefce8; border-color:#facc15; color:#854d0e;">📈 5. Uchambuzi wa Walimu ({{ teacher_analytics|length }})</button>
+        <button type="button" id="lsubBtn5" onclick="showLauncherSub(5)" class="nav-btn" style="font-size:12px; background:#dc2626; border-color:#991b1b; color:#ffffff;">📈 5. Uchambuzi wa Utendaji wa Walimu ({{ teacher_analytics|length }})</button>
         {% endif %}
     </div>
 <!-- SUB-TAB 1: SCHEME OF WORK -->
@@ -419,7 +420,7 @@ function showLauncherSub(idx) {
         const p = document.getElementById('lsubPane' + i);
         const b = document.getElementById('lsubBtn' + i);
         if (p) p.style.display = (i === idx) ? 'block' : 'none';
-        if (b) b.classList.toggle('active', i === idx);
+        if (b) { b.classList.toggle('active', i === idx); b.style.background = (i === idx) ? '#1e3a8a' : (i === 5 ? '#dc2626' : '#ffffff'); b.style.color = (i === idx || i === 5) ? '#ffffff' : '#0f172a'; }
     }
 }
 </script>
@@ -1667,6 +1668,5 @@ document.addEventListener('DOMContentLoaded', function() {
 
 <script src="{{ url_for('static', filename='english_polisher.js') }}"></script>
 
-<script>function filterTA(){var d=document.getElementById('taDocF').value,tc=document.getElementById('taTchF').value,sb=document.getElementById('taSubF').value,fr=document.getElementById('taFrmF').value,tb=document.querySelector('#lsubPane5 table');tb.querySelectorAll('tbody tr').forEach(function(r){var ok=(tc==='ALL'||r.dataset.tch===tc)&&(sb==='ALL'||r.dataset.subs.indexOf(sb)!==-1)&&(fr==='ALL'||r.dataset.forms.indexOf(fr)!==-1);r.style.display=ok?'':'none';});var map={sc:[2,3,4,5],lp:[6,7,8,9,10,11],cj:[12,13,14,15],lb:[16,17,18]};var gmap={sc:2,lp:3,cj:4,lb:5};var r1=tb.rows[0].cells;for(var k in gmap)r1[gmap[k]].style.display=(d==='ALL'||d===k)?'':'none';for(var i=1;i<tb.rows.length;i++){var cs=tb.rows[i].cells,off=(i===1?2:0);for(var j=2-off;j<cs.length;j++){var ci=j+off,sh=(d==='ALL'||map[d].indexOf(ci)!==-1);cs[j].style.display=sh?'':'none';}}}function printTA(col){var h=document.querySelector('#lsubPane5 table').outerHTML,st=col?'*{-webkit-print-color-adjust:exact!important;print-color-adjust:exact!important;}':'*{background:#fff!important;color:#000!important;border-color:#000!important;}',w=window.open('','_blank');w.document.write('<html><head><style>@page{size:A4 landscape;margin:8mm;}table{width:100%;border-collapse:collapse;font-size:10px;text-align:center;}th,td{border:1px solid #334155;padding:4px;}'+st+'</style></head><body><h3 style=text-align:center>{{ school["name"] }} - UCHAMBUZI WA UTENDAJI WA WALIMU</h3>'+h+'<script>document.addEventListener("DOMContentLoaded",function(){var rl="{{ (session.get("role") or "").upper() }}";var isEdu=(rl.indexOf("AEK")!==-1||rl.indexOf("DSEO")!==-1||rl.indexOf("DPEO")!==-1||rl.indexOf("DEO")!==-1||rl.indexOf("WEO")!==-1);var isHead=(rl.indexOf("HEAD")!==-1||rl.indexOf("MKUU")!==-1);if(isEdu){["lsubBtn1","lsubBtn2","lsubBtn3","lsubBtn4"].forEach(function(id){var e=document.getElementById(id);if(e)e.style.display="none";});}if((isEdu||(!isHead&&document.getElementById("lsubBtn5")))&&typeof showLauncherSub==="function")showLauncherSub(5);});</script></body></html></script></body>
-</html>
-<script>window.initUniversalTables=function(){};</script>
+<script>function filterTA(){var d=document.getElementById('taDocF').value,tc=document.getElementById('taTchF').value,sb=document.getElementById('taSubF').value,fr=document.getElementById('taFrmF').value,tb=document.querySelector('#lsubPane5 table');tb.querySelectorAll('tbody tr').forEach(function(r){var ok=(tc==='ALL'?true:r.dataset.tch===tc)&&(sb==='ALL'?true:r.dataset.subs.split('|').includes(sb))&&(fr==='ALL'?true:r.dataset.forms.split('|').includes(fr));r.style.display=ok?'':'none';});var mp={sc:[2,3,4,5],lp:[6,7,8,9,10,11],cj:[12,13,14,15],lb:[16,17,18]},gm={sc:2,lp:3,cj:4,lb:5},r0=tb.rows[0].cells;for(var k in gm)r0[gm[k]].style.display=(d==='ALL'?true:d===k)?'':'none';for(var i=1;i<tb.rows.length;i++){var cs=tb.rows[i].cells,of=(i===1?2:0);for(var j=2-of;j<cs.length;j++){var ci=j+of;cs[j].style.display=(d==='ALL'?true:mp[d].includes(ci))?'':'none';}}}function printTA(col){var h=document.querySelector('#lsubPane5 table').outerHTML,st=col?'*{-webkit-print-color-adjust:exact!important;print-color-adjust:exact!important;}':'*{background:#fff!important;color:#000!important;border-color:#000!important;}',w=window.open('','_blank');w.document.write('<html><head><style>@page{size:A4 landscape;margin:8mm;}table{width:100%;border-collapse:collapse;font-size:10px;text-align:center;}th,td{border:1px solid #334155;padding:4px;}'+st+'</style></head><body><h3 style=text-align:center>{{ school["name"] }} - UCHAMBUZI WA UTENDAJI WA WALIMU</h3>'+h+'</body></html>');w.document.close();w.print();}</script>
+{% endblock %}

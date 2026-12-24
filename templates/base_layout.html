@@ -2,6 +2,7 @@
 <html lang="sw">
 <head>
     <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>{% block title %}SCHOOL-SIS{% endblock %} - {{ school['name'] }}</title>
     <style>
         * { box-sizing: border-box; font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif; }
@@ -12,12 +13,12 @@
         .nav-left { display: flex; align-items: center; gap: 14px; }
         .burger-btn { background: none; border: none; color: white; font-size: 22px; cursor: pointer; padding: 4px 8px; border-radius: 5px; }
         .burger-btn:hover { background: rgba(255,255,255,0.12); }
-        .brand-logo { font-weight: bold; font-size: 16px; color: #facc15; letter-spacing: 0.5px; }
+        .brand-logo { font-weight: bold; font-size: 16px; color: #f1f5f9; letter-spacing: 0.5px; }
 
         .nav-badges { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; }
-        .loc-pill { background: #15803d; color: #ffffff; padding: 5px 11px; border-radius: 5px; font-size: 11.5px; font-weight: 600; border: 1px solid #22c55e; }
-        .loc-pill.ward { background: #166534; }
-        .loc-pill.sch { background: #0f766e; border-color: #14b8a6; }
+        .loc-pill { background: rgba(255,255,255,0.12); border-color: rgba(255,255,255,0.22); color: #ffffff; padding: 5px 11px; border-radius: 5px; font-size: 11.5px; font-weight: 600; border: 1px solid #22c55e; }
+        .loc-pill.ward { background: rgba(255,255,255,0.10); }
+        .loc-pill.sch { background: rgba(255,255,255,0.14); border-color: rgba(255,255,255,0.25); }
 
         /* KITUFE CHA DUARA KULIA (PROFILE CIRCLE DROPDOWN) */
         .profile-wrap { position: relative; }
@@ -32,7 +33,7 @@
         /* 2. MOVABLE LEFT SIDEBAR - DECORATED & MODERN */
         .sidebar {
             width: 245px;
-            background: linear-gradient(180deg, #0f172a 0%, #1e3a8a 55%, #0f766e 100%);
+            background: #273447;
             color: #f8fafc;
             position: fixed;
             top: 56px;
@@ -125,24 +126,26 @@
         .pager-btns button { background: white; border: 1px solid #cbd5e1; padding: 4px 10px; border-radius: 4px; cursor: pointer; font-weight: bold; color: #1e293b; }
         .pager-btns button:disabled { opacity: 0.4; cursor: not-allowed; }
         @media print { .top-navbar, .sidebar, .bottom-footer, .no-print, .pager-bar { display: none !important; } body { padding: 0; } .main-content { margin-left: 0 !important; } }
+    @media (max-width:768px){.sidebar{transform:translateX(-100%);z-index:2500;}.sidebar.open{transform:translateX(0);}.main-content,.main,.content,.container{margin-left:0!important;width:100%!important;padding:10px!important;}.nav-badges{display:none!important;}table{display:block;overflow-x:auto;max-width:100%;}}
+    body{background:linear-gradient(135deg,#f0f9ff 0%,#f0fdf4 100%)!important;color:#0f172a!important;}.top-navbar{background:linear-gradient(90deg,#bae6fd 0%,#bbf7d0 100%)!important;color:#0f172a!important;}.brand-logo,.burger-btn,.profile-trigger{color:#0f172a!important;}.loc-pill{background:rgba(255,255,255,0.8)!important;color:#0f172a!important;}
+    .sidebar{background:linear-gradient(180deg,#e0f2fe 0%,#dcfce7 100%)!important;color:#0f172a!important;}.user-box{background:rgba(255,255,255,0.65)!important;}.user-box h4,.menu a{color:#0f172a!important;background:rgba(255,255,255,0.75)!important;border-color:#cbd5e1!important;}.menu a.active{background:#16a34a!important;color:#fff!important;}.dash-banner,.nec-banner,.ik-banner{background:linear-gradient(135deg,#dbeafe 0%,#dcfce7 100%)!important;color:#0f172a!important;}.dash-banner *,.nec-banner *,.ik-banner *{color:#0f172a!important;}
+    .sidebar,.burger-btn{display:none!important;}.main-content{margin-left:0!important;padding:12px 16px!important;}body{background:linear-gradient(135deg,#f0f9ff 0%,#e0f2fe 65%,#dcfce7 100%)!important;color:#0f172a!important;}.top-navbar{background:linear-gradient(90deg,#16a34a 0%,#22c55e 42%,#bae6fd 100%)!important;border-bottom:2px solid #15803d!important;}.brand-logo{color:#ffffff!important;text-shadow:0 1px 2px rgba(0,0,0,0.25);}.eu-grid{display:grid;grid-template-columns:repeat(4,1fr);gap:12px;margin-bottom:16px;}@media(max-width:768px){.eu-grid{grid-template-columns:repeat(2,1fr);gap:10px;}.main-content{padding:10px!important;}table{display:block;overflow-x:auto;max-width:100%;}}.eu-card{background:#ffffff;border:1.5px solid #86efac;border-radius:14px;padding:14px 8px;text-align:center;text-decoration:none;color:#0f172a;box-shadow:0 3px 10px rgba(21,128,61,0.08);transition:transform 0.18s,box-shadow 0.18s;display:flex;flex-direction:column;align-items:center;justify-content:center;}.eu-card:hover{transform:translateY(-3px);border-color:#16a34a;box-shadow:0 6px 16px rgba(21,128,61,0.18);}.eu-ico{width:46px;height:46px;border-radius:50%;background:linear-gradient(135deg,#16a34a 0%,#15803d 65%,#0284c7 100%);color:#ffffff;font-size:20px;display:flex;align-items:center;justify-content:center;margin-bottom:8px;box-shadow:0 3px 8px rgba(22,163,74,0.3);}.eu-lbl{font-size:12px;font-weight:700;color:#0f172a;line-height:1.25;}
+    .main-content{margin:64px 8px 16px 8px!important;border:2.5px solid #1e3a8a!important;border-radius:12px!important;box-shadow:0 6px 20px rgba(30,58,138,0.16)!important;background:rgba(255,255,255,0.72)!important;padding:10px 12px!important;}.eu-grid{grid-template-columns:repeat(8,1fr)!important;gap:6px!important;margin-bottom:10px!important;}@media(max-width:768px){.eu-grid{grid-template-columns:repeat(4,1fr)!important;gap:5px!important;}}.eu-card{background:linear-gradient(135deg,#e0f2fe 0%,#bae6fd 100%)!important;border:1.5px solid #38bdf8!important;border-radius:8px!important;padding:5px 4px!important;}.eu-ico{width:24px!important;height:24px!important;font-size:11px!important;margin-bottom:3px!important;}.eu-lbl{font-size:9.5px!important;line-height:1.15!important;}.kpi-modern,.form-bar-card,.sms-modern-card{padding:8px 10px!important;margin-bottom:8px!important;font-size:11px!important;}.bars-stage{height:95px!important;}
     </style>
     {% block extra_css %}{% endblock %}
-</head>
+<script>if(window.self!==window.top){document.documentElement.classList.add("in-float");}</script>
+    <style>.in-float .top-navbar,.in-float .bottom-footer{display:none!important;}.in-float body{padding-top:4px!important;padding-bottom:6px!important;}.in-float .main-content{margin:4px!important;}</style>
+    <script>if(window.self!==window.top){document.documentElement.classList.add("in-float");}</script>
+    <style>.in-float .top-navbar,.in-float .bottom-footer{display:none!important;}.in-float body{padding-top:4px!important;padding-bottom:6px!important;}.in-float .main-content{margin:4px!important;}</style>
+    </head>
 <body>
     <!-- 1. FIXED TOP HEADER (VISTARI 3, MKOA/HALMASHAURI/KATA/SHULE & PROFILE CIRCLE) -->
     <header class="top-navbar">
         <div class="nav-left">
             <button type="button" class="burger-btn" onclick="toggleMainSidebar()" title="Fungua / Funga Menyu">☰</button>
             <span class="brand-logo">🎓 SCHOOL-SIS</span>
-            <div class="nav-badges">
-                <span class="loc-pill">{{ school['region'] }}</span>
-                <span class="loc-pill">{{ school['district'] }}</span>
-                <span class="loc-pill ward">{{ school['ward'] }}</span>
-                <span class="loc-pill sch">{{ school['reg_number'] }} - {{ school['name'] }}</span>
-            </div>
-        </div>
-        <div style="display:inline-flex; gap:5px; align-items:center; background:#1e293b; padding:4px 8px; border-radius:5px; border:1px solid #475569; margin-right:8px;">
-            <span style="font-size:11px; color:#94a3b8;">🌐</span>
+            <a href="/dashboard" style="background:#15803d;color:#fff;padding:5px 11px;border-radius:999px;font-size:11.5px;font-weight:bold;text-decoration:none;">🏠 DASHBOARD</a></div><div style="display:inline-flex; gap:5px; align-items:center; background:#1e293b; padding:4px 8px; border-radius:5px; border:1px solid #475569; margin-right:8px;">
+            <span id="sis-off-pill" style="background:#16a34a;color:#fff;padding:2px 8px;border-radius:999px;font-size:10.5px;font-weight:bold;cursor:pointer;">🟢 Online</span> <span style="font-size:11px;color:#0f172a;">🌐</span>
 			   <button type="button" id="topNotesBellBtn" onclick="openLeadershipModal()" style="background:#1e293b; border:1px solid #475569; color:white; padding:4px 10px; border-radius:999px; font-size:11.5px; font-weight:bold; cursor:pointer; display:inline-flex; align-items:center; gap:5px; margin-right:6px;">
 		    <span id="topNotesBellIcon">🔔</span>
 		    <span id="topNotesBadge" style="background:#ef4444; color:white; padding:1px 6px; border-radius:999px; font-size:10px; display:none;">NEW</span>
@@ -253,111 +256,7 @@
 <!-- 2. MOVABLE LEFT SIDEBAR -->
 {% set is_en = (session.get('lang') == 'en') %}
 {% set is_sajili = request.path in ['/school_setup', '/admission_book', '/school_info'] %}
-<aside id="mainSidebar" class="sidebar">
-    <div class="user-box">
-        <h4>{{ session['full_name'] }}</h4>
-        <span>{{ session['role'] }}</span>
-    </div>
-    <nav class="menu">
-        <a href="/dashboard" class="{{ 'active' if request.path == '/dashboard' else '' }}">
-            <span>📊 Dashboard</span>
-            <span class="nav-badge">HOME</span>
-        </a>
-
-        {% set u_roles = session.get('role', '').upper() %}
-        {% if 'ADMIN' in u_roles or 'HEAD' in u_roles or 'PRINCIPAL' in u_roles or 'ACADEMIC' in u_roles or 'AEK' in u_roles or 'DSEO' in u_roles or 'DPEO' in u_roles %}
-        {% if 'AEK' in u_roles or 'DSEO' in u_roles or 'DPEO' in u_roles or 'ADMIN' in u_roles %}
-        <a href="/edu_officer" class="{{ 'active' if request.path == '/edu_officer' else '' }}"><span style="color:#fecaca;font-weight:bold;">Fanya Ufuatiliaji na Maoni</span><span class="nav-badge" style="background:#dc2626;color:#fff;">UKAGUZI</span></a>
-        {% endif %}
-        <a href="/ikama" class="{{ 'active' if request.path == '/ikama' else '' }}"><span>Ikama & Mikondo</span><span class="nav-badge">IKAMA</span></a>
-        <a href="/syllabi_bank" class="{{ 'active' if request.path == '/syllabi_bank' else '' }}"><span>Hifadhi ya Mihutasari</span><span class="nav-badge">TIE</span></a>
-        {% endif %}
-        <!-- MENU KUU YA SAJILI SHULE YENYE SUB-MENU 3 (ADMIN & HEAD PEKEE) -->
-        {% set u_roles = session.get('role', '').upper() %}
-        {% if 'ADMIN' in u_roles or 'HEAD' in u_roles %}
-        <div style="display:flex; flex-direction:column; gap:4px;">
-            <a href="javascript:void(0)" onclick="toggleSajiliSub()" class="{{ 'active' if is_sajili else '' }}">
-                <span>🏫 {{ 'School Setup' if is_en else 'Sajili Shule' }}</span>
-                <span class="nav-badge">3 SET ▾</span>
-            </a>
-            <div id="sajiliSubMenu" style="display:{{ 'flex' if is_sajili else 'none' }}; flex-direction:column; gap:4px; padding-left:10px; border-left:2px solid rgba(255,255,255,0.28); margin-left:8px;">
-                <a href="/school_setup" class="{{ 'active' if request.path == '/school_setup' else '' }}" style="font-size:12px; padding:7px 9px;">
-                    <span>1. {{ 'School Setup' if is_en else 'Panga Shule' }}</span>
-                    <span class="nav-badge">6 TABS</span>
-                </a>
-                <a href="/admission_book" class="{{ 'active' if request.path == '/admission_book' else '' }}" style="font-size:12px; padding:7px 9px;">
-                    <span>2. {{ 'Student Admission Book' if is_en else 'Kitabu cha Usajili' }}</span>
-                    <span class="nav-badge">BOOK</span>
-                </a>
-                <a href="/school_info" class="{{ 'active' if request.path == '/school_info' else '' }}" style="font-size:12px; padding:7px 9px;">
-                    <span>3. {{ 'School Information' if is_en else 'Taarifa za Shule' }}</span>
-                    <span class="nav-badge">TANGE</span>
-                </a>
-            </div>
-        </div>
-        {% endif %}
-
-        {% if 'SUPER_ADMIN' in session.get('role', '').upper() or session.get('user_id') == 1 %}
-        <a href="/super_admin" class="{{ 'active' if request.path == '/super_admin' else '' }}">
-            <span>🌐 Super Admin (Shule Zote)</span>
-            <span class="nav-badge">SUPA</span>
-        </a>
-        {% endif %}
-
-        <a href="/timetable" class="{{ 'active' if request.path == '/timetable' else '' }}">
-            <span>📅 {{ 'Timetable' if is_en else 'Ratiba (Timetable)' }}</span>
-            <span class="nav-badge">AUTO</span>
-        </a>
-
-        {% if 'ADMIN' in session.get('role', '').upper() or 'HEAD' in session.get('role', '').upper() %}
-        <a href="/users_admin" class="{{ 'active' if request.path == '/users_admin' else '' }}">
-            <span>👥 Manage Users</span>
-            <span class="nav-badge">STAFF</span>
-        </a>
-        {% endif %}
-
-        <a href="/teachers_activity?tab=launcher" class="{{ 'active' if request.path == '/teachers_activity' else '' }}">
-            <span>📚 {{ "Teaching Records" if is_en else "Nyaraka za Kitaaluma" }}</span>
-            <span class="nav-badge">TR</span>
-        </a>
-
-        <a href="/students" class="{{ 'active' if request.path == '/students' else '' }}">
-            <span>🎓 {{ 'Students' if is_en else 'Wanafunzi' }}</span>
-            <span class="nav-badge">STD</span>
-        </a>
-        <a href="/teachers" class="{{ 'active' if request.path == '/teachers' else '' }}">
-            <span>👨‍🏫 {{ 'Staff / Teachers' if is_en else 'Walimu (Staff)' }}</span>
-            <span class="nav-badge">HR</span>
-        </a>
-        <a href="/inventory" class="{{ 'active' if request.path == '/inventory' else '' }}">
-            <span>📦 School Inventory</span>
-            <span class="nav-badge">STORE</span>
-        </a>
-        <a href="/exams" class="{{ 'active' if request.path == '/exams' else '' }}">
-            <span>📝 {{ 'Exams & Marks' if is_en else 'Mitihani & Alama' }}</span>
-            <span class="nav-badge">ALAMA</span>
-        </a>
-        <a href="/reports" class="{{ 'active' if request.path == '/reports' else '' }}">
-            <span>📄 {{ 'Result & Reports' if is_en else 'Matokeo & Ripoti' }}</span>
-            <span class="nav-badge">REPT</span>
-        </a>
-        <a href="/necta_results" class="{{ 'active' if request.path == '/necta_results' else '' }}">
-            <span>🇹🇿 NECTA Result Tool</span>
-            <span class="nav-badge">NECTA</span>
-        </a>
-    </nav>
-
-</aside>
-
-<script>
-function toggleSajiliSub() {
-    const el = document.getElementById('sajiliSubMenu');
-    el.style.display = (el.style.display === 'none' || el.style.display === '') ? 'flex' : 'none';
-}
-</script>
-
-
-    <!-- 3. ENEO KUU LA MAUDHUI -->
+<!-- 3. ENEO KUU LA MAUDHUI -->
     <main id="mainContent" class="main-content">
         {% block content %}{% endblock %}
     </main>

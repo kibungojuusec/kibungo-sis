@@ -37,7 +37,7 @@
     @media print {
         @page { margin: 7mm; }
         body, .main, .container, .content, .card { background: white !important; color: black !important; margin: 0 !important; padding: 0 !important; box-shadow: none !important; border: none !important; width: 100% !important; max-width: 100% !important; }
-        .no-print, .sidebar, .topbar, nav, header, footer, aside { display: none !important; }
+        .no-print, .sis-pager, .sidebar, .topbar, nav, header, footer, aside { display: none !important; }
         .top-banner { border: 1.5px solid #000 !important; margin-bottom: 6px !important; }
         .necta-tbl { font-size: 9.5px; width: 100% !important; }
         .necta-tbl th, .necta-tbl td { border: 1px solid #000 !important; padding: 3px 4px !important; }
@@ -83,7 +83,7 @@
     <a href="/reports?rtab=midterm&r_year={{ r_year }}&r_term={{ r_term }}&r_form={{ r_form }}&r_stream={{ r_stream }}&r_gender={{ r_gender }}" class="rtab-btn {{ 'active' if rtab=='midterm' else '' }}">2. MID TERM</a>
     <a href="/reports?rtab=term_exam&r_year={{ r_year }}&r_term={{ r_term }}&r_form={{ r_form }}&r_stream={{ r_stream }}&r_gender={{ r_gender }}" class="rtab-btn {{ 'active' if rtab=='term_exam' else '' }}">3. TERM EXAMS</a>
     <a href="/reports?rtab=overall&r_year={{ r_year }}&r_term={{ r_term }}&r_form={{ r_form }}&r_stream={{ r_stream }}&r_gender={{ r_gender }}" class="rtab-btn {{ 'active' if rtab=='overall' else '' }}">4. TERM OVERALL (10%+15%+75%)</a>
-    <a href="/reports?rtab=other&r_year={{ r_year }}&r_term={{ r_term }}&r_form={{ r_form }}&r_stream={{ r_stream }}&r_gender={{ r_gender }}" class="rtab-btn {{ 'active' if rtab=='other' else '' }}">5. OTHER EXAMS</a>
+    <a href="/reports?rtab=other&r_year={{ r_year }}&r_term={{ r_term }}&r_form={{ r_form }}&r_stream={{ r_stream }}&r_gender={{ r_gender }}" class="rtab-btn {{ 'active' if rtab=='other' else '' }}">5. OTHER EXAMS</a><a href="/necta_results" class="rtab-btn" style="background:#0f766e;color:#fff;">🇹🇿 NECTA RESULTS (FTNA / CSEE)</a>
     {% if can_view_ct_char %}
     <a href="/reports?rtab=ct_remarks&r_year={{ r_year }}&r_term={{ r_term }}&r_form={{ r_form }}&exam_id={{ sel_exam_id }}" class="rtab-btn {{ 'active' if rtab=='ct_remarks' else '' }}" style="border:1px solid #0284c7;">6. MAONI MWL. DARASA</a>
     <a href="/reports?rtab=char_tab&r_year={{ r_year }}&r_term={{ r_term }}&r_form={{ r_form }}&exam_id={{ sel_exam_id }}" class="rtab-btn {{ 'active' if rtab=='char_tab' else '' }}" style="border:1px solid #0284c7;">7. TABIA (901–emergency services)</a>

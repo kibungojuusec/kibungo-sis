@@ -1,10 +1,7 @@
-<!DOCTYPE html>
-<html lang="sw">
-<head>
-    <meta charset="UTF-8">
-    <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>Mitihani & Alama - {{ school['name'] }}</title>
-    <style>
+{% extends "base_layout.html" %}
+{% block title %}Mitihani & Alama - {{ school['name'] }}{% endblock %}
+{% block extra_css %}
+<style>
         body { margin: 0; padding: 14px; background: #f1f5f9; font-family: 'Segoe UI', Tahoma, sans-serif; color: #0f172a; }
         .floating-overlay {
             position: fixed; inset: 0; background: rgba(15, 23, 42, 0.74);
@@ -62,9 +59,10 @@
     .page-break-after { page-break-after: always; }
 }
 </style>
+<style>.floating-card,.container,.card{max-width:100%!important;width:100%!important;}</style>
+{% endblock %}
+{% block content %}
 
-</head>
-<body>
 
 {% if msg %}
 <div class="no-print" style="position:relative; z-index:999; background:#dcfce7; border:1px solid #16a34a; color:#14532d; padding:11px 16px; border-radius:10px; font-weight:bold; margin-bottom:12px; font-size:13px;">
@@ -816,7 +814,5 @@ function openRemindTeacher(tName, tPhone, subName) {
 </script>
 <!-- GLOBAL AUTO-ENGLISH SPELLCHECK & GRAMMAR POLISHER (MFUMO MZIMA) -->
 <script src="/static/english_polisher.js"></script>
-</body>
-</html>
 
-<script src="/static/pwa_init.js?v=2027"></script>
+{% endblock %}
