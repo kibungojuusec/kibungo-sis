@@ -272,7 +272,7 @@
                      {% if sc['rollback_reason'] %}<div style="margin-top:2px; font-size:10.5px; color:#b91c1c; font-weight:bold;">↩️ {{ sc['rollback_reason'] }}</div>{% endif %}
                 </td>
                     <td style="padding:7px; display:flex; gap:6px; flex-wrap:wrap; align-items:center;">
-                        <a href="{{ url_for('teachers_activity', tab='tab1', slide=3, scheme_id=sc['id']) }}" class="nav-btn" style="padding:4px 9px; font-size:11px; background:#0284c7; color:white;">View</a>
+                        <a href="{{ url_for('teachers_activity', tab='tab1', slide=3, scheme_id=sc['id']) }}" class="nav-btn" style="padding:4px 9px; font-size:11px; background:#0284c7; color:white;">View</a>{% if sc['uploaded_file'] %}<a href="/static/uploads/schemes/{{ sc['uploaded_file'] }}" target="_blank" class="nav-btn" style="padding:4px 9px;font-size:11px;background:#15803d;color:#fff;">📎 Faili</a>{% endif %}
                         {% set can_del_sc = (work_mode=='teacher' and sc['status'] in ('DRAFT','RETURNED') and sc['teacher_id']==session.get('user_id')) or (work_mode=='leader' and is_head_or_admin and (sc['status']=='SUBMITTED_HEAD' or (sc['status']=='APPROVED' and sc['unlock_requested']==2))) %}
                         {% if work_mode=='leader' and is_head_or_admin and sc['status']=='APPROVED' and sc['unlock_requested']==2 %}<span style="color:#b91c1c; font-size:11px; font-weight:bold;">"Naomba hii ifutwe"</span>{% endif %}
                         {% if can_del_sc %}
@@ -438,6 +438,7 @@ function showLauncherSub(idx) {
     </div>
 
     {% if can_create_docs %}
+    <form method="POST" enctype="multipart/form-data" action="{{ url_for('teachers_activity', tab='tab1', slide=2, wmode='teacher') }}" style="background:#f0fdf4;padding:12px;border-radius:10px;border:1.5px solid #16a34a;margin-bottom:12px;"><input type="hidden" name="action" value="upload_teacher_scheme"><strong style="color:#15803d;display:block;margin-bottom:8px;">📤 Pakia Scheme Yako Iliyoandaliwa/Skaniwa (PDF au Picha - Ngazi ya Mwalimu Pekee)</strong><div class="grid-3"><select name="form_level" class="inp"><option>Form One</option><option>Form Two</option><option>Form Three</option><option>Form Four</option></select><select name="subject_id" required class="inp">{% for s in all_subjects %}<option value="{{ s['id'] }}">{{ s['code'] }} - {{ s['name'] }}</option>{% endfor %}</select><input type="file" name="scheme_file" accept=".pdf,image/*" required class="inp"></div><button type="submit" class="nav-btn" style="margin-top:8px;background:#16a34a;color:#fff;">⬆️ Pakia Scheme Yangu (Haitafutwa na Default)</button></form>
     <form method="POST" action="{{ url_for('teachers_activity', tab='tab1', slide=2, wmode='teacher') }}" style="background:#eff6ff; padding:14px; border-radius:10px; border:1px solid #93c5fd; margin-bottom:16px;">
         <input type="hidden" name="action" value="create_auto_scheme">
         <input type="hidden" name="current_tab" value="tab1"><input type="hidden" name="current_slide" value="2">
