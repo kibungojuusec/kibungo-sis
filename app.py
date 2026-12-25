@@ -3010,9 +3010,9 @@ def timetable():
     for cr in cur_rows:
         cur_by_form.setdefault(cr['form_level'], {})[int(cr['subject_id'])] = dict(cr)
 
-    tie_periods_new = {'043': 6, '041': 6, '022': 5, '021': 4, '060': 3, '065': 3, '031': 4, '032': 4, '033': 4, '013': 3, '012': 3, '011': 3, '037': 3}
+    tie_periods_new = {'043': 5, '022': 5, '021': 4, '060': 3, '065': 3, '031': 3, '032': 3, '033': 3, '013': 2, '012': 3, '037': 4}
     tie_periods_old = {'041': 6, '043': 6, '022': 5, '021': 3, '031': 4, '032': 4, '033': 4, '013': 3, '012': 3, '011': 2, '037': 3}
-    old_only_codes = {'041'}
+    old_only_codes = {'041', '011'}
     new_only_codes = {'043', '060', '065'}
 
     bank_ppw = {}
@@ -3028,6 +3028,7 @@ def timetable():
         for s in subjects:
             s_id = int(s['id'])
             code_s = str(s['code']).strip()
+            if fl_name in ('Form One','Form Two','Form Three') and (code_s in old_only_codes or 'CIVICS' in str(s['name']).upper()): continue
             if f_cur:
                 if s_id not in f_cur:
                     continue
