@@ -3015,7 +3015,8 @@ def timetable():
     old_only_codes = {'041', '011'}
     new_only_codes = {'043', '060', '065'}
 
-    bank_ppw = {}
+    from official_syllabus_engine import get_official_ppw_map
+    bank_ppw = get_official_ppw_map()
     try:
         for r in conn.execute("SELECT UPPER(TRIM(sub_code)) AS cd, UPPER(TRIM(form_level)) AS fl, MAX(periods_per_week) AS p FROM custom_syllabi_bank GROUP BY cd, fl").fetchall(): bank_ppw[(r['cd'], r['fl'])] = int(r['p'] or 4)
         for r in conn.execute("SELECT UPPER(TRIM(sub_code)) AS cd, UPPER(TRIM(form_level)) AS fl, ppw_f12 AS p FROM syllabi_period_overrides").fetchall(): bank_ppw[(r['cd'], r['fl'])] = int(r['p'] or 4)
