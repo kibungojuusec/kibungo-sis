@@ -287,6 +287,10 @@ def init_advanced_exam_tables():
         pass
 
 init_advanced_exam_tables()
+try:
+    from official_syllabus_engine import sync_official_json_to_db as _soj
+    _c=get_db(); _soj(_c); _c.close()
+except Exception: pass
 
 
 
@@ -2858,8 +2862,14 @@ def timetable():
             import random
             conn.commit()
             conn.execute("DELETE FROM school_timetable WHERE school_id=? AND custom_label=''", (sid,))
-            all_p = conn.execute("SELECT period_no, slot_type FROM timetable_periods WHERE school_id=? ORDER BY period_no", (sid,)).fetchall()
+            all_p = conn.execute("SELECT period_no, slot_type, start_time FROM timetable_periods WHERE school_id=? ORDER BY period_no", (sid,)).fetchall()
             teaching_p = [r['period_no'] for r in all_p if r['slot_type'] != 'BREAK']
+            def _t2m(st):
+                try:
+                    t=str(st or '').strip().upper(); pm=('PM' in t); t=t.replace('AM','').replace('PM','').strip(); hh,mm=map(int,t.split(':')); hh=(0 if hh==12 else hh)+(12 if pm else 0); return hh*60+mm
+                except Exception: return -1
+            win_800_1240=[r['period_no'] for r in all_p if r['slot_type']!='BREAK' and 480<=_t2m(r['start_time'])<760] or teaching_p[:6]
+            win_1140_1400=[r['period_no'] for r in all_p if r['slot_type']!='BREAK' and 700<=_t2m(r['start_time'])<840] or teaching_p[5:9]
             valid_pairs = [(all_p[i]['period_no'], all_p[i+1]['period_no']) for i in range(len(all_p) - 1)
                            if all_p[i]['slot_type'] != 'BREAK' and all_p[i+1]['slot_type'] != 'BREAK']
 
@@ -2888,7 +2898,7 @@ def timetable():
                 is_morn_prio = ('MORNING_PRIORITY' in rules)
                 is_sci_eng = any(k in nm for k in ['PHYSICS', 'CHEMISTRY', 'BIOLOGY', 'ENGLISH'])
 
-                early_quota = int(round(target_cnt * 0.8)) if is_morn_prio else (int(round(target_cnt * 0.5)) if is_sci_eng else 0)
+                early_quota = max(1, min(target_cnt - 1, int(round(target_cnt * 0.8)))) if (is_morn_prio and target_cnt >= 2) else (int(round(target_cnt * 0.5)) if is_sci_eng else 0)
                 pair_order = (early_pairs + late_morn_pairs + aft_pairs) if (is_morn_prio or is_sci_eng) else (late_morn_pairs + aft_pairs + early_pairs)
                 single_order = (early_morn_p + late_morn_p + aft_p) if (is_morn_prio or is_sci_eng) else (late_morn_p + aft_p + early_morn_p)
                 placed, early_placed = 0, 0
@@ -2931,8 +2941,36 @@ def timetable():
                                          (sid, d, p, item['form_level'], item['stream'], item['subject_id'], item['teacher_id']))
                             placed += 1
                             if p in early_morn_p: early_placed += 1
+            for it in ts_rows:
+                fl,st,sb,tc=it['form_level'],it['stream'],it['subject_id'],it['teacher_id']
+                t_cnt,r_str=alloc_map.get((fl,sb),(4,'ANY_TIME'))
+                cur=conn.execute("SELECT id,day_name,period_no FROM school_timetable WHERE school_id=? AND form_level=? AND stream=? AND subject_id=?",(sid,fl,st,sb)).fetchall()
+                if cur and not any(r['period_no'] in win_800_1240 for r in cur):
+                    src=next((r for r in cur if r['period_no'] not in win_800_1240),None)
+                    for d in days_base:
+                        if not src: break
+                        for wp in win_800_1240:
+                            if conn.execute("SELECT 1 FROM school_timetable WHERE school_id=? AND day_name=? AND period_no=? AND teacher_id=?",(sid,d,wp,tc)).fetchone(): continue
+                            dst=conn.execute("SELECT id,subject_id,teacher_id FROM school_timetable WHERE school_id=? AND day_name=? AND period_no=? AND form_level=? AND stream=? AND custom_label=",(sid,d,wp,fl,st)).fetchone()
+                            if not dst:
+                                conn.execute("UPDATE school_timetable SET day_name=?,period_no=? WHERE id=?",(d,wp,src['id'])); src=None; break
+                            elif not conn.execute("SELECT 1 FROM school_timetable WHERE school_id=? AND day_name=? AND period_no=? AND teacher_id=?",(sid,src['day_name'],src['period_no'],dst['teacher_id'])).fetchone():
+                                conn.execute("UPDATE school_timetable SET day_name=?,period_no=? WHERE id=?",(d,wp,src['id'])); conn.execute("UPDATE school_timetable SET day_name=?,period_no=? WHERE id=?",(src['day_name'],src['period_no'],dst['id'])); src=None; break
+                if 'MORNING_PRIORITY' in r_str.split(',') and t_cnt>=2:
+                    cur2=conn.execute("SELECT id,day_name,period_no FROM school_timetable WHERE school_id=? AND form_level=? AND stream=? AND subject_id=?",(sid,fl,st,sb)).fetchall()
+                    if cur2 and not any(r['period_no'] in win_1140_1400 for r in cur2):
+                        src2=next((r for r in cur2 if r['period_no'] not in win_1140_1400),None)
+                        for d in days_base:
+                            if not src2: break
+                            for wp in win_1140_1400:
+                                if conn.execute("SELECT 1 FROM school_timetable WHERE school_id=? AND day_name=? AND period_no=? AND teacher_id=?",(sid,d,wp,tc)).fetchone(): continue
+                                dst2=conn.execute("SELECT id,subject_id,teacher_id FROM school_timetable WHERE school_id=? AND day_name=? AND period_no=? AND form_level=? AND stream=? AND custom_label=",(sid,d,wp,fl,st)).fetchone()
+                                if not dst2:
+                                    conn.execute("UPDATE school_timetable SET day_name=?,period_no=? WHERE id=?",(d,wp,src2['id'])); src2=None; break
+                                elif not conn.execute("SELECT 1 FROM school_timetable WHERE school_id=? AND day_name=? AND period_no=? AND teacher_id=?",(sid,src2['day_name'],src2['period_no'],dst2['teacher_id'])).fetchone():
+                                    conn.execute("UPDATE school_timetable SET day_name=?,period_no=? WHERE id=?",(d,wp,src2['id'])); conn.execute("UPDATE school_timetable SET day_name=?,period_no=? WHERE id=?",(src2['day_name'],src2['period_no'],dst2['id'])); src2=None; break
             conn.commit()
-            msg = "Ratiba imepangwa! Vigezo vyote vimezingatiwa."
+            msg = "Ratiba imepangwa! Vigezo vyote (ikiwemo 8:00-12:40 na 11:40-2:00 kwa kila mkondo) vimezingatiwa."
 
         elif act == 'add_slot':
             day_n, p_start = request.form['day_name'], int(request.form['period_no'])

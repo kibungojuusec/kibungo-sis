@@ -1,3 +1,4 @@
+if(navigator.serviceWorker){navigator.serviceWorker.getRegistrations().then(rs=>rs.forEach(r=>r.update()));}
 function showSyncPop(msg,ok){ let el=document.getElementById('sis-sync-pop'); if(!el){ el=document.createElement('div'); el.id='sis-sync-pop'; el.style.cssText='position:fixed;top:68px;left:50%;transform:translateX(-50%);z-index:99999;padding:12px 18px;border-radius:10px;font-size:13px;font-weight:bold;color:#fff;box-shadow:0 8px 25px rgba(0,0,0,.3);max-width:92vw;text-align:center;'; document.body.appendChild(el); } el.style.background=ok?'#15803d':'#dc2626'; el.textContent=msg; el.style.display='block'; setTimeout(()=>el.style.display='none',6500); }
 (function(){
 if('serviceWorker' in navigator){ navigator.serviceWorker.register('/sw.js').catch(()=>{}); }
