@@ -352,3 +352,49 @@ def export_db_to_official_json(conn):
 def get_official_ppw_map():
   if not os.path.exists('tie_official_syllabus.json'): return {}
   return {(str(r.get('sub_code') or '').strip().upper(),str(r.get('form_level') or '').strip().upper()):int(r.get('periods_per_week') or 4) for r in json.load(open('tie_official_syllabus.json',encoding='utf-8'))}
+
+def extract_book_meta(fs, fc='', fn=''):
+  import re,pdfplumber
+  fs.seek(0); txt=''
+  with pdfplumber.open(fs) as pdf:
+    for pg in pdf.pages[:15]: txt+='\n'+(pg.extract_text() or '')
+  fs.seek(0); nm=fn.strip().upper()
+  if not nm:
+    m=re.search(r'([A-Z][A-Z\s]{3,45})\s+SYLLABUS\s+FOR',txt.upper()) or re.search(r'MUHTASARI\s+WA\s+([A-Z][A-Z\s]{3,45})',txt.upper())
+    if m: nm=re.sub(r'\s+',' ',m.group(1)).strip()
+  cd=fc.strip().upper() or next((k for k,v in OFFICIAL_NM.items() if v==nm),nm[:6])
+  nm=OFFICIAL_NM.get(cd,nm or cd); pm={}
+  for pat,fk in [(r'(?:form\s*i|kidato\s*cha\s*(?:i|kwanza))','Form One'),(r'(?:form\s*ii|kidato\s*cha\s*(?:ii|pili))','Form Two'),(r'(?:form\s*iii|kidato\s*cha\s*(?:iii|tatu))','Form Three'),(r'(?:form\s*iv|kidato\s*cha\s*(?:iv|nne))','Form Four')]:
+    m2=re.search(pat+r'[^\d\n]{0,35}(\d)\s*(?:periods?|vipindi)',txt,re.I)
+    if m2: pm[fk]=int(m2.group(1))
+  return cd,nm,pm
+
+def extract_book_meta(fs, fc='', fn=''):
+  import re,pdfplumber
+  fs.seek(0); txt=''
+  with pdfplumber.open(fs) as pdf:
+    for pg in pdf.pages[:15]: txt+='\n'+(pg.extract_text() or '')
+  fs.seek(0); nm=fn.strip().upper()
+  if not nm:
+    m=re.search(r'([A-Z][A-Z\s]{3,45})\s+SYLLABUS\s+FOR',txt.upper()) or re.search(r'MUHTASARI\s+WA\s+([A-Z][A-Z\s]{3,45})',txt.upper())
+    if m: nm=re.sub(r'\s+',' ',m.group(1)).strip()
+  cd=fc.strip().upper() or next((k for k,v in OFFICIAL_NM.items() if v==nm),nm[:6])
+  nm=OFFICIAL_NM.get(cd,nm or cd); pm={}
+  for pat,fk in [(r'(?:form\s*i|kidato\s*cha\s*(?:i|kwanza))','Form One'),(r'(?:form\s*ii|kidato\s*cha\s*(?:ii|pili))','Form Two'),(r'(?:form\s*iii|kidato\s*cha\s*(?:iii|tatu))','Form Three'),(r'(?:form\s*iv|kidato\s*cha\s*(?:iv|nne))','Form Four')]:
+    m2=re.search(pat+r'[^\d\n]{0,35}(\d)\s*(?:periods?|vipindi)',txt,re.I)
+    if m2: pm[fk]=int(m2.group(1))
+  return cd,nm,pm
+
+def extract_book_meta(fs,fc='',fn=''):
+  import re,pdfplumber; fs.seek(0)
+  with pdfplumber.open(fs) as p: txt=' '.join(g.extract_text() or '' for g in p.pages[:15])
+  fs.seek(0); nm=fn.strip().upper()
+  if not nm:
+    m=re.search(r'([A-Z][A-Z ]{3,40})\s+SYLLABUS',txt.upper()) or re.search(r'MUHTASARI\s+WA\s+([A-Z][A-Z ]{3,40})',txt.upper())
+    if m: nm=m.group(1).strip()
+  cd=fc.strip().upper() or next((k for k,v in OFFICIAL_NM.items() if v==nm),nm[:6])
+  nm=OFFICIAL_NM.get(cd,nm or cd); pm={}
+  for pat,fk in [(r'form\s*i\b','Form One'),(r'form\s*ii\b','Form Two'),(r'form\s*iii\b','Form Three'),(r'form\s*iv\b','Form Four')]:
+    m2=re.search(pat+r'[^\d]{0,30}(\d)\s*(?:periods?|vipindi)',txt,re.I)
+    if m2: pm[fk]=int(m2.group(1))
+  return cd,nm,pm

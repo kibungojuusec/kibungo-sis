@@ -208,10 +208,12 @@ def register_routes(app):
             if act == 'upload_excel' and 'syllabus_file' in request.files:
                 f_up = request.files['syllabus_file']
                 if f_up and f_up.filename and f_up.filename.lower().endswith('.pdf'):
-                    from tie_syllabi_bank import parse_tie_syllabus_pdf
+                    from official_syllabus_engine import parse_tie_syllabus_pdf, extract_book_meta
+                    s_cd, s_nm, pm = extract_book_meta(f_up.stream, s_cd, s_nm)
                     pdf_rows = parse_tie_syllabus_pdf(f_up.stream, default_form=f_lv)
                     for fl_r, mc, sc, la, mth, crt, res, pds in pdf_rows:
-                        conn.execute("INSERT INTO custom_syllabi_bank (level_type, sub_code, sub_name, form_level, periods_per_week, ref_book, main_comp, spec_comp, learn_act, methods, criteria, resources, periods) VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?)", (lvl_t, s_cd, s_nm, fl_r, ppw, ref_b, mc, sc, la, mth, crt, res, pds))
+                        w_p = pm.get(fl_r, ppw)
+                        conn.execute("INSERT INTO custom_syllabi_bank (level_type, sub_code, sub_name, form_level, periods_per_week, ppw_f12, ppw_f34, ref_book, main_comp, spec_comp, learn_act, methods, criteria, resources, periods) VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)", (lvl_t, s_cd, s_nm, fl_r, w_p, w_p, w_p, ref_b, mc, sc, la, mth, crt, res, pds))
                     conn.commit(); msg = f"Kitabu cha PDF cha {s_nm} kimesomwa! Mada {len(pdf_rows)} zimehifadhiwa kwenye Hifadhi ya Mihutasari!"
                 elif f_up and f_up.filename:
                     wb = openpyxl.load_workbook(f_up, data_only=True); ws = wb.active; added = 0
