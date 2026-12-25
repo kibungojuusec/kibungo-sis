@@ -235,17 +235,23 @@ def register_routes(app):
                 conn.execute("INSERT OR REPLACE INTO syllabi_period_overrides (level_type, sub_code, form_level, sub_name, ppw_f12, ppw_f34) VALUES (?,?,?,?,?,?)", (lvl_t, s_cd, f_lv, s_nm, ppw_f12, ppw_f34))
                 conn.execute("UPDATE custom_syllabi_bank SET level_type=?, sub_name=?, form_level=?, periods_per_week=?, ppw_f12=?, ppw_f34=? WHERE level_type=? AND sub_code=? AND form_level=?", (lvl_t, s_nm, f_lv, ppw, ppw_f12, ppw_f34, request.form.get('old_level_type', lvl_t), s_cd, old_fl))
                 conn.commit(); msg = f"Taarifa na vipindi ({ppw_f12}/{ppw_f34}) vya {s_nm} zimesasishwa!"
-        from tie_syllabi_bank import SYLLABI_BANK
+        import os
+        from official_syllabus_engine import SYLLABI_BANK, OFFICIAL_NM, sync_official_json_to_db, export_db_to_official_json
+        if request.method == 'POST': export_db_to_official_json(conn)
+        elif os.environ.get('DATABASE_URL') or not conn.execute('SELECT 1 FROM custom_syllabi_bank LIMIT 1').fetchone(): sync_official_json_to_db(conn)
         ov_map = {(r['level_type'], r['sub_code'], r['form_level']): dict(r) for r in conn.execute("SELECT * FROM syllabi_period_overrides").fetchall()}
         bank_items = []
-        sub_names_map = {'031':'PHYSICS', '060':'BUSINESS STUDIES', '037':'MATHEMATICS'}
+        sub_names_map = OFFICIAL_NM
         for (lv, cd, fl), info in sorted(SYLLABI_BANK.items()):
             ov = ov_map.get((lv, cd, fl), {}); d_p = info.get('periods_per_week', 4)
             bank_items.append({'source':'TIE 2023 (Built-in)', 'level':lv, 'code':cd, 'name':ov.get('sub_name') or sub_names_map.get(cd, cd), 'form_level':fl, 'ppw':ov.get('ppw_f12') or d_p, 'ppw_f12':ov.get('ppw_f12') or d_p, 'ppw_f34':ov.get('ppw_f34') or d_p, 'rows_cnt':len(info.get('rows',[])), 'ref_book':info.get('ref_book',''), 'rows':info.get('rows',[])})
         cust_groups = conn.execute("SELECT level_type, sub_code, MAX(sub_name) AS sub_name, form_level, MAX(periods_per_week) AS ppw, MAX(ref_book) AS ref_b, COUNT(*) AS cnt FROM custom_syllabi_bank GROUP BY level_type, sub_code, form_level ORDER BY level_type, sub_code, form_level").fetchall()
+        is_render = bool(os.environ.get('DATABASE_URL'))
+        cust_keys = {(cg['level_type'], cg['sub_code'], cg['form_level']) for cg in cust_groups}
+        bank_items = [b for b in bank_items if (b['level'], b['code'], b['form_level']) not in cust_keys]
         for cg in cust_groups:
             c_rows = conn.execute("SELECT main_comp, spec_comp, learn_act, methods, criteria, resources, periods FROM custom_syllabi_bank WHERE level_type=? AND sub_code=? AND form_level=? ORDER BY id ASC", (cg['level_type'], cg['sub_code'], cg['form_level'])).fetchall()
-            bank_items.append({'source':'Uploaded (Custom)', 'level':cg['level_type'], 'code':cg['sub_code'], 'name':cg['sub_name'], 'form_level':cg['form_level'], 'ppw':cg['ppw'], 'ppw_f12':cg['ppw'], 'ppw_f34':cg['ppw'], 'rows_cnt':cg['cnt'], 'ref_book':cg['ref_b'], 'rows':[tuple(r) for r in c_rows]})
+            bank_items.append({'source':('TIE 2023 (Built-in)' if is_render else 'Uploaded (Official TIE)'), 'level':cg['level_type'], 'code':cg['sub_code'], 'name':cg['sub_name'], 'form_level':cg['form_level'], 'ppw':cg['ppw'], 'ppw_f12':cg['ppw'], 'ppw_f34':cg['ppw'], 'rows_cnt':cg['cnt'], 'ref_book':cg['ref_b'], 'rows':[tuple(r) for r in c_rows]})
         my_sch = conn.execute('SELECT * FROM schools WHERE id=?', (session.get('school_id') or 1,)).fetchone()
         conn.close()
         return render_template('syllabi_bank.html', school=my_sch, bank_items=bank_items, msg=msg)
