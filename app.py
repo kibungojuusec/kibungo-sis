@@ -2746,6 +2746,10 @@ def timetable():
             conn.execute(alter_tt)
         except Exception:
             pass
+    conn.execute("DELETE FROM timetable_allocations WHERE school_id=? AND form_level IN ('Form One','Form Two','Form Three') AND subject_id IN (SELECT id FROM subjects WHERE school_id=? AND (code='011' OR UPPER(name)='CIVICS'))",(sid,sid))
+    conn.execute("DELETE FROM teacher_subjects WHERE school_id=? AND form_level IN ('Form One','Form Two','Form Three') AND subject_id IN (SELECT id FROM subjects WHERE school_id=? AND (code='011' OR UPPER(name)='CIVICS'))",(sid,sid))
+    for cd,nw in [('013',2),('031',3),('032',3),('033',3),('037',4),('043',5)]: conn.execute("UPDATE timetable_allocations SET periods_per_week=? WHERE school_id=? AND form_level IN ('Form One','Form Two','Form Three') AND subject_id IN (SELECT id FROM subjects WHERE school_id=? AND code=?)",(nw,sid,sid,cd))
+    conn.commit()
     conn.commit()
 
     p_cnt = conn.execute("SELECT COUNT(*) FROM timetable_periods WHERE school_id=?", (sid,)).fetchone()[0]
