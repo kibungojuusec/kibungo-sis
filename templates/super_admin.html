@@ -71,7 +71,7 @@ function copyRegLink() {
         <tbody>
             {% for sc in all_schools %}
             <tr>
-                <td><strong>#{{ sc['id'] }}</strong></td>
+                <td><strong>#{{ loop.index }}</strong></td>
                 <td><strong>{{ sc['name'] }}</strong> {% if sc['id'] == session['school_id'] %}<span style="background:#dcfce7; color:#15803d; padding:2px 6px; border-radius:4px; font-size:10px;">INATUMIKA SASA</span>{% endif %}</td>
                 <td>{{ sc['necta_reg_no'] or sc['reg_number'] }}</td>
                 <td>{{ sc['region'] }} / {{ sc['district'] }}</td>

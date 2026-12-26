@@ -434,21 +434,16 @@ def register_school_public():
             err = "⚠️ Jaza taarifa zote muhimu (Jina la Shule, Namba ya Usajili, Username, na Password yenye herufi/namba 4+)."
         if not (s_name and reg_no and head_user and len(head_pass) >= 4):
             err = "⚠️ Jaza taarifa zote muhimu (Jina la Shule, Namba ya Usajili, Username, na Password yenye herufi/namba 4+)."
-        elif conn.execute("""
-            SELECT name FROM schools
-            WHERE UPPER(TRIM(COALESCE(reg_number,''))) IN (?,?)
-               OR (TRIM(COALESCE(necta_reg_no,''))!='' AND UPPER(TRIM(necta_reg_no)) IN (?,?))
-        """, (reg_no, necta_no, reg_no, necta_no)).fetchone():
-            dup_s = conn.execute("""
-                SELECT name FROM schools
-                WHERE UPPER(TRIM(COALESCE(reg_number,''))) IN (?,?)
-                   OR (TRIM(COALESCE(necta_reg_no,''))!='' AND UPPER(TRIM(necta_reg_no)) IN (?,?))
-            """, (reg_no, necta_no, reg_no, necta_no)).fetchone()
-            err = f"⚠️ Shule ya {dup_s['name']} (Reg: {reg_no} / NECTA: {necta_no}) TAYARI IMESAJILIWA kwenye mfumo!"
+        elif True:
+            import re as _re
+            _norm_n = lambda x: _re.sub(r'\b(SHULE|YA|SEKONDARI|SECONDARY|SCHOOL|PRIMARY|MSINGI|HIGH)\b|[^A-Z0-9]', '', str(x or '').upper())
+            _norm_r = lambda x: _re.sub(r'[^A-Z0-9]', '', str(x or '').upper())
+            _dup = next((r for r in conn.execute("SELECT name,reg_number,necta_reg_no FROM schools").fetchall() if (_norm_n(r['name']) and _norm_n(r['name'])==_norm_n(s_name)) or (_norm_r(r['reg_number']) and _norm_r(r['reg_number']) in (_norm_r(reg_no),_norm_r(necta_no))) or (_norm_r(r['necta_reg_no']) and _norm_r(r['necta_reg_no']) in (_norm_r(reg_no),_norm_r(necta_no)))), None)
+            if _dup: err = f"⚠️ ZUIO LA USAJILI: Shule ya {_dup['name']} (Reg: {_dup['reg_number']}) TAYARI IMESAJILIWA kwenye mfumo! Tafadhali ingia kwenye akaunti yako au wasiliana na Mtaalamu wa Mfumo."
         elif conn.execute("SELECT id FROM users WHERE LOWER(username)=LOWER(?)", (head_user,)).fetchone():
             err = f"⚠️ Jina la mtumiaji (Username) '{head_user}' tayari linatumika! Chagua jingine."
-        else:
-            for col_sc in ("reg_date", "necta_reg_no", "division", "ward", "village", "sub_village", "council", "ministry_name", "owner_name", "report_title", "max_students_per_stream", "std_periods_per_teacher"):
+            if not err:
+              for col_sc in ("reg_date", "necta_reg_no", "division", "ward", "village", "sub_village", "council", "ministry_name", "owner_name", "report_title", "max_students_per_stream", "std_periods_per_teacher"):
                 try:
                     conn.execute(f"ALTER TABLE schools ADD COLUMN {col_sc} TEXT DEFAULT ''")
                     conn.commit()
@@ -2752,7 +2747,8 @@ def timetable():
             pass
     conn.execute("DELETE FROM timetable_allocations WHERE school_id=? AND form_level IN ('Form One','Form Two','Form Three') AND subject_id IN (SELECT id FROM subjects WHERE school_id=? AND (code='011' OR UPPER(name)='CIVICS'))",(sid,sid))
     conn.execute("DELETE FROM teacher_subjects WHERE school_id=? AND form_level IN ('Form One','Form Two','Form Three') AND subject_id IN (SELECT id FROM subjects WHERE school_id=? AND (code='011' OR UPPER(name)='CIVICS'))",(sid,sid))
-    for cd,nw in [('013',2),('031',3),('032',3),('033',3),('037',4),('043',5)]: conn.execute("UPDATE timetable_allocations SET periods_per_week=? WHERE school_id=? AND form_level IN ('Form One','Form Two','Form Three') AND subject_id IN (SELECT id FROM subjects WHERE school_id=? AND code=?)",(nw,sid,sid,cd))
+    from official_syllabus_engine import get_official_ppw_map as _opm
+    for (_cd,_fl),_nw in _opm().items(): conn.execute("UPDATE timetable_allocations SET periods_per_week=? WHERE school_id=? AND form_level=? AND subject_id IN (SELECT id FROM subjects WHERE school_id=? AND code=?)",(_nw,sid,_fl,sid,_cd))
     conn.commit()
     conn.commit()
 
@@ -2951,7 +2947,7 @@ def timetable():
                         if not src: break
                         for wp in win_800_1240:
                             if conn.execute("SELECT 1 FROM school_timetable WHERE school_id=? AND day_name=? AND period_no=? AND teacher_id=?",(sid,d,wp,tc)).fetchone(): continue
-                            dst=conn.execute("SELECT id,subject_id,teacher_id FROM school_timetable WHERE school_id=? AND day_name=? AND period_no=? AND form_level=? AND stream=? AND custom_label=",(sid,d,wp,fl,st)).fetchone()
+                            dst=conn.execute("SELECT id,subject_id,teacher_id FROM school_timetable WHERE school_id=? AND day_name=? AND period_no=? AND form_level=? AND stream=? AND custom_label=''",(sid,d,wp,fl,st)).fetchone()
                             if not dst:
                                 conn.execute("UPDATE school_timetable SET day_name=?,period_no=? WHERE id=?",(d,wp,src['id'])); src=None; break
                             elif not conn.execute("SELECT 1 FROM school_timetable WHERE school_id=? AND day_name=? AND period_no=? AND teacher_id=?",(sid,src['day_name'],src['period_no'],dst['teacher_id'])).fetchone():
@@ -2964,7 +2960,7 @@ def timetable():
                             if not src2: break
                             for wp in win_1140_1400:
                                 if conn.execute("SELECT 1 FROM school_timetable WHERE school_id=? AND day_name=? AND period_no=? AND teacher_id=?",(sid,d,wp,tc)).fetchone(): continue
-                                dst2=conn.execute("SELECT id,subject_id,teacher_id FROM school_timetable WHERE school_id=? AND day_name=? AND period_no=? AND form_level=? AND stream=? AND custom_label=",(sid,d,wp,fl,st)).fetchone()
+                                dst2=conn.execute("SELECT id,subject_id,teacher_id FROM school_timetable WHERE school_id=? AND day_name=? AND period_no=? AND form_level=? AND stream=? AND custom_label=''",(sid,d,wp,fl,st)).fetchone()
                                 if not dst2:
                                     conn.execute("UPDATE school_timetable SET day_name=?,period_no=? WHERE id=?",(d,wp,src2['id'])); src2=None; break
                                 elif not conn.execute("SELECT 1 FROM school_timetable WHERE school_id=? AND day_name=? AND period_no=? AND teacher_id=?",(sid,src2['day_name'],src2['period_no'],dst2['teacher_id'])).fetchone():

@@ -44,7 +44,7 @@ def register_routes(app):
             tot_cur_streams += cur_strms
             tot_students_all += tot
         subs = conn.execute('SELECT * FROM subjects WHERE school_id=? ORDER BY code ASC', (sid,)).fetchall()
-        all_t_ik = conn.execute("SELECT COALESCE(studied_subjects,'') AS ss FROM teachers WHERE school_id=? AND UPPER(TRIM(COALESCE(status,'ACTIVE')))='ACTIVE'", (sid,)).fetchall()
+        all_t_ik = conn.execute("SELECT id, COALESCE(full_name,'MWALIMU') AS fn, COALESCE(studied_subjects,'') AS ss FROM teachers WHERE school_id=? AND UPPER(TRIM(COALESCE(status,'ACTIVE')))='ACTIVE'", (sid,)).fetchall()
         import re, difflib
         grouped_subs = {}
         for sb in subs:
@@ -55,20 +55,23 @@ def register_routes(app):
             g_key = 'MATHEMATICS' if is_math else ('ENGLISH' if is_eng else sb_nm_raw)
             g_name = 'MATHEMATICS' if is_math else ('ENGLISH' if is_eng else sb['name'])
             g_code = '041' if is_math else ('022' if is_eng else sb['code'])
-            t_new = {'043':6,'022':5,'021':4,'060':3,'065':3,'031':4,'032':4,'033':4,'013':3,'012':3,'037':3}
-            t_old = {'041':6,'022':5,'021':3,'031':4,'032':4,'033':4,'013':3,'012':3,'011':2,'037':3}
-            wk_pds = 0
+            from official_syllabus_engine import get_official_ppw_map
+            _opm = get_official_ppw_map()
+            t_old = {'041':6,'022':5,'021':3,'031':4,'032':4,'033':4,'013':3,'012':3,'011':2,'037':2}
+            wk_pds = 0; p_parts = []
             for sr in stream_rows:
                 fl_s = sr['form_level']
                 reg_c = conn.execute("SELECT COUNT(DISTINCT ss.student_id) FROM student_subjects ss JOIN students st ON ss.student_id=st.id WHERE st.school_id=? AND st.form_level=? AND UPPER(TRIM(COALESCE(st.status,'ACTIVE')))='ACTIVE' AND ss.subject_id=?", (sid, fl_s, sb['id'])).fetchone()[0] or 0
                 if reg_c <= 0: continue
-                st_n = math.ceil(reg_c / 50.0)
+                st_n = math.ceil(reg_c / float(max_stu))
                 al_r = conn.execute("SELECT periods_per_week FROM timetable_allocations WHERE school_id=? AND subject_id=? AND form_level=?", (sid, sb['id'], fl_s)).fetchone()
-                p_f = int(al_r[0]) if (al_r and al_r[0]) else (t_old.get(sb_cd_raw, 4) if fl_s == 'Form Four' else t_new.get(sb_cd_raw, 4))
+                p_f = int(al_r[0]) if (al_r and al_r[0]) else (_opm.get((sb_cd_raw, fl_s)) or (t_old.get(sb_cd_raw, 4) if fl_s == 'Form Four' else 3))
                 wk_pds += st_n * p_f
-                grouped_subs[g_key] = {'code': g_code, 'name': g_name, 'codes': {sb_cd_raw}, 'wk_pds': wk_pds, 'unreg': False}
+                p_parts.append(f"{fl_s.replace('Form ','F')}({st_n}×{p_f}={st_n*p_f})")
+            if g_key not in grouped_subs:
+                grouped_subs[g_key] = {'code': g_code, 'name': g_name, 'codes': {sb_cd_raw}, 'wk_pds': wk_pds, 'parts': p_parts, 'unreg': False}
             else:
-                grouped_subs[g_key]['wk_pds'] += wk_pds
+                grouped_subs[g_key]['wk_pds'] += wk_pds; grouped_subs[g_key]['parts'].extend(p_parts)
                 grouped_subs[g_key]['codes'].add(sb_cd_raw)
         tie_canon = {'BIOLOGY','CHEMISTRY','PHYSICS','MATHEMATICS','GEOGRAPHY','HISTORY','CIVICS','KISWAHILI','ENGLISH','LITERATURE IN ENGLISH','HISTORIA YA TANZANIA NA MAADILI','BUSINESS STUDIES','BOOK KEEPING','COMMERCE','AGRICULTURE','COMPUTER SCIENCE','INFORMATION AND COMPUTER STUDIES','BIBLE KNOWLEDGE','ISLAMIC KNOWLEDGE','FRENCH','ARABIC','PHYSICAL EDUCATION','FINE ART','MUSIC','ECONOMICS','GENERAL STUDIES','ADVANCED MATHEMATICS','BASIC APPLIED MATHEMATICS'} | set(grouped_subs.keys())
         abbr_map = {'BIOS':'BIOLOGY','CHEM':'CHEMISTRY','PHYS':'PHYSICS','MATH':'MATHEMATICS','MATHS':'MATHEMATICS','GEOG':'GEOGRAPHY','HIST':'HISTORY','KISW':'KISWAHILI','ENG':'ENGLISH','ENGLISH LANGUAGE':'ENGLISH','ICS':'INFORMATION AND COMPUTER STUDIES','BOOKKEEPING':'BOOK KEEPING'}
@@ -81,6 +84,9 @@ def register_routes(app):
                 r = difflib.SequenceMatcher(None, u, c).ratio()
                 if r > best_r: best_c, best_r = c, r
             return best_c if best_r >= 0.85 else u
+        t_assigned = {}
+        for ar in conn.execute("SELECT ts.teacher_id, UPPER(COALESCE(s.name,'')) AS sn FROM teacher_subjects ts JOIN subjects s ON ts.subject_id=s.id WHERE ts.school_id=?", (sid,)).fetchall():
+            t_assigned.setdefault(ar['teacher_id'], set()).add(norm_sub_tok(ar['sn']))
         t_parsed = []
         for tr in all_t_ik:
             raw_toks = [x.strip().upper() for x in re.split(r'[,/&;]+|\bAND\b', tr['ss'].upper()) if x.strip()]
@@ -91,30 +97,31 @@ def register_routes(app):
                 matched_reg = (tk_n in grouped_subs) or any(tk_n in g['codes'] or difflib.SequenceMatcher(None, tk_n, gk).ratio() >= 0.85 for gk, g in grouped_subs.items())
                 if not matched_reg and tk_n:
                     grouped_subs[tk_n] = {'code': 'ZIADA', 'name': f"{tk_n} (Halijasajiliwa Shuleni)", 'codes': set(), 'wk_pds': 0, 'unreg': True}
-            w_t = 1.0 if len(norm_toks) == 1 else (0.5 if len(norm_toks) == 2 else (round(1.0/len(norm_toks), 2) if norm_toks else 0.0))
-            t_parsed.append((norm_toks, w_t))
-        fmt_n = lambda v: int(v) if float(v) == int(v) else round(float(v), 1)
+            t_parsed.append((tr['id'], norm_toks))
         ikama_rows = []
-        sum_avail, sum_req, sum_short, sum_surp = 0.0, 0, 0.0, 0.0
+        uniq_avail_tids = set()
+        sum_req, sum_short, sum_surp = 0, 0, 0
         for g_key, g_info in grouped_subs.items():
-            avail = 0.0
-            for norm_toks, w_t in t_parsed:
-                if g_key in ('MATHEMATICS', 'ENGLISH'):
-                    if g_key in norm_toks or any(c in norm_toks for c in g_info['codes'] if c): avail += w_t
-                else:
-                    if any(g_key == tk or (tk in g_info['codes'] and tk) or difflib.SequenceMatcher(None, g_key, tk).ratio() >= 0.85 for tk in norm_toks): avail += w_t
-            if g_info.get('unreg') or g_info['wk_pds'] <= 0:
-                req_t = 0.0
-            else:
-                req_t = round(((g_info['wk_pds'] / 28.0) * 0.5) * 2) / 2.0
-                if req_t == 0.0: req_t = 0.5
-            shortage = max(0.0, req_t - avail)
-            surplus = max(0.0, avail - req_t)
-            ikama_rows.append({'code': g_info['code'], 'name': g_info['name'], 'wk_pds': g_info['wk_pds'], 'avail': fmt_n(avail), 'req': fmt_n(req_t), 'shortage': fmt_n(shortage), 'surplus': fmt_n(surplus)})
-            sum_avail += avail; sum_req += req_t; sum_short += shortage; sum_surp += surplus
-        sum_avail, sum_req, sum_short, sum_surp = fmt_n(sum_avail), fmt_n(sum_req), fmt_n(sum_short), fmt_n(sum_surp)
+            m_tids = []
+            for tid, norm_toks in t_parsed:
+                hit = (g_key in norm_toks or any(c in norm_toks for c in g_info['codes'] if c)) if g_key in ('MATHEMATICS','ENGLISH') else any(g_key == tk or (tk in g_info['codes'] and tk) or difflib.SequenceMatcher(None, g_key, tk).ratio() >= 0.85 for tk in norm_toks)
+                if hit and tid not in m_tids: m_tids.append(tid); uniq_avail_tids.add(tid)
+            avail = len(m_tids)
+            req_t = 0 if (g_info.get('unreg') or g_info['wk_pds'] <= 0) else math.ceil(g_info['wk_pds'] / float(std_pds))
+            shortage = max(0, req_t - avail)
+            raw_surp = max(0, avail - req_t)
+            t_names = {tr['id']: tr['fn'] for tr in all_t_ik}
+            busy_list = [(t_names.get(tid,'Mwalimu'), sorted(ak for ak in t_assigned.get(tid, set()) if ak != g_key)) for tid in m_tids if any(ak != g_key for ak in t_assigned.get(tid, set()))]
+            surplus = max(0, raw_surp - len(busy_list)) if raw_surp > 0 else 0
+            p_desc = ', '.join(g_info.get('parts',[])) if not g_info.get('unreg') else 'Halijasajiliwa shuleni'
+            b_txt = '; '.join('Mwl. '+nm+' amepangiwa '+', '.join(ots) for nm, ots in busy_list)
+            z_desc = (' | Ziada ni 0: '+b_txt) if (raw_surp > 0 and surplus == 0 and b_txt) else ((' | Ziada imepungua: '+b_txt) if (raw_surp > surplus and b_txt) else '')
+            ikama_rows.append({'code': g_info['code'], 'name': g_info['name'], 'wk_pds': g_info['wk_pds'], 'avail': avail, 'req': req_t, 'shortage': shortage, 'surplus': surplus, 'note': p_desc + z_desc})
+            sum_req += req_t; sum_short += shortage; sum_surp += surplus
+        sum_avail = len(uniq_avail_tids)
+        total_note = f"Waliopo ({sum_avail}) + Pungufu ({sum_short}) = {sum_avail+sum_short} ≠ Mahitaji ({sum_req}) kwa sababu mwalimu anayefundisha masomo 2 amehesabiwa mara 1 tu kwenye Waliopo." if (sum_avail + sum_short != sum_req) else "Waliopo + Pungufu vinalingana na Mahitaji."
         conn.close()
-        return render_template('ikama.html', school=school, max_stu=max_stu, std_pds=std_pds, stream_rows=stream_rows, tot_req_streams=tot_req_streams, tot_cur_streams=tot_cur_streams, tot_students_all=tot_students_all, ikama_rows=ikama_rows, sum_avail=sum_avail, sum_req=sum_req, sum_short=sum_short, sum_surp=sum_surp)
+        return render_template('ikama.html', school=school, max_stu=max_stu, std_pds=std_pds, stream_rows=stream_rows, tot_req_streams=tot_req_streams, tot_cur_streams=tot_cur_streams, tot_students_all=tot_students_all, ikama_rows=ikama_rows, sum_avail=sum_avail, sum_req=sum_req, sum_short=sum_short, sum_surp=sum_surp, total_note=total_note)
     
     
     @app.route('/edu_officer', methods=['GET', 'POST'])
