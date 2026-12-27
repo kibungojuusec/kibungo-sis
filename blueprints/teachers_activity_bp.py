@@ -57,7 +57,7 @@ def init_teachers_activity_tables(conn):
         "ALTER TABLE teacher_lesson_plans ADD COLUMN is_saved INTEGER DEFAULT 0",
         "ALTER TABLE teacher_lesson_plans ADD COLUMN is_certified INTEGER DEFAULT 0",
         "ALTER TABLE teacher_schemes ADD COLUMN is_customized INTEGER DEFAULT 0",
-        "ALTER TABLE teacher_schemes ADD COLUMN uploaded_file TEXT DEFAULT ''",
+        "ALTER TABLE teacher_schemes ADD COLUMN uploaded_file TEXT DEFAULT ''", "ALTER TABLE teacher_schemes ADD COLUMN pending_replace_file TEXT DEFAULT ''", "ALTER TABLE teacher_schemes ADD COLUMN last_update_note TEXT DEFAULT ''", "ALTER TABLE teacher_lesson_plans ADD COLUMN last_update_note TEXT DEFAULT ''", "ALTER TABLE class_journals ADD COLUMN last_update_note TEXT DEFAULT ''", "ALTER TABLE subject_logbooks ADD COLUMN last_update_note TEXT DEFAULT ''",
         "ALTER TABLE teacher_lesson_plans ADD COLUMN is_customized INTEGER DEFAULT 0",
         "ALTER TABLE class_journals ADD COLUMN is_customized INTEGER DEFAULT 1",
         "ALTER TABLE subject_logbooks ADD COLUMN is_customized INTEGER DEFAULT 0"
@@ -344,18 +344,51 @@ def register_routes(app):
                 msg = "🔔 Ombi la kufutiwa Scheme of Work iliyoidhinishwa limetumwa kwa Mkuu wa Shule!"
             elif act == 'upload_teacher_scheme':
                 import os, werkzeug.utils
-                sub_id=int(request.form.get('subject_id') or 0); fl=request.form.get('form_level','Form Two'); yr=int(request.form.get('academic_year') or 2026); tm=request.form.get('term','Term I & II'); fobj=request.files.get('scheme_file')
-                if fobj and fobj.filename and (is_admin or (sub_id,fl) in allowed_pairs):
+                sub_id=int(request.form.get('subject_id') or 0); fl=request.form.get('form_level','Form Two'); yr=int(request.form.get('academic_year') or 2026); tm=request.form.get('term','Term I & II'); fobj=request.files.get('scheme_file'); pend_fn=request.form.get('pending_fn',''); c_dup=request.form.get('dup_choice','')
+                if ((fobj and fobj.filename) or pend_fn) and (is_admin or (sub_id,fl) in allowed_pairs):
                     os.makedirs('static/uploads/schemes',exist_ok=True)
-                    fn=f'{sid}_{uid}_{sub_id}_{werkzeug.utils.secure_filename(fobj.filename)}'
-                    fobj.save(os.path.join('static/uploads/schemes',fn))
+                    fn=pend_fn if pend_fn else f'{sid}_{uid}_{sub_id}_{werkzeug.utils.secure_filename(fobj.filename)}'
+                    fpath=os.path.join('static/uploads/schemes',fn)
+                    if not pend_fn: fobj.save(fpath)
                     sub_r=conn.execute('SELECT id,code,name FROM subjects WHERE id=? AND school_id=?',(sub_id,sid)).fetchone()
-                    ex=conn.execute('SELECT id FROM teacher_schemes WHERE school_id=? AND teacher_id=? AND subject_id=? AND form_level=? AND academic_year=?',(sid,uid,sub_id,fl,yr)).fetchone()
-                    if ex:
-                        conn.execute('UPDATE teacher_schemes SET uploaded_file=?,is_saved=1,is_customized=1 WHERE id=?',(fn,ex['id'])); sel_scheme_id=ex['id']
-                    elif sub_r:
-                        c2=conn.execute("INSERT INTO teacher_schemes(school_id,teacher_id,teacher_name,subject_id,subject_code,subject_name,form_level,academic_year,term,status,is_saved,is_customized,uploaded_file,created_at) VALUES(?,?,?,?,?,?,?,?,?,'DRAFT',1,1,?,DATE('now'))",(sid,uid,u_name,sub_r['id'],sub_r['code'],sub_r['name'],fl,yr,tm,fn)); sel_scheme_id=c2.lastrowid
-                    conn.commit(); active_tab,slide_no='tab1',2; msg='✅ Scheme yako imepakiwa salama katika ngazi yako pekee (haitafutwa na Default)!'
+                    from official_syllabus_engine import check_scheme_pdf_valid
+                    v_st=check_scheme_pdf_valid(open(fpath,'rb'), fn, sub_r['code'] if sub_r else '', sub_r['name'] if sub_r else '', fl)
+                    ex=conn.execute('SELECT id FROM teacher_schemes WHERE school_id=? AND teacher_id=? AND subject_id=? AND form_level=?',(sid,uid,sub_id,fl)).fetchone()
+                    if v_st=='NOT_SCHEME':
+                        try: os.remove(fpath)
+                        except Exception: pass
+                        active_tab,slide_no='tab1',1; msg='RED_ERR|⚠️ ZUIO: Document uliyopakia SIYO Scheme of Work! Tafadhali pakia faili halisi la Scheme of Work / Azimio la Kazi.'
+                    elif v_st=='WRONG_SUB_OR_FORM':
+                        try: os.remove(fpath)
+                        except Exception: pass
+                        active_tab,slide_no='tab1',1; msg=f'RED_ERR|⚠️ ZUIO: Scheme unayopakia si ya Kidato ulichochagua ({fl}) au si ya Somo ulilochagua ({sub_r["name"] if sub_r else ""})! Hakikisha umechagua somo na kidato sahihi.'
+                    elif c_dup=='cancel':
+                        try: os.remove(fpath)
+                        except Exception: pass
+                        active_tab,slide_no='tab1',1; msg='ℹ️ Upakiaji wa Scheme umesitishwa - hakuna kilichobadilishwa.'
+                    elif ex and not c_dup:
+                        active_tab,slide_no='tab1',1; msg=f'DUP_UP_SC|{sub_id}|{fl}|{yr}|{tm}|{fn}|{sub_r["name"] if sub_r else ""}'
+                    elif ex and c_dup=='req_replace':
+                        _ts=datetime.now().strftime('%d/%m/%Y %H:%M')
+                        conn.execute('UPDATE teacher_schemes SET pending_replace_file=?,unlock_requested=1,last_update_note=? WHERE id=?',(fn,f'Ombi la kubadili Scheme limetumwa na {u_name} ({_ts})',ex['id']))
+                        conn.commit(); active_tab,slide_no='launcher',1; msg=f'🔔 Ombi la kubadili Scheme of Work iliyopo ya {sub_r["name"]} ({fl}) limetumwa kwa Mkuu wa Shule! Itabadilika akishaidhinisha.'
+                    else:
+                        _ts=datetime.now().strftime('%d/%m/%Y %H:%M')
+                        if sub_r:
+                            c2=conn.execute("INSERT INTO teacher_schemes(school_id,teacher_id,teacher_name,subject_id,subject_code,subject_name,form_level,academic_year,term,status,is_saved,is_customized,uploaded_file,last_update_note,created_at) VALUES(?,?,?,?,?,?,?,?,?,'DRAFT',1,1,?,?,DATE('now'))",(sid,uid,u_name,sub_r['id'],sub_r['code'],sub_r['name'],fl,yr,tm,fn,f'Nakala mpya ilipakiwa na {u_name} ({_ts})')); sel_scheme_id=c2.lastrowid
+                        from official_syllabus_engine import parse_teacher_scheme_pdf
+                        from tie_full_syllabus import get_full_tie_topics
+                        p_rows = parse_teacher_scheme_pdf(open(os.path.join('static/uploads/schemes',fn),'rb')) if fn.lower().endswith('.pdf') else []
+                        is_scan = False
+                        if not p_rows and sub_r:
+                            is_scan = True
+                            tie_r = get_full_tie_topics(sub_r['code'], sub_r['name'], fl, term_filter='ALL')
+                            p_rows = [(r.get('main_competence',''),r.get('specific_competence',''),r.get('teaching_activities',''),r.get('learning_activities',''),r.get('specific_activities',''),r.get('month_name',''),r.get('week_no',''),int(r.get('periods_cnt') or 0),r.get('methods',''),r.get('resources',''),r.get('assessment_tools',''),r.get('references_txt','')) for r in tie_r]
+                        if p_rows and sel_scheme_id:
+                            conn.execute('DELETE FROM teacher_scheme_rows WHERE scheme_id=?',(sel_scheme_id,))
+                            for idx_r,(mc,sc,ta,la,sa,mo,wk,pds,mth,res,ass,ref) in enumerate(p_rows,1):
+                                conn.execute("INSERT INTO teacher_scheme_rows (scheme_id,row_order,main_competence,specific_competence,teaching_activities,learning_activities,specific_activities,month_name,week_no,periods_cnt,methods,resources,assessment_tools,references_txt,remarks) VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)",(sel_scheme_id,idx_r,mc,sc,ta,la,sa,mo,wk,pds,mth,res,ass,ref,''))
+                        conn.commit(); active_tab,slide_no='tab1',2; tot_p=sum(r[7] for r in p_rows); msg=f"🎉 Hongera! Faili lako la CamScanner/Scan PDF la {sub_r['name']} ({fl}) limepokelewa! Mfumo umehifadhi nakala yako halisi NA kujaza mada {len(p_rows)} ({tot_p} vipindi) kiotomatiki (Remarks imeachwa tupu). Hakiki kisha ubofye Hifadhi!" if is_scan else f"🎉 Hongera! Scheme of Work yako ya {sub_r['name']} ({fl}) yenye mada {len(p_rows)} na vipindi {tot_p} imepokelewa kikamilifu (Remarks imeachwa tupu)!"
             elif act == 'save_scheme_rows':
                 sc_id = int(request.form.get('scheme_id') or 0)
                 sc_obj = conn.execute("SELECT * FROM teacher_schemes WHERE id=? AND school_id=?", (sc_id, sid)).fetchone()
@@ -393,7 +426,7 @@ def register_routes(app):
                                     request.form.get(f'as_{rid}', ''), request.form.get(f'rf_{rid}', ''),
                                     rem_val, rid, sc_id
                                 ))
-                        conn.execute("UPDATE teacher_schemes SET is_saved=1, is_customized=1 WHERE id=?", (sc_id,))
+                        conn.execute("UPDATE teacher_schemes SET is_saved=1, is_customized=1, last_update_note=? WHERE id=?", (f"Imefanyiwa maboresho na {u_name} ({datetime.now().strftime('%d/%m/%Y %H:%M')})", sc_id))
                         conn.commit()
                         sel_scheme_id = sc_id
                         msg = "✅ Remarks zimehifadhiwa!" if is_locked_sc else "✅ Mabadiliko ya Scheme of Work yamehifadhiwa (Saved)!"
@@ -405,7 +438,7 @@ def register_routes(app):
                      sel_scheme_id, slide_no = sc_id, 2
                      msg = "⚠️ ZUIO: Lazima uhakiki na ubofye '💾 Hifadhi (Save)' kwanza kabla ya kutuma Scheme of Work!"
                 else:
-                     conn.execute("UPDATE teacher_schemes SET status='SUBMITTED_ACADEMIC', is_certified=1, rollback_reason='' WHERE id=? AND school_id=?", (sc_id, sid))
+                     conn.execute("UPDATE teacher_schemes SET status='SUBMITTED_ACADEMIC', is_certified=1, rollback_reason='', last_update_note=? WHERE id=? AND school_id=?", (f"Ombi la kufungua/kurekebisha limetumwa kwa Mkuu na Mwl. {u_name} ({datetime.now().strftime('%d/%m/%Y %H:%M')})", sc_id, sid))
                      conn.commit()
                      sel_scheme_id, slide_no = sc_id, 3
                      msg = "📤 Scheme of Work imetumwa kwa Mtaaluma kwa ajili ya ukaguzi!"
@@ -425,8 +458,8 @@ def register_routes(app):
                         u_row = conn.execute("SELECT full_name, '' AS photo_url FROM users WHERE id=?", (uid,)).fetchone()
                     ac_name = u_row['full_name'] if u_row else u_name
                     today_s = datetime.now().strftime('%d/%m/%Y')
-                    conn.execute("UPDATE teacher_schemes SET status='SUBMITTED_HEAD', academic_name=?, academic_date=?, rollback_reason='' WHERE id=? AND school_id=?",
-                                 (ac_name, today_s, sc_id, sid))
+                    conn.execute("UPDATE teacher_schemes SET status='SUBMITTED_HEAD', academic_name=?, academic_date=?, rollback_reason='', last_update_note=? WHERE id=? AND school_id=?",
+                                 (ac_name, today_s, f"Imekaguliwa na kutumwa kwa Mkuu na Mtaaluma {ac_name} ({datetime.now().strftime('%d/%m/%Y %H:%M')})", sc_id, sid))
                     conn.commit()
                     sel_scheme_id, slide_no = sc_id, 3
                     msg = "✅ Scheme of Work imekaguliwa na kutumwa kwa Mkuu wa Shule kwa uthibitisho!"
@@ -435,7 +468,7 @@ def register_routes(app):
                 if is_leadership:
                     sc_id = int(request.form.get('scheme_id') or 0)
                     rsn = request.form.get('rollback_reason', '').strip() or 'Tafadhali fanya marekebisho yaliyoelekezwa.'
-                    conn.execute("UPDATE teacher_schemes SET status='RETURNED', rollback_reason=? WHERE id=? AND school_id=?", (rsn, sc_id, sid))
+                    conn.execute("UPDATE teacher_schemes SET status='RETURNED', rollback_reason=?, last_update_note=? WHERE id=? AND school_id=?", (rsn, f"Imerudishwa (Roll Back) na {u_name} ({datetime.now().strftime('%d/%m/%Y %H:%M')})", sc_id, sid))
                     conn.commit()
                     sel_scheme_id, slide_no = sc_id, 2
                     msg = "↩️ Scheme of Work imerudishwa (Roll Back) kwa mwalimu kwa marekebisho."
@@ -450,27 +483,39 @@ def register_routes(app):
                     today_s = datetime.now().strftime('%d/%m/%Y')
                     conn.execute("""
                         UPDATE teacher_schemes SET
-                            status='APPROVED', head_name=?, head_sign=?, head_date=?, unlock_requested=0, rollback_reason=''
-                        WHERE id=? AND school_id=?
-                    """, (hd_name, hd_sign, today_s, sc_id, sid))
+                            status='APPROVED', head_name=?, head_sign=?, head_date=?, unlock_requested=0, rollback_reason='', last_update_note=?""", (hd_name, hd_sign, today_s, f"Imeidhinishwa (APPROVED) na Mkuu {hd_name} ({datetime.now().strftime('%d/%m/%Y %H:%M')})", sc_id, sid))
                     conn.commit()
                     sel_scheme_id, slide_no = sc_id, 3
                     msg = "🏆 Scheme of Work imeidhinishwa (APPROVED) na Mkuu wa Shule! Safu 12 zimefungwa (isipokuwa Remarks) na Lesson Plan/Log Book zimefunguliwa!"
     
             elif act == 'request_scheme_unlock':
                 sc_id = int(request.form.get('scheme_id') or 0)
-                conn.execute("UPDATE teacher_schemes SET unlock_requested=1 WHERE id=? AND school_id=?", (sc_id, sid))
+                conn.execute("UPDATE teacher_schemes SET unlock_requested=1, last_update_note=? WHERE id=? AND school_id=?", (f"Ombi la kufungua/kurekebisha limetumwa kwa Mkuu na Mwl. {u_name} ({datetime.now().strftime('%d/%m/%Y %H:%M')})", sc_id, sid))
                 conn.commit()
                 sel_scheme_id = sc_id
                 msg = "🔔 Ombi la kufunguliwa Scheme of Work limetumwa kwa Mkuu wa Shule!"
     
             elif act == 'unlock_scheme_edit':
                 if is_head_or_admin:
+                    import os
                     sc_id = int(request.form.get('scheme_id') or 0)
-                    conn.execute("UPDATE teacher_schemes SET status='DRAFT', unlock_requested=0 WHERE id=? AND school_id=?", (sc_id, sid))
-                    conn.commit()
-                    sel_scheme_id, slide_no = sc_id, 2
-                    msg = "🔓 Scheme of Work imefunguliwa na Mkuu wa Shule. Mwalimu sasa anaweza kufanya maboresho."
+                    sc_u = conn.execute('SELECT * FROM teacher_schemes WHERE id=? AND school_id=?',(sc_id,sid)).fetchone()
+                    _ts = datetime.now().strftime('%d/%m/%Y %H:%M')
+                    p_fn = (sc_u['pending_replace_file'] or '') if (sc_u and 'pending_replace_file' in sc_u.keys()) else ''
+                    if p_fn and os.path.exists(os.path.join('static/uploads/schemes',p_fn)):
+                        from official_syllabus_engine import parse_teacher_scheme_pdf
+                        from tie_full_syllabus import get_full_tie_topics
+                        p_rows = parse_teacher_scheme_pdf(open(os.path.join('static/uploads/schemes',p_fn),'rb')) if p_fn.lower().endswith('.pdf') else []
+                        if not p_rows: p_rows = [(r.get('main_competence',''),r.get('specific_competence',''),r.get('teaching_activities',''),r.get('learning_activities',''),r.get('specific_activities',''),r.get('month_name',''),r.get('week_no',''),int(r.get('periods_cnt') or 0),r.get('methods',''),r.get('resources',''),r.get('assessment_tools',''),r.get('references_txt','')) for r in get_full_tie_topics(sc_u['subject_code'], sc_u['subject_name'], sc_u['form_level'], term_filter='ALL')]
+                        if p_rows:
+                            conn.execute('DELETE FROM teacher_scheme_rows WHERE scheme_id=?',(sc_id,))
+                            for idx_r,(mc,sc,ta,la,sa,mo,wk,pds,mth,res,ass,ref) in enumerate(p_rows,1): conn.execute("INSERT INTO teacher_scheme_rows (scheme_id,row_order,main_competence,specific_competence,teaching_activities,learning_activities,specific_activities,month_name,week_no,periods_cnt,methods,resources,assessment_tools,references_txt,remarks) VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)",(sc_id,idx_r,mc,sc,ta,la,sa,mo,wk,pds,mth,res,ass,ref,''))
+                        conn.execute("UPDATE teacher_schemes SET uploaded_file=?,pending_replace_file='',status='DRAFT',unlock_requested=0,is_customized=1,last_update_note=? WHERE id=? AND school_id=?",(p_fn,f'Ubadilishaji wa Scheme umeidhinishwa na Mkuu {u_name} ({_ts})',sc_id,sid))
+                        msg = "✅ Mkuu wa Shule ameidhinisha kubadilishwa kwa Scheme of Work (Remarks imeachwa tupu)!"
+                    else:
+                        conn.execute("UPDATE teacher_schemes SET status='DRAFT', unlock_requested=0, last_update_note=? WHERE id=? AND school_id=?", (f'Imefunguliwa kwa maboresho na Mkuu {u_name} ({_ts})', sc_id, sid))
+                        msg = "🔓 Scheme of Work imefunguliwa na Mkuu wa Shule. Mwalimu sasa anaweza kufanya maboresho."
+                    conn.commit(); sel_scheme_id, slide_no = sc_id, 2
     
             elif act == 'create_auto_lesson_plan':
                 sc_id = int(request.form.get('scheme_id') or 0)
@@ -1024,7 +1069,7 @@ def register_routes(app):
         if is_head:
             leader_allowed_st.extend(['SUBMITTED_HEAD', 'APPROVED'])
         if is_academic:
-            leader_allowed_st.extend(['SUBMITTED_ACADEMIC', 'APPROVED'])
+            leader_allowed_st.extend(['SUBMITTED_ACADEMIC', 'SUBMITTED_HEAD', 'APPROVED'])
         leader_allowed_st = list(dict.fromkeys(leader_allowed_st))
     
         if view_as_leader:

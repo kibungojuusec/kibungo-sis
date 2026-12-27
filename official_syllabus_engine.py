@@ -398,3 +398,40 @@ def extract_book_meta(fs,fc='',fn=''):
     m2=re.search(pat+r'[^\d]{0,30}(\d)\s*(?:periods?|vipindi)',txt,re.I)
     if m2: pm[fk]=int(m2.group(1))
   return cd,nm,pm
+
+def parse_teacher_scheme_pdf(fs):
+  import re,pdfplumber; fs.seek(0); out=[]; mc=sc=mo=wk=''
+  with pdfplumber.open(fs) as pdf:
+    for pg in pdf.pages:
+      for tbl in (pg.extract_tables() or []):
+        for r in tbl:
+          if not r or len(r)<5: continue
+          c=[re.sub(r'\s+',' ',str(x or '')).strip() for x in r]
+          j=' '.join(c).lower()
+          if any(k in j for k in ('main competence','umahiri mkuu','remarks','maoni','teaching activit')): continue
+          if c[0] and len(c[0])>4: mc=c[0]
+          if c[1] and len(c[1])>4: sc=c[1]
+          ta=c[2] if len(c)>2 else ''; la=c[3] if len(c)>3 else ta
+          p_i=next((i for i,v in enumerate(c) if i>=4 and v.isdigit() and 1<=int(v)<=60),-1)
+          if p_i>=5:
+            mo=c[p_i-2] or mo; wk=c[p_i-1] or wk; pds=int(c[p_i])
+            mth=c[p_i+1] if len(c)>p_i+1 else ''; res=c[p_i+2] if len(c)>p_i+2 else ''; ass=c[p_i+3] if len(c)>p_i+3 else ''; ref=c[p_i+4] if len(c)>p_i+4 else ''
+            if (ta or la) and len(ta+la)>6: out.append((mc,sc,ta,la,ta[:120],mo,wk,pds,mth,res,ass,ref))
+  fs.seek(0); return out
+
+def check_scheme_pdf_valid(fs, fnm, exp_cd, exp_nm, exp_fl):
+  import re,pdfplumber; fs.seek(0)
+  with pdfplumber.open(fs) as pdf: all_txt=' '.join(g.extract_text() or '' for g in pdf.pages)
+  fs.seek(0); u=re.sub(r'[_\-]+',' ',(all_txt+' '+fnm).upper()); is_scan=(len(all_txt.strip())<40)
+  sc_kw=('SCHEME','AZIMIO','COMPETENCE','UMAHIRI','REMARKS','MAONI','PERIODS','VIPINDI','CAMSCANNER')
+  if not any(k in u for k in sc_kw): return 'NOT_SCHEME'
+  sub_map={'011':['CIVICS'],'012':['HISTORY'],'013':['GEOGRAPHY'],'021':['KISWAHILI'],'022':['ENGLISH'],'031':['PHYSICS'],'032':['CHEMISTRY'],'033':['BIOLOGY'],'037':['COMPUTER','ICS'],'041':['MATHEMATICS','MATH'],'043':['MATHEMATICS','MATH'],'060':['BUSINESS'],'065':['HISTORIA YA TANZANIA','MAADILI']}
+  ec=str(exp_cd).strip().upper(); en=str(exp_nm).strip().upper()
+  det_subs=[k for k,kws in sub_map.items() if any(re.search(r'\b'+re.escape(w)+r'\b',u) for w in kws)]
+  ok_cds={'041','043'} if ec in ('041','043') else {ec}
+  if det_subs and not any(k in ok_cds for k in det_subs): return 'WRONG_SUB_OR_FORM'
+  if not is_scan and not det_subs: return 'NOT_SCHEME'
+  fl_pats=[('Form One',r'(?:FORM|CLASS|KIDATO|DARASA)\s*(?:CHA|LA)?\s*[:\-]?\s*(?:ONE|1|I|KWANZA)\b'),('Form Two',r'(?:FORM|CLASS|KIDATO|DARASA)\s*(?:CHA|LA)?\s*[:\-]?\s*(?:TWO|2|II|PILI)\b'),('Form Three',r'(?:FORM|CLASS|KIDATO|DARASA)\s*(?:CHA|LA)?\s*[:\-]?\s*(?:THREE|3|III|TATU)\b'),('Form Four',r'(?:FORM|CLASS|KIDATO|DARASA)\s*(?:CHA|LA)?\s*[:\-]?\s*(?:FOUR|4|IV|NNE)\b')]
+  det_fls=[fl_n for fl_n,pat in fl_pats if re.search(pat,u)]
+  if det_fls and exp_fl not in det_fls: return 'WRONG_SUB_OR_FORM'
+  return 'OK'

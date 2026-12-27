@@ -109,7 +109,22 @@
 {% block content %}
 
     {% if msg %}
-        {% if msg.startswith('DUP_SC_90|') %}
+        {% if msg.startswith('RED_ERR|') %}
+        <div class="no-print" style="background:#fee2e2; border:2px solid #dc2626; color:#991b1b; padding:13px 16px; border-radius:10px; margin-bottom:12px; font-weight:bold; font-size:13.5px;">{{ msg.split('|',1)[1] }}</div>
+        {% elif msg.startswith('DUP_UP_SC|') %}
+        {% set du = msg.split('|') %}
+        <div class="no-print" style="background:#fef3c7; border:2px solid #f59e0b; color:#92400e; padding:12px 16px; border-radius:10px; margin-bottom:12px; display:flex; flex-wrap:wrap; justify-content:space-between; align-items:center; gap:10px;">
+            <div><strong>⚠️ ONYO LA NAKALA (DUPLICATE):</strong> Tayari kuna Scheme of Work ya {{ du[6] }} ({{ du[2] }}). Chagua hatua:</div>
+            <div style="display:flex; gap:8px; flex-wrap:wrap;">
+                <form method="POST" action="{{ url_for('teachers_activity', tab='tab1', slide=2, wmode='teacher') }}" style="margin:0;">
+                    <input type="hidden" name="action" value="upload_teacher_scheme"><input type="hidden" name="subject_id" value="{{ du[1] }}"><input type="hidden" name="form_level" value="{{ du[2] }}"><input type="hidden" name="academic_year" value="{{ du[3] }}"><input type="hidden" name="term" value="{{ du[4] }}"><input type="hidden" name="pending_fn" value="{{ du[5] }}">
+                    <button type="submit" name="dup_choice" value="new_copy" style="background:#16a34a; color:white; border:none; padding:7px 12px; border-radius:7px; font-weight:bold; cursor:pointer;">📄 1. Hifadhi Nakala Mpya</button>
+                    <button type="submit" name="dup_choice" value="req_replace" style="background:#1d4ed8; color:white; border:none; padding:7px 12px; border-radius:7px; font-weight:bold; cursor:pointer;">🔐 2. Badili Iliyopo (Omba Kibali kwa Mkuu)</button>
+                    <button type="submit" name="dup_choice" value="cancel" style="background:#dc2626; color:white; border:none; padding:7px 12px; border-radius:7px; font-weight:bold; cursor:pointer;">❌ 3. Hapana, Sitisha</button>
+                </form>
+            </div>
+        </div>
+        {% elif msg.startswith('DUP_SC_90|') %}
         {% set ds = msg.split('|') %}
         <div class="no-print" style="background:#fef3c7; border:2px solid #f59e0b; color:#92400e; padding:12px 16px; border-radius:10px; margin-bottom:12px; display:flex; flex-wrap:wrap; justify-content:space-between; align-items:center; gap:10px;">
             <div><strong>⚠️ ONYO LA MFANANO (&gt; 90%):</strong> Unataka kutengeneza tena Scheme of Work inayofanana na hii kwa zaidi ya 90%? Tayari ipo!</div>
@@ -258,7 +273,7 @@
 <!-- SUB-TAB 1: SCHEME OF WORK -->
     <div id="lsubPane1">
         <table style="width:100%; border-collapse:collapse; font-size:12px;">
-            <thead><tr style="background:#1e3a8a; color:white; text-align:left;"><th style="padding:7px;">Somo</th><th>Kidato</th><th>Mwaka</th><th>Mwalimu</th><th>Hali</th><th>Vitendo (View, Futa, Print)</th></tr></thead>
+            <thead><tr style="background:#1e3a8a; color:white; text-align:left;"><th style="padding:7px;">Somo</th><th>Kidato</th><th>Mwaka</th><th>Mwalimu</th><th>Hali</th><th>Current Update (Mabadiliko ya Mwisho)</th><th>Vitendo (View, Futa, Print)</th></tr></thead>
             <tbody>
                 {% for sc in schemes_list %}
                 <tr style="border-bottom:1px solid #e2e8f0;">
@@ -271,9 +286,11 @@
                     <div style="margin-top:3px; font-size:10px; font-weight:bold; color:{{ '#15803d' if sc['is_customized'] else '#b45309' }};">{{ '✨ Imefanyiwa Maboresho' if sc['is_customized'] else '⚠️ Taarifa za Mfumo Tu' }}</div>
                      {% if sc['rollback_reason'] %}<div style="margin-top:2px; font-size:10.5px; color:#b91c1c; font-weight:bold;">↩️ {{ sc['rollback_reason'] }}</div>{% endif %}
                 </td>
+                    <td style="padding:7px; font-size:11px; color:#334155;">{{ sc['last_update_note'] or 'Haijafanyiwa mabadiliko bado' }}</td>
                     <td style="padding:7px; display:flex; gap:6px; flex-wrap:wrap; align-items:center;">
                         <a href="{{ url_for('teachers_activity', tab='tab1', slide=3, scheme_id=sc['id']) }}" class="nav-btn" style="padding:4px 9px; font-size:11px; background:#0284c7; color:white;">View</a>{% if sc['uploaded_file'] %}<a href="/static/uploads/schemes/{{ sc['uploaded_file'] }}" target="_blank" class="nav-btn" style="padding:4px 9px;font-size:11px;background:#15803d;color:#fff;">📎 Faili</a>{% endif %}
                         {% set can_del_sc = (work_mode=='teacher' and sc['status'] in ('DRAFT','RETURNED') and sc['teacher_id']==session.get('user_id')) or (work_mode=='leader' and is_head_or_admin and (sc['status']=='SUBMITTED_HEAD' or (sc['status']=='APPROVED' and sc['unlock_requested']==2))) %}
+                        {% if work_mode=='leader' and is_head_or_admin and sc['unlock_requested']==1 %}<form method="POST" action="{{ url_for('teachers_activity', tab='launcher', wmode='leader') }}" style="margin:0;"><input type="hidden" name="action" value="unlock_scheme_edit"><input type="hidden" name="current_tab" value="launcher"><input type="hidden" name="scheme_id" value="{{ sc['id'] }}"><button type="submit" style="background:#16a34a;color:#fff;border:none;border-radius:5px;padding:4px 9px;font-size:11px;font-weight:bold;cursor:pointer;">🔓 Idhinisha Maboresho</button></form>{% endif %}
                         {% if work_mode=='leader' and is_head_or_admin and sc['status']=='APPROVED' and sc['unlock_requested']==2 %}<span style="color:#b91c1c; font-size:11px; font-weight:bold;">"Naomba hii ifutwe"</span>{% endif %}
                         {% if can_del_sc %}
                         <form method="POST" action="{{ url_for('teachers_activity', tab='launcher', wmode=work_mode) }}" onsubmit="return confirm('Una uhakika unataka kufuta Scheme of Work hii?')" style="margin:0;">
@@ -438,7 +455,7 @@ function showLauncherSub(idx) {
     </div>
 
     {% if can_create_docs %}
-    <form method="POST" enctype="multipart/form-data" action="{{ url_for('teachers_activity', tab='tab1', slide=2, wmode='teacher') }}" style="background:#f0fdf4;padding:12px;border-radius:10px;border:1.5px solid #16a34a;margin-bottom:12px;"><input type="hidden" name="action" value="upload_teacher_scheme"><strong style="color:#15803d;display:block;margin-bottom:8px;">📤 Pakia Scheme Yako Iliyoandaliwa/Skaniwa (PDF au Picha - Ngazi ya Mwalimu Pekee)</strong><div class="grid-3"><select name="form_level" class="inp"><option>Form One</option><option>Form Two</option><option>Form Three</option><option>Form Four</option></select><select name="subject_id" required class="inp">{% for s in all_subjects %}<option value="{{ s['id'] }}">{{ s['code'] }} - {{ s['name'] }}</option>{% endfor %}</select><input type="file" name="scheme_file" accept=".pdf,image/*" required class="inp"></div><button type="submit" class="nav-btn" style="margin-top:8px;background:#16a34a;color:#fff;">⬆️ Pakia Scheme Yangu (Haitafutwa na Default)</button></form>
+    <form method="POST" enctype="multipart/form-data" action="{{ url_for('teachers_activity', tab='tab1', slide=2, wmode='teacher') }}" onsubmit="this.querySelector('button').innerText='⏳ Mfumo unachakata Scheme yako ya PDF... Subiri...';" style="background:#f0fdf4;padding:14px 16px;border-radius:10px;border:1.5px solid #16a34a;margin-bottom:14px;"><input type="hidden" name="action" value="upload_teacher_scheme"><div style="font-weight:900;color:#15803d;font-size:14.5px;margin-bottom:6px;">📤 Pakia Scheme of Work Yako ya PDF (Bila CMD - Mfumo Unachakata Kiotomatiki)</div><div style="font-size:12px;color:#166534;background:#dcfce7;padding:7px 10px;border-radius:7px;margin-bottom:10px;">🧭 <b>Muongozo:</b> 1. Chagua Kidato na Somo → 2. Chagua Faili la Scheme (PDF) → 3. Bofya Pakia. Safu ya <b>Remarks</b> itaachwa tupu kiotomatiki.</div><div class="grid-3"><div><label class="lbl">Hatua 1: Chagua Kidato *</label><select name="form_level" class="inp"><option>Form One</option><option>Form Two</option><option>Form Three</option><option>Form Four</option></select></div><div><label class="lbl">Hatua 2: Chagua Somo *</label><select name="subject_id" required class="inp">{% for s in all_subjects %}<option value="{{ s['id'] }}">{{ s['code'] }} - {{ s['name'] }}</option>{% endfor %}</select></div><div><label class="lbl">Hatua 3: Chagua Faili la Scheme (PDF) *</label><input type="file" name="scheme_file" accept=".pdf" required class="inp"></div></div><button type="submit" class="nav-btn" style="margin-top:10px;background:#16a34a;color:#fff;font-weight:bold;padding:9px 18px;">⬆️ Pakia &amp; Chakata Scheme Yangu</button></form>
     <form method="POST" action="{{ url_for('teachers_activity', tab='tab1', slide=2, wmode='teacher') }}" style="background:#eff6ff; padding:14px; border-radius:10px; border:1px solid #93c5fd; margin-bottom:16px;">
         <input type="hidden" name="action" value="create_auto_scheme">
         <input type="hidden" name="current_tab" value="tab1"><input type="hidden" name="current_slide" value="2">
@@ -583,7 +600,7 @@ document.addEventListener('DOMContentLoaded', filterSchemeSubjects);
             <h3 style="margin:0; color:#1e3a8a;">📋 SLIDE 2 / 3: {{ active_scheme['subject_code'] }} - {{ active_scheme['subject_name'] }} ({{ active_scheme['form_level'] }} — {{ active_scheme['academic_year'] }})</h3>
             <span style="font-size:12px; color:#475569;">Hali: <strong>{{ active_scheme['status'] }}</strong> {% if is_sc_locked %}— 🔒 <strong>Safu 11 zimefungwa; jaza REMARKS pekee.</strong>{% endif %}</span>
         </div>
-        {% if is_sc_locked  %}
+        {% if is_sc_locked and not view_as_leader %}
         <form method="POST" action="{{ url_for('teachers_activity', tab='tab1', slide=2, scheme_id=active_scheme['id']) }}" style="margin:0;">
             <input type="hidden" name="action" value="request_scheme_unlock"><input type="hidden" name="current_tab" value="tab1"><input type="hidden" name="current_slide" value="2"><input type="hidden" name="scheme_id" value="{{ active_scheme['id'] }}">
             <button type="submit" style="background:#f59e0b; color:#0f172a; border:none; padding:7px 14px; border-radius:7px; font-weight:bold; font-size:12px; cursor:pointer;">🔔 Omba Kibali cha Marekebisho</button>
@@ -680,7 +697,7 @@ document.addEventListener('DOMContentLoaded', filterSchemeSubjects);
     <div class="no-print" style="display:flex; flex-wrap:wrap; justify-content:space-between; align-items:center; gap:8px; border-bottom:1px solid #e2e8f0; padding-bottom:10px; margin-bottom:10px;">
         <h3 style="margin:0; color:#1e3a8a;">👁️ SLIDE 3 / 3: Preview &amp; Uidhinishaji ({{ active_scheme['status'] }})</h3>
         <div style="display:flex; flex-wrap:wrap; gap:6px; align-items:center;">
-            {% if active_scheme['teacher_id'] == session.get('user_id') or is_admin %}
+            {% if not view_as_leader and (active_scheme['teacher_id'] == session.get('user_id') or is_admin) %}
                 {% if work_mode == 'teacher' and active_scheme['teacher_id'] == session.get('user_id') and active_scheme['status'] in ('DRAFT', 'RETURNED') %}
                 <a href="{{ url_for('teachers_activity', tab='tab1', slide=2, scheme_id=active_scheme['id']) }}" class="nav-btn" style="background:#0284c7; color:white;">✏️ Edit Scheme</a>
                 {% elif work_mode == 'teacher' and active_scheme['teacher_id'] == session.get('user_id') and active_scheme['status'] == 'APPROVED' %}
@@ -704,6 +721,7 @@ document.addEventListener('DOMContentLoaded', filterSchemeSubjects);
                 <button type="submit" style="background:#0284c7; color:white; border:none; padding:7px 13px; border-radius:7px; font-weight:bold; cursor:pointer;">✅ Tuma kwa Mkuu</button>
             </form>
             {% endif %}
+            {% if view_as_leader and is_head_or_admin and active_scheme['unlock_requested']==1 %}<form method="POST" action="{{ url_for('teachers_activity', tab='tab1', slide=3, scheme_id=active_scheme['id'], wmode='leader') }}" style="margin:0;"><input type="hidden" name="action" value="unlock_scheme_edit"><input type="hidden" name="current_tab" value="tab1'><input type="hidden" name="current_slide" value="3"><input type="hidden" name="scheme_id" value="{{ active_scheme['id'] }}"><button type="submit" style="background:#16a34a;color:#fff;border:none;padding:7px 14px;border-radius:7px;font-weight:bold;cursor:pointer;">🔓 Idhinisha Ombi la Kurekebisha</button></form>{% endif %}
             {% if view_as_leader and is_head_or_admin and active_scheme['status'] == 'SUBMITTED_HEAD' %}
             <form method="POST" action="{{ url_for('teachers_activity', tab='tab1', slide=3, scheme_id=active_scheme['id']) }}" style="margin:0;">
                 <input type="hidden" name="action" value="head_approve_scheme"><input type="hidden" name="current_tab" value="tab1"><input type="hidden" name="current_slide" value="3"><input type="hidden" name="scheme_id" value="{{ active_scheme['id'] }}">
@@ -819,8 +837,8 @@ document.addEventListener('DOMContentLoaded', filterSchemeSubjects);
     </div>
 
     <div class="wizard-bar no-print">
-        <a href="{{ url_for('teachers_activity', tab='tab1', slide=2, scheme_id=active_scheme['id']) }}" class="nav-btn">⬅️ Back (Hariri)</a>
-        <a href="{{ url_for('teachers_activity', tab='tab2', slide=1) }}" class="nav-btn" style="background:#059669; color:white;">📘 Endelea Lesson Plan ➡️</a>
+        {% if not view_as_leader %}<a href="{{ url_for('teachers_activity', tab='tab1', slide=2, scheme_id=active_scheme['id']) }}" class="nav-btn">⬅️ Back (Hariri)</a>
+        <a href="{{ url_for('teachers_activity', tab='tab2', slide=1) }}" class="nav-btn" style="background:#059669; color:white;">📘 Endelea Lesson Plan ➡️</a>{% else %}<a href="{{ url_for('teachers_activity', tab='launcher', wmode='leader') }}" class="nav-btn" style="background:#1e3a8a; color:white;">⬅️ Rudi Kwenye Muhtasari (Activities Summary)</a>{% endif %}
     </div>
 </div>
 {% endif %}
@@ -989,7 +1007,7 @@ document.addEventListener('DOMContentLoaded', filterSchemeSubjects);
     <div class="no-print" style="display:flex; flex-wrap:wrap; justify-content:space-between; align-items:center; gap:8px; border-bottom:1px solid #e2e8f0; padding-bottom:10px; margin-bottom:12px;">
         <h3 style="margin:0; color:#059669;">👁️ SLIDE 3 / 3: Preview &amp; Uidhinishaji ({{ active_lp['status'] }})</h3>
         <div style="display:flex; flex-wrap:wrap; gap:6px; align-items:center;">
-            {% if active_lp['teacher_id'] == session.get('user_id') or is_admin %}
+            {% if not view_as_leader and (active_lp['teacher_id'] == session.get('user_id') or is_admin) %}
                 {% if work_mode == 'teacher' and active_lp['teacher_id'] == session.get('user_id') and active_lp['status'] in ('DRAFT', 'RETURNED') %}
                 <a href="{{ url_for('teachers_activity', tab='tab2', slide=2, lp_id=active_lp['id']) }}" class="nav-btn" style="background:#0284c7; color:white;">✏️ Edit Lesson Plan</a>
                 {% endif %}
@@ -1199,8 +1217,8 @@ document.addEventListener('DOMContentLoaded', filterSchemeSubjects);
     </div>
    
     <div class="wizard-bar no-print">
-        <a href="{{ url_for('teachers_activity', tab='tab2', slide=2, lp_id=active_lp['id']) }}" class="nav-btn">⬅️ Back (Hariri)</a>
-        <a href="{{ url_for('teachers_activity', tab='tab3') }}" class="nav-btn" style="background:#ea580c; color:white;">📓 Nenda Class Journal ➡️</a>
+        {% if not view_as_leader %}<a href="{{ url_for('teachers_activity', tab='tab2', slide=2, lp_id=active_lp['id']) }}" class="nav-btn">⬅️ Back (Hariri)</a>
+        <a href="{{ url_for('teachers_activity', tab='tab3') }}" class="nav-btn" style="background:#ea580c; color:white;">📓 Nenda Class Journal ➡️</a>{% else %}<a href="{{ url_for('teachers_activity', tab='launcher', wmode='leader') }}" class="nav-btn" style="background:#1e3a8a; color:white;">⬅️ Rudi Kwenye Muhtasari (Activities Summary)</a>{% endif %}
     </div>
 </div>
 {% endif %}

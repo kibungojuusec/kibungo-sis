@@ -66,111 +66,43 @@
 {% endblock %}
 
 {% block content %}
+{% if is_head %}
+<div class="no-print" style="background:#fff7ed;border:2px solid #ea580c;border-radius:10px;padding:12px 14px;margin-bottom:12px;">
+<div style="display:flex;flex-wrap:wrap;justify-content:space-between;align-items:center;gap:8px;margin-bottom:8px;">
+<strong style="color:#9a3412;font-size:13.5px;">🔐 DIRISHA LA MKUU WA SHULE PEKEE: RUHUSU AU FUNGA MATOKEO YASIANGALIWE NA WOTE</strong>
+{% if active_locks %}<form method="POST" action="/reports" style="margin:0;"><input type="hidden" name="action" value="unlock_results_rule"><input type="hidden" name="lock_id" value="ALL"><button type="submit" style="background:#16a34a;color:#fff;border:none;padding:5px 12px;border-radius:6px;font-weight:bold;font-size:12px;cursor:pointer;">🔓 Ruhusu Matokeo Yote Yaangaliwe na Wote</button></form>{% endif %}
+</div>
+<form method="POST" action="/reports" style="display:flex;flex-wrap:wrap;gap:8px;align-items:end;margin:0;">
+<input type="hidden" name="action" value="lock_results_rule">
+<div><label style="font-size:11px;font-weight:bold;display:block;">Mwaka</label><select name="lock_year" style="padding:5px 8px;border-radius:6px;border:1px solid #cbd5e1;font-size:12px;"><option value="ALL">Miaka Yote (ALL)</option>{% for y in avail_years %}<option value="{{ y }}">{{ y }}</option>{% endfor %}</select></div>
+<div><label style="font-size:11px;font-weight:bold;display:block;">Muhula</label><select name="lock_term" style="padding:5px 8px;border-radius:6px;border:1px solid #cbd5e1;font-size:12px;"><option value="ALL">Mihula Yote (ALL)</option><option value="Term I">Term I</option><option value="Term II">Term II</option></select></div>
+<div><label style="font-size:11px;font-weight:bold;display:block;">Kidato</label><select name="lock_form" style="padding:5px 8px;border-radius:6px;border:1px solid #cbd5e1;font-size:12px;"><option value="ALL">Vidato Vyote (ALL)</option><option value="Form One">Form One</option><option value="Form Two">Form Two</option><option value="Form Three">Form Three</option><option value="Form Four">Form Four</option></select></div>
+<div><label style="font-size:11px;font-weight:bold;display:block;">Aina ya Mtihani</label><select name="lock_group" style="padding:5px 8px;border-radius:6px;border:1px solid #cbd5e1;font-size:12px;"><option value="ALL">Aina Zote (ALL)</option><option value="monthly">1. MONTHLY TEST</option><option value="midterm">2. MIDTERM TEST</option><option value="term_exam">3. END TERM EXAMS</option><option value="overall">4. OVERALL TERM RESULTS</option><option value="other">5. OTHER EXAMS</option></select></div>
+<button type="submit" style="background:#dc2626;color:#fff;border:none;padding:6px 14px;border-radius:6px;font-weight:bold;font-size:12px;cursor:pointer;">🔒 Funga Matokeo (Zuia Wote)</button>
+</form>
+{% if active_locks %}<div style="margin-top:8px;display:flex;flex-wrap:wrap;gap:6px;">{% for lk in active_locks %}<form method="POST" action="/reports" style="margin:0;display:inline-flex;align-items:center;gap:6px;background:#fee2e2;border:1px solid #ef4444;color:#991b1b;padding:3px 8px;border-radius:6px;font-size:11.5px;font-weight:bold;"><input type="hidden" name="action" value="unlock_results_rule"><input type="hidden" name="lock_id" value="{{ lk['id'] }}"><span>🔒 {{ lk['lock_year'] }} | {{ lk['lock_term'] }} | {{ lk['lock_form'] }} | {{ lk['lock_group'] }}</span><button type="submit" style="background:#16a34a;color:#fff;border:none;padding:2px 7px;border-radius:4px;font-size:11px;cursor:pointer;">🔓 Fungua</button></form>{% endfor %}</div>{% endif %}
+</div>
+{% endif %}
 {% if msg %}<div class="alert-msg no-print" style="margin-bottom:10px;">🔔 {{ msg }}</div>{% endif %}
 <!-- =========================================================================
      SECTION 3: FLOATING WIZARD (VICHUPO 4 VIKUU -> MITIHANI 6 -> MWAKA/MKONDO)
      ========================================================================= -->
-{% if rtab == 'home' or (rtab in ('monthly', 'test', 'midterm', 'term_exam', 'overall', 'other') and not ready_to_show) %}
-<div class="wizard-backdrop no-print">
-    <!-- FLOATING PAGE 1: VICHUPO 4 VIKUU -->
-    <div id="floatStep1" class="floating-card" style="display:{{ 'block' if rtab == 'home' else 'none' }};">
-        <div style="text-align:center; border-bottom:1.5px solid #e2e8f0; padding-bottom:12px;">
-            <h2 style="margin:0; color:#1e3a8a; font-size:20px;">📊 {{ school['name']|upper }}</h2>
-            <p style="margin:4px 0 0 0; color:#475569; font-size:13px; font-weight:600;">ASSESSMENT RESULTS &amp; REPORTS — Chagua Sehemu Unayotaka Kufungua</p>
-        </div>
-
-        <div class="main-4-grid">
-            <button type="button" onclick="showFloatStep('floatExamsSub')" class="big-tab-btn" style="border-left:5px solid #0284c7;">
-                <div style="font-size:24px; margin-bottom:4px;">📋</div>
-                <div style="font-size:14.5px; font-weight:800; color:#0369a1;">1. MITIHANI SAJILIWA</div>
-                <div style="font-size:11.5px; color:#64748b; margin-top:3px;">Monthly, Test, Mid Term, Term Exams, Term Overall &amp; Other Exams.</div>
-            </button>
-
-            {% if can_view_ht %}
-            <a href="/reports?rtab=ht_remarks" class="big-tab-btn" style="border-left:5px solid #16a34a;">
-                <div style="font-size:24px; margin-bottom:4px;">🏫</div>
-                <div style="font-size:14.5px; font-weight:800; color:#15803d;">2. MAONI YA MKUU WA SHULE</div>
-                <div style="font-size:11.5px; color:#64748b; margin-top:3px;">Weka maoni ya ufaulu (A–F) na tarehe za kufunga/kufungua shule.</div>
-            </a>
-            {% endif %}
-
-            {% if can_view_ct_char %}
-            <a href="/reports?rtab=ct_remarks" class="big-tab-btn" style="border-left:5px solid #7c3aed;">
-                <div style="font-size:24px; margin-bottom:4px;">👨‍🏫</div>
-                <div style="font-size:14.5px; font-weight:800; color:#5b21b6;">3. MAONI YA MWALIMU DARASA</div>
-                <div style="font-size:11.5px; color:#64748b; margin-top:3px;">Maoni ya ufaulu wa darasa (A–F) na tathmini ya tabia (901–911).</div>
-            </a>
-            {% endif %}
-
-            {% if can_view_ht %}
-            <a href="/reports?rtab=sms_tab" class="big-tab-btn" style="border-left:5px solid #d97706;">
-                <div style="font-size:24px; margin-bottom:4px;">📩</div>
-                <div style="font-size:14.5px; font-weight:800; color:#b45309;">4. UJUMBE WA SMS</div>
-                <div style="font-size:11.5px; color:#64748b; margin-top:3px;">Mipangilio ya API, tuma ujumbe kwa wazazi na historia ya siku 30.</div>
-            </a>
-            {% endif %}
-        </div>
-    </div>
-
-    <!-- FLOATING PAGE 2A: CHAGUA AINA YA MTIHANI (SUB-TABS 6) -->
-    <div id="floatExamsSub" class="floating-card" style="display:none; border-top-color:#0f766e;">
-        <div style="display:flex; justify-content:space-between; align-items:center; border-bottom:1.5px solid #e2e8f0; padding-bottom:10px;">
-            <h3 style="margin:0; color:#0f766e;">📋 1. Chagua Aina ya Mtihani Sajiliwa</h3>
-            <button type="button" onclick="showFloatStep('floatStep1')" class="btn" style="background:#e2e8f0; color:#0f172a; font-weight:bold;">⬅️ Rudi Home</button>
-        </div>
-        <div class="sub-6-grid">
-            <button type="button" onclick="selectExamType('monthly', 'MONTHLY TEST')" class="sub-exam-btn">1. Monthly Test</button>
-            <button type="button" onclick="selectExamType('test', 'TEST')" class="sub-exam-btn">2. Test</button>
-            <button type="button" onclick="selectExamType('midterm', 'MID TERM TEST')" class="sub-exam-btn">3. Mid Term Test</button>
-            <button type="button" onclick="selectExamType('term_exam', 'TERM EXAMS')" class="sub-exam-btn">4. Term Exams</button>
-            <button type="button" onclick="selectExamType('overall', 'TERM OVERALL RESULT')" class="sub-exam-btn" style="background:#dcfce7; border-color:#86efac; color:#14532d;">5. Term Overall Result</button>
-            <button type="button" onclick="selectExamType('other', 'OTHER EXAMS')" class="sub-exam-btn">6. Other Exams</button>
-        </div>
-    </div>
-
-    <!-- FLOATING PAGE 2B: CHAGUA MWAKA, MUHULA, KIDATO & MKONDO -->
-    <div id="floatFilterStep" class="floating-card" style="display:{{ 'block' if rtab in ('monthly', 'test', 'midterm', 'term_exam', 'overall', 'other') and not ready_to_show else 'none' }}; border-top-color:#16a34a;">
-        <div style="display:flex; justify-content:space-between; align-items:center; border-bottom:1.5px solid #e2e8f0; padding-bottom:10px; margin-bottom:14px;">
-            <h3 id="selectedExamTitle" style="margin:0; color:#1e3a8a;">🎯 Chagua Mwaka, Muhula, Kidato &amp; Mkondo</h3>
-            <button type="button" onclick="showFloatStep('floatExamsSub')" class="btn" style="background:#e2e8f0; color:#0f172a; font-weight:bold;">⬅️ Badili Mtihani</button>
-        </div>
-        <form method="GET" action="/reports" style="display:grid; grid-template-columns:1fr 1fr; gap:12px;">
-            <input type="hidden" id="wizRtabInput" name="rtab" value="{{ rtab if rtab != 'home' else 'overall' }}">
-            <div>
-                <label style="font-size:12px; font-weight:bold; display:block; margin-bottom:4px;">1. Mwaka *</label>
-                <select name="r_year" required style="width:100%; padding:8px; font-weight:bold; border-radius:6px; border:1.5px solid #cbd5e1;">
-                    <option value="">-- Chagua Mwaka --</option>
-                    {% for y in avail_years %}<option value="{{ y }}" {{ 'selected' if r_year==y else '' }}>{{ y }}</option>{% endfor %}
-                </select>
-            </div>
-            <div>
-                <label style="font-size:12px; font-weight:bold; display:block; margin-bottom:4px;">2. Muhula *</label>
-                <select name="r_term" required style="width:100%; padding:8px; font-weight:bold; border-radius:6px; border:1.5px solid #cbd5e1;">
-                    <option value="">-- Chagua Muhula --</option>
-                    {% for t in avail_terms %}<option value="{{ t }}" {{ 'selected' if r_term==t else '' }}>{{ t }}</option>{% endfor %}
-                </select>
-            </div>
-            <div>
-                <label style="font-size:12px; font-weight:bold; display:block; margin-bottom:4px;">3. Kidato *</label>
-                <select name="r_form" required style="width:100%; padding:8px; font-weight:bold; border-radius:6px; border:1.5px solid #cbd5e1;">
-                    <option value="">-- Chagua Kidato --</option>
-                    {% for f in avail_forms %}<option value="{{ f }}" {{ 'selected' if r_form==f else '' }}>{{ f }}</option>{% endfor %}
-                </select>
-            </div>
-            <div>
-                <label style="font-size:12px; font-weight:bold; display:block; margin-bottom:4px;">4. Mkondo (Stream) *</label>
-                <select name="r_stream" onchange="this.form.submit()" style="width:100%; padding:8px; font-weight:bold; border-radius:6px; border:1.5px solid #cbd5e1;">
-                    <option value="ALL" {{ 'selected' if r_stream=='ALL' else '' }}>Mikondo Yote (ALL)</option>
-                    {% for s in streams_list %}<option value="{{ s }}" {{ 'selected' if r_stream==s else '' }}>Stream {{ s }}</option>{% endfor %}
-                </select>
-            </div>
-            <div style="grid-column:1 / -1; margin-top:6px;">
-                <button type="submit" class="btn btn-success" style="width:100%; padding:10px; font-weight:bold; font-size:13.5px;">📊 Fungua Result Sheet Sasa →</button>
-            </div>
-        </form>
-    </div>
-</div>
+<form method="GET" action="/reports" class="filter-bar no-print" style="margin-bottom:12px;">
+<div><label style="color:#b91c1c;font-weight:bold;">1. MWAKA *</label><select name="r_year" onchange="this.form.submit()">{% for y in avail_years %}<option value="{{ y }}" {{ 'selected' if r_year==y else '' }}>{{ y }}</option>{% endfor %}</select></div>
+{% if avail_years and avail_terms %}
+<div><label style="color:#b91c1c;font-weight:bold;">2. MUHULA *</label><select name="r_term" onchange="this.form.submit()">{% for t in avail_terms %}<option value="{{ t }}" {{ 'selected' if r_term==t else '' }}>{{ t }}</option>{% endfor %}</select></div>
+{% if avail_forms %}
+<div><label style="color:#b91c1c;font-weight:bold;">3. KIDATO *</label><select name="r_form" onchange="this.form.submit()">{% for f in avail_forms %}<option value="{{ f }}" {{ 'selected' if r_form==f else '' }}>{{ f }}</option>{% endfor %}</select></div>
+<div><label style="color:#1e3a8a;font-weight:bold;">4. KUNDI LA MTIHANI *</label><select name="rtab" onchange="this.form.submit()"><option value="monthly" {{ 'selected' if rtab=='monthly' else '' }}>1. MONTHLY TEST</option><option value="midterm" {{ 'selected' if rtab=='midterm' else '' }}>2. MIDTERM TEST</option><option value="term_exam" {{ 'selected' if rtab=='term_exam' else '' }}>3. END TERM EXAMS</option><option value="overall" {{ 'selected' if rtab=='overall' else '' }}>4. OVERALL TERM RESULTS</option><option value="other" {{ 'selected' if rtab=='other' else '' }}>5. OTHER EXAMS</option></select></div>
+{% if matching_exams %}
+<div><label style="color:#0369a1;font-weight:bold;">5. MTIHANI *</label><select name="exam_id" onchange="this.form.submit()">{% for me in matching_exams %}<option value="{{ me['id'] }}" {{ 'selected' if (active_exam and active_exam['id']==me['id']) or rtab=='overall' else '' }}>{{ me['exam_name'] }}</option>{% endfor %}</select></div>
 {% endif %}
+<div><label>A. MIKONDO (Option)</label><select name="r_stream" onchange="this.form.submit()"><option value="ALL" {{ 'selected' if r_stream=='ALL' else '' }}>Mikondo Yote</option>{% for s in streams_list %}<option value="{{ s }}" {{ 'selected' if r_stream==s else '' }}>Stream {{ s }}</option>{% endfor %}</select></div>
+<div><label>B. JINSI (Option)</label><select name="r_gender" onchange="this.form.submit()"><option value="ALL" {{ 'selected' if r_gender=='ALL' else '' }}>ME &amp; KE (Wote)</option><option value="M" {{ 'selected' if r_gender=='M' else '' }}>ME (Wavulana)</option><option value="F" {{ 'selected' if r_gender=='F' else '' }}>KE (Wasichana)</option></select></div>
+<div><label>Mpangilio wa Majina</label><select name="sort_mode" onchange="this.form.submit()"><option value="RANK" {{ 'selected' if sort_mode=='RANK' else '' }}>Nafasi ya Ufaulu (1, 2, 3...)</option><option value="F_FIRST" {{ 'selected' if sort_mode=='F_FIRST' else '' }}>KE Kwanza kisha ME</option><option value="M_FIRST" {{ 'selected' if sort_mode=='M_FIRST' else '' }}>ME Kwanza kisha KE</option><option value="ALPHA" {{ 'selected' if sort_mode=='ALPHA' else '' }}>Alfabeti (A-Z)</option><option value="CAND" {{ 'selected' if sort_mode=='CAND' else '' }}>Namba ya Mtahiniwa</option></select></div>
+{% endif %}{% endif %}
+</form>
+{% if overall_incomplete_msg %}<div class="no-print" style="background:#fef2f2;border:2px solid #dc2626;color:#991b1b;padding:16px;border-radius:10px;text-align:center;font-size:16px;font-weight:bold;margin:14px 0;">⚠️ {{ overall_incomplete_msg }}</div>{% endif %}
 <!-- =========================================================================
      SECTION 4: MAIN RESULT SHEET (BAADA YA KUCHAGUA MWAKA, MUHULA, KIDATO & MKONDO)
      ========================================================================= -->
@@ -206,47 +138,6 @@
         <button type="button" onclick="window.print()" class="btn btn-success" style="font-weight:bold;">🖨️ Print Sheet</button>
     </div>
 </div>
-
-<!-- VICHUJIO VYA JINSI & MPANGILIO WA MAJINA KWENYE RESULT SHEET -->
-<form method="GET" action="/reports" class="filter-bar no-print">
-    <input type="hidden" name="rtab" value="{{ rtab }}">
-    <input type="hidden" name="r_year" value="{{ r_year }}">
-    <input type="hidden" name="r_term" value="{{ r_term }}">
-    <input type="hidden" name="r_form" value="{{ r_form }}">
-    <div>
-        <label>Mkondo:</label>
-        <select name="r_stream" onchange="this.form.submit()">
-            <option value="ALL" {{ 'selected' if r_stream=='ALL' else '' }}>Mikondo Yote</option>
-            {% for s in streams_list %}<option value="{{ s }}" {{ 'selected' if r_stream==s else '' }}>Stream {{ s }}</option>{% endfor %}
-        </select>
-    </div>
-    <div>
-        <label>Jinsi (Option):</label>
-        <select name="r_gender" onchange="this.form.submit()">
-            <option value="ALL" {{ 'selected' if r_gender=='ALL' else '' }}>ME &amp; KE (Wote)</option>
-            <option value="M" {{ 'selected' if r_gender=='M' else '' }}>ME (Wavulana)</option>
-            <option value="F" {{ 'selected' if r_gender=='F' else '' }}>KE (Wasichana)</option>
-        </select>
-    </div>
-    {% if rtab != 'overall' and matching_exams %}
-    <div>
-        <label style="color:#0369a1;">Mtihani Husika:</label>
-        <select name="exam_id" onchange="this.form.submit()">
-            {% for me in matching_exams %}<option value="{{ me['id'] }}" {{ 'selected' if active_exam and active_exam['id']==me['id'] else '' }}>{{ me['exam_name'] }}</option>{% endfor %}
-        </select>
-    </div>
-    {% endif %}
-    <div>
-        <label>Mpangilio wa Majina:</label>
-        <select name="sort_mode" onchange="this.form.submit()">
-            <option value="RANK" {{ 'selected' if sort_mode=='RANK' else '' }}>Nafasi ya Ufaulu (1, 2, 3...)</option>
-            <option value="F_FIRST" {{ 'selected' if sort_mode=='F_FIRST' else '' }}>KE Kwanza kisha ME (Alfabeti)</option>
-            <option value="M_FIRST" {{ 'selected' if sort_mode=='M_FIRST' else '' }}>ME Kwanza kisha KE (Alfabeti)</option>
-            <option value="ALPHA" {{ 'selected' if sort_mode=='ALPHA' else '' }}>Alfabeti (A–Z)</option>
-            <option value="CAND" {{ 'selected' if sort_mode=='CAND' else '' }}>Namba ya Mtahiniwa (Cand. No)</option>
-        </select>
-    </div>
-</form>
 
 <!-- BANGO LA NECTA: DIVISION & SUBJECTS PERFORMANCE SUMMARY -->
 <div class="card" style="margin-bottom:10px; border:2px solid #000; padding:8px;">
