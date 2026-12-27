@@ -146,8 +146,8 @@ def register_routes(app):
             f_xl = request.files.get('marks_excel')
             if f_xl and f_xl.filename:
                 norm_fn = lambda x: ' '.join(re.sub(r'[^A-Z ]',' ',str(x or '').upper()).split())
-                st_map = {norm_fn(r[1]): (r[0], r[2]) for r in conn.execute('SELECT id, full_name, form_level FROM students WHERE school_id=?', (sid,))}
-                sub_cd = {str(r[1]).strip(): r[0] for r in conn.execute('SELECT id, code FROM subjects WHERE school_id=?', (sid,))}
+                st_map = {norm_fn(r[1]): (r[0], r[2]) for r in conn.execute('SELECT id, full_name, form_level FROM students WHERE school_id=?', (sid,)).fetchall()}
+                sub_cd = {str(r[1]).strip(): r[0] for r in conn.execute('SELECT id, code FROM subjects WHERE school_id=?', (sid,)).fetchall()}
                 wb_in = openpyxl.load_workbook(f_xl, data_only=True, read_only=True)
                 ins = upd = 0
                 for sh in wb_in.sheetnames:
