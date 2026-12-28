@@ -1412,7 +1412,7 @@ def admission_book():
                     sid, auto_adm, p_row['prems_number'], today_str, p_row['full_name'],
                     p_row['gender'], p_row['dob'], p_row['primary_school'],
                     p_row['parent_name'], p_row['parent_phone'], p_row['village'],
-                    p_row['sub_village'], dist_v, yr, rem
+                    p_row['sub_village'], dist_v, yr, 'JOINED', rem
                 ))
                 conn.execute("UPDATE sis_form_one_pool SET is_admitted=1 WHERE id=?", (pool_id,))
                 conn.commit()

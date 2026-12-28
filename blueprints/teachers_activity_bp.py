@@ -483,7 +483,7 @@ def register_routes(app):
                     today_s = datetime.now().strftime('%d/%m/%Y')
                     conn.execute("""
                         UPDATE teacher_schemes SET
-                            status='APPROVED', head_name=?, head_sign=?, head_date=?, unlock_requested=0, rollback_reason='', last_update_note=?""", (hd_name, hd_sign, today_s, f"Imeidhinishwa (APPROVED) na Mkuu {hd_name} ({datetime.now().strftime('%d/%m/%Y %H:%M')})", sc_id, sid))
+                            status='APPROVED', head_name=?, head_sign=?, head_date=?, unlock_requested=0, rollback_reason='', last_update_note=? WHERE id=? AND school_id=?""", (hd_name, hd_sign, today_s, f"Imeidhinishwa (APPROVED) na Mkuu {hd_name} ({datetime.now().strftime('%d/%m/%Y %H:%M')})", sc_id, sid))
                     conn.commit()
                     sel_scheme_id, slide_no = sc_id, 3
                     msg = "🏆 Scheme of Work imeidhinishwa (APPROVED) na Mkuu wa Shule! Safu 12 zimefungwa (isipokuwa Remarks) na Lesson Plan/Log Book zimefunguliwa!"
