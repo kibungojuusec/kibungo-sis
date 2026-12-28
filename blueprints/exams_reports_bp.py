@@ -450,11 +450,14 @@ def register_routes(app):
                     'entered_by': mk.get('entered_by', '-'), 'entered_at': mk.get('entered_at', '-')
                 })
     
+        cand_cnt_1q = {r['exam_id']: r['c'] for r in conn.execute("SELECT exam_id, COUNT(*) AS c FROM exam_candidates GROUP BY exam_id").fetchall()}
+        mk_sub_1q = {(r['exam_id'], r['subject_id']): r['c'] for r in conn.execute("SELECT exam_id, subject_id, COUNT(*) AS c FROM exam_marks WHERE school_id=? GROUP BY exam_id, subject_id", (sid,)).fetchall()}
+        mk_ex_1q = {r['exam_id']: r['c'] for r in conn.execute("SELECT exam_id, COUNT(*) AS c FROM exam_marks WHERE school_id=? GROUP BY exam_id", (sid,)).fetchall()}
         subject_progress = []
         if active_exam:
-            tot_cands = conn.execute("SELECT COUNT(*) AS c FROM exam_candidates WHERE exam_id=?", (active_exam['id'],)).fetchone()['c']
+            tot_cands = cand_cnt_1q.get(active_exam['id'], 0)
             for sb in exam_subjects:
-                cnt_m = conn.execute("SELECT COUNT(*) AS c FROM exam_marks WHERE school_id=? AND exam_id=? AND subject_id=?", (sid, active_exam['id'], sb['id'])).fetchone()['c']
+                cnt_m = mk_sub_1q.get((active_exam['id'], sb['id']), 0)
                 t_info = conn.execute("""SELECT COALESCE(t.full_name, u.full_name) AS tname, COALESCE(t.phone, '') AS tphone
                                          FROM teacher_subjects ts LEFT JOIN teachers t ON ts.teacher_id=t.id LEFT JOIN users u ON ts.teacher_id=u.id
                                          WHERE ts.school_id=? AND ts.subject_id=? AND ts.form_level=? LIMIT 1""",
@@ -469,8 +472,8 @@ def register_routes(app):
     
         exam_bars = []
         for me in matching_exams:
-            t_c = conn.execute("SELECT COUNT(*) AS c FROM exam_candidates WHERE exam_id=?", (me['id'],)).fetchone()['c'] or conn.execute("SELECT COUNT(*) AS c FROM students WHERE school_id=? AND form_level=? AND status IN ('ACTIVE','TRANSFERRED_IN')", (sid, sel_form)).fetchone()['c']
-            e_c = conn.execute("SELECT COUNT(*) AS c FROM exam_marks WHERE school_id=? AND exam_id=? AND subject_id=?", (sid, me['id'], sel_sub_id)).fetchone()['c'] if sel_sub_id else 0
+            t_c = cand_cnt_1q.get(me['id'], 0) or conn.execute("SELECT COUNT(*) AS c FROM students WHERE school_id=? AND form_level=? AND status IN ('ACTIVE','TRANSFERRED_IN')", (sid, sel_form)).fetchone()['c']
+            e_c = mk_sub_1q.get((me['id'], sel_sub_id), 0) if sel_sub_id else 0
             pct = round((e_c / t_c) * 100, 1) if t_c else 0.0
             col = ('#fee2e2','#dc2626','#7f1d1d') if e_c==0 else (('#fce7f3','#ec4899','#831843') if pct<=30 else (('#fef9c3','#eab308','#713f12') if pct<=50 else (('#dcfce7','#4ade80','#14532d') if pct<=75 else ('#bbf7d0','#15803d','#ffffff'))))
             exam_bars.append({'id': me['id'], 'name': me['exam_name'], 'total': t_c, 'entered': e_c, 'pct': pct, 'bg': col[0], 'fill': col[1], 'txt': col[2]})
@@ -478,9 +481,9 @@ def register_routes(app):
         if can_view_progress and sel_form:
             st_cnt = conn.execute("SELECT COUNT(*) AS c FROM students WHERE school_id=? AND form_level=? AND status IN ('ACTIVE','TRANSFERRED_IN')", (sid, sel_form)).fetchone()['c']
             for me in [e for e in all_exams if e['form_level']==sel_form and str(e['exam_year'])==str(sel_year) and e['term']==sel_term and str(e['status']).upper()=='ACTIVE']:
-                tc = conn.execute("SELECT COUNT(*) AS c FROM exam_candidates WHERE exam_id=?", (me['id'],)).fetchone()['c'] or st_cnt
+                tc = cand_cnt_1q.get(me['id'], 0) or st_cnt
                 sc = conn.execute("SELECT COUNT(DISTINCT subject_id) AS c FROM exam_marks WHERE school_id=? AND exam_id=?", (sid, me['id'])).fetchone()['c'] or conn.execute("SELECT COUNT(*) AS c FROM exam_subjects WHERE exam_id=?", (me['id'],)).fetchone()['c'] or len(exam_subjects)
-                mc = conn.execute("SELECT COUNT(*) AS c FROM exam_marks WHERE school_id=? AND exam_id=?", (sid, me['id'])).fetchone()['c']
+                mc = mk_ex_1q.get(me['id'], 0)
                 exp = max(tc * sc, mc)
                 pct = round((mc / exp) * 100, 1) if exp else 0.0
                 col = ('#fee2e2','#dc2626','#7f1d1d') if mc==0 else (('#fce7f3','#ec4899','#831843') if pct<=30 else (('#fef9c3','#eab308','#713f12') if pct<=50 else (('#dcfce7','#4ade80','#14532d') if pct<=75 else ('#bbf7d0','#15803d','#14532d'))))
@@ -1553,6 +1556,15 @@ def register_routes(app):
         all_subjects = conn.execute("SELECT * FROM subjects WHERE school_id=? ORDER BY id", (sid,)).fetchall()
         class_stus = conn.execute("SELECT * FROM students WHERE school_id=? AND form_level=? AND status IN ('ACTIVE','TRANSFERRED_IN') ORDER BY full_name ASC", (sid, r_form)).fetchall()
     
+        ex_ids_1q = list({e['id'] for e in all_term_ex} | ({ex_ref} if ex_ref else set()))
+        marks_1q = {}
+        if ex_ids_1q:
+            ph = ','.join(['?']*len(ex_ids_1q))
+            for mr in conn.execute(f"SELECT exam_id, student_id, subject_id, score, grade FROM exam_marks WHERE school_id=? AND exam_id IN ({ph})", [sid]+ex_ids_1q).fetchall():
+                marks_1q[(mr['exam_id'], mr['student_id'], mr['subject_id'])] = mr
+        cand_1q = {r['student_id']: r['candidate_no'] for r in conn.execute("SELECT student_id, candidate_no FROM exam_candidates WHERE exam_id=?", (ex_ref,)).fetchall()}
+        rem_1q = {r['grade_letter']: r for r in conn.execute("SELECT grade_letter, class_teacher_remark, head_teacher_remark FROM grade_remarks WHERE school_id=? AND exam_id=? AND form_level=?", (sid, ex_ref, r_form)).fetchall()}
+        char_1q = {r['student_id']: dict(r) for r in conn.execute("SELECT * FROM character_assessments WHERE school_id=? AND exam_id=?", (sid, ex_ref)).fetchall()}
         all_stu_scores = {}
         for cs in class_stus:
             cs_id = cs['id']
@@ -1560,11 +1572,11 @@ def register_routes(app):
             for s in all_subjects:
                 s_id = s['id']
                 if rtab == 'overall':
-                    t_vals = [float(mt['score']) for te in test_exs for mt in [conn.execute("SELECT score FROM exam_marks WHERE school_id=? AND exam_id=? AND student_id=? AND subject_id=? AND score>=0", (sid, te['id'], cs_id, s_id)).fetchone()] if mt and mt['score'] is not None]
+                    t_vals = [float(mt['score']) for te in test_exs for mt in [([m for m in [marks_1q.get((te['id'], cs_id, s_id))] if m and m['score'] is not None and m['score']>=0] or [None])[0]] if mt and mt['score'] is not None]
                     avr_t = (sum(t_vals) / len(t_vals)) if t_vals else None
-                    mm = conn.execute("SELECT score FROM exam_marks WHERE school_id=? AND exam_id=? AND student_id=? AND subject_id=? AND score>=0", (sid, mid_exs[-1]['id'], cs_id, s_id)).fetchone() if mid_exs else None
+                    mm = marks_1q.get((mid_exs[-1]['id'], cs_id, s_id)) if mid_exs else None
                     mid_v = float(mm['score']) if (mm and mm['score'] is not None) else None
-                    mtr = conn.execute("SELECT score FROM exam_marks WHERE school_id=? AND exam_id=? AND student_id=? AND subject_id=? AND score>=0", (sid, term_exs[-1]['id'], cs_id, s_id)).fetchone() if term_exs else None
+                    mtr = marks_1q.get((term_exs[-1]['id'], cs_id, s_id)) if term_exs else None
                     trm_v = float(mtr['score']) if (mtr and mtr['score'] is not None) else None
                     if avr_t is not None or mid_v is not None or trm_v is not None:
                         ov = round((avr_t or 0.0) * 0.10 + (mid_v or 0.0) * 0.15 + (trm_v or 0.0) * 0.75, 1)
@@ -1575,7 +1587,7 @@ def register_routes(app):
                     else:
                         all_stu_scores[cs_id]['subs'][s_id] = {'avr_t': '-', 'mid': '-', 'term': '-', 'sc': None, 'grd': '-', 'pts': 5}
                 else:
-                    mk = conn.execute("SELECT score, grade FROM exam_marks WHERE school_id=? AND exam_id=? AND student_id=? AND subject_id=?", (sid, ex_ref, cs_id, s_id)).fetchone()
+                    mk = marks_1q.get((ex_ref, cs_id, s_id))
                     if mk and mk['score'] is not None and mk['score'] >= 0:
                         sc_v = round(float(mk['score']), 1)
                         g, p = calc_necta_grade(sc_v)
@@ -1591,8 +1603,7 @@ def register_routes(app):
         cards_data = []
         for stu in target_stus:
             st_id = stu['id']
-            cand_row = conn.execute("SELECT candidate_no FROM exam_candidates WHERE exam_id=? AND student_id=?", (ex_ref, st_id)).fetchone()
-            cand_no = cand_row['candidate_no'] if cand_row else stu['reg_no']
+            cand_no = cand_1q.get(st_id) or stu['reg_no']
     
             sub_rows = []
             for s in all_subjects:
@@ -1613,12 +1624,11 @@ def register_routes(app):
             div_lbl = f"I ({div_pts})" if div_pts <= 17 else (f"II ({div_pts})" if div_pts <= 21 else (f"III ({div_pts})" if div_pts <= 25 else (f"IV ({div_pts})" if div_pts <= 33 else f"0 ({div_pts})")))
             overall_pos = f"{class_avgs.index(avg_sc) + 1}/{len(class_avgs)}" if my_valid else '-'
     
-            rm = conn.execute("SELECT class_teacher_remark, head_teacher_remark FROM grade_remarks WHERE school_id=? AND exam_id=? AND form_level=? AND grade_letter=?", (sid, ex_ref, r_form, avg_grd)).fetchone()
+            rm = rem_1q.get(avg_grd)
             ct_remark = rm['class_teacher_remark'] if (rm and rm['class_teacher_remark']) else "Endelea kufanya bidii katika masomo yako."
             ht_remark = rm['head_teacher_remark'] if (rm and rm['head_teacher_remark']) else "Matokeo yamehakikiwa. Ongeza juhudi muhula ujao."
     
-            ca_row = conn.execute("SELECT * FROM character_assessments WHERE school_id=? AND exam_id=? AND student_id=?", (sid, ex_ref, st_id)).fetchone()
-            ca_dict = dict(ca_row) if ca_row else {f"c{k}": 'B' for k in range(901, 912)}
+            ca_dict = char_1q.get(st_id) or {f"c{k}": 'B' for k in range(901, 912)}
             char_items = [
                 ('901', 'Kufanya kazi kwa bidii', ca_dict.get('c901', 'B')),
                 ('902', 'Ubora wa kazi na kiasi cha kazi', ca_dict.get('c902', 'B')),
