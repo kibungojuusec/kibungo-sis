@@ -170,12 +170,26 @@ class PgConnWrapper:
         if s.upper().startswith('INSERT INTO') and 'RETURNING' not in s.upper() and 'ON CONFLICT' not in s.upper():
             s = s.rstrip(';') + ' RETURNING id'
         return s
+    def _ensure_conn(self):
+        import os, psycopg2
+        if getattr(self._conn, 'closed', 0):
+            u = os.environ.get('DATABASE_URL', '')
+            if u.startswith('postgres://'): u = 'postgresql://' + u[11:]
+            self._conn = psycopg2.connect(u, sslmode='require', keepalives=1, keepalives_idle=30, keepalives_interval=10, keepalives_count=5)
     def execute(self, sql, params=()):
-        import psycopg2.extras
+        import psycopg2, psycopg2.extras
+        self._ensure_conn()
         cur = self._conn.cursor(cursor_factory=psycopg2.extras.RealDictCursor)
         q = self._translate_sql(sql)
         if q is None: return PgCursorWrapper(cur)
         try: cur.execute(q, tuple(params) if params else ())
+        except (psycopg2.OperationalError, psycopg2.InterfaceError):
+            try: self._conn.close()
+            except Exception: pass
+            self._conn = type('C',(),{'closed':1})()
+            self._ensure_conn()
+            cur = self._conn.cursor(cursor_factory=psycopg2.extras.RealDictCursor)
+            cur.execute(q, tuple(params) if params else ())
         except Exception as e:
             if 'RETURNING id' in q:
                 self._conn.rollback()
