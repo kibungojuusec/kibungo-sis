@@ -81,7 +81,7 @@ def register_routes(app):
     
         if sheet_type == 'collective':
             all_term_exams = conn.execute('''SELECT id, exam_name FROM school_exams
-                                             WHERE school_id=? AND form_level=? AND term=? AND exam_year=?
+                                             WHERE school_id=? AND form_level=? AND term=? AND CAST(exam_year AS TEXT)=?
                                              ORDER BY id ASC''',
                                           (sid, ex_obj['form_level'], ex_obj['term'], ex_obj['exam_year'])).fetchall()
             rows = []
@@ -141,37 +141,7 @@ def register_routes(app):
         u_name = session.get('full_name') or session.get('username') or 'MWALIMU'
         conn = get_db()
         init_advanced_exam_tables()
-        if request.method == 'POST' and request.form.get('action') == 'import_clean_excel_marks':
-            import re, openpyxl
-            f_xl = request.files.get('marks_excel')
-            if f_xl and f_xl.filename:
-                norm_fn = lambda x: ' '.join(re.sub(r'[^A-Z ]',' ',str(x or '').upper()).split())
-                st_map = {norm_fn(r[1]): (r[0], r[2]) for r in conn.execute('SELECT id, full_name, form_level FROM students WHERE school_id=?', (sid,)).fetchall()}
-                sub_cd = {str(r[1]).strip(): r[0] for r in conn.execute('SELECT id, code FROM subjects WHERE school_id=?', (sid,)).fetchall()}
-                wb_in = openpyxl.load_workbook(f_xl, data_only=True, read_only=True)
-                ins = upd = 0
-                for sh in wb_in.sheetnames:
-                    if sh == 'UHAKIKI_MAJINA': continue
-                    for r in list(wb_in[sh].iter_rows(values_only=True))[1:]:
-                        if not r or len(r) < 7 or not r[0]: continue
-                        fn, fl, yr, tm, exm, scd, raw_s = norm_fn(r[0]), str(r[1]).strip(), str(r[2]).strip(), str(r[3]).strip(), str(r[4]).strip(), str(r[5]).strip(), str(r[6]).strip().upper()
-                        st_h = st_map.get(fn); nxt_f={'Form One':'Form Two','Form Two':'Form Three','Form Three':'Form Four'}; sid_db = st_h[0] if (st_h and ((yr=='2026' and st_h[1]==fl) or (yr=='2025' and st_h[1]==nxt_f.get(fl)))) else None
-                        eff_cd = '041' if (scd=='043' and fl=='Form Four' and '041' in sub_cd) else scd
-                        sub_id = sub_cd.get(eff_cd)
-                        if not sid_db or not sub_id: continue
-                        val = -1.0 if raw_s == 'X' else float(raw_s)
-                        ex_r = conn.execute('SELECT id FROM school_exams WHERE school_id=? AND UPPER(exam_name)=? AND form_level=? AND term=? AND CAST(exam_year AS TEXT)=?', (sid, exm.upper(), fl, tm, yr)).fetchone()
-                        if ex_r: ex_id = ex_r[0]
-                        else:
-                            cat = 'ANNUAL' if 'ANNUAL' in exm else ('TERMINAL' if 'TERMINAL' in exm else ('MIDTERM' if 'MIDTERM' in exm else 'MONTHLY'))
-                            ex_id = conn.execute('INSERT INTO school_exams(school_id,exam_name,exam_category,form_level,term,exam_year,status) VALUES(?,?,?,?,?,?,?)', (sid, exm, cat, fl, tm, yr, 'ACTIVE')).lastrowid
-                        gr, pts = ('X', 0) if val == -1.0 else calc_necta_grade(val)
-                        mk_r = conn.execute('SELECT id FROM exam_marks WHERE school_id=? AND exam_id=? AND student_id=? AND subject_id=?', (sid, ex_id, sid_db, sub_id)).fetchone()
-                        if mk_r: conn.execute('UPDATE exam_marks SET score=?, grade=?, points=? WHERE id=?', (val, gr, pts, mk_r[0])); upd += 1
-                        else: conn.execute('INSERT INTO exam_marks(school_id,exam_id,student_id,subject_id,score,grade,points,entered_by) VALUES(?,?,?,?,?,?,?,?)', (sid, ex_id, sid_db, sub_id, val, gr, pts, u_name)); ins += 1
-                conn.commit()
-                return redirect(url_for('exams', msg=f'🎉 Hongera! Alama zimepakiwa kikamilifu (Mpya: {ins}, Zilizosasishwa: {upd}) kwa kulinganisha Majina Matatu!'))
-    
+
         for ddl_ex in [
             '''CREATE TABLE IF NOT EXISTS school_exams (
                 id INTEGER PRIMARY KEY AUTOINCREMENT, school_id INTEGER,
@@ -215,15 +185,19 @@ def register_routes(app):
         is_head_only = any(r in ('HEAD', 'PRINCIPAL') for r in u_roles)
         is_admin_or_head = any(r in ('ADMIN', 'HEAD', 'SUPER_ADMIN', 'PRINCIPAL') for r in u_roles)
         is_academic = ('ACADEMIC' in u_roles)
-        is_leadership = is_head_only
+        is_leadership = (is_admin_or_head or is_academic)
         scope = get_user_scope(conn, sid)
+        my_class_forms = {d['form_level'] for d in scope['class_duties']}
+        is_class_teacher_any = bool(my_class_forms)
+        can_see_tab1 = is_leadership
+        can_see_tab2 = is_leadership or is_class_teacher_any or any(r not in ('TEACHER','STAFF','STUDENT','PARENT') for r in u_roles)
     
         active_tab = request.args.get('tab', 'launcher')
         sub_step = request.args.get('step', 'A')
         msg = request.args.get('msg', '')
     
         sel_year = request.args.get('year', str(datetime.now().year))
-        sel_form = request.args.get('form', 'Form Four')
+        sel_form = request.args.get('form', 'Form One')
         sel_term = request.args.get('term', 'Term I')
         sel_exam_id = int(request.args.get('exam_id') or 0)
         sel_sub_id = int(request.args.get('subject_id') or 0)
@@ -234,7 +208,7 @@ def register_routes(app):
             sub_step = request.form.get('current_step', sub_step)
     
             if act == 'create_exam':
-                if not is_head_only:
+                if not is_leadership:
                     conn.close()
                     return redirect(url_for('exams', tab='tab1', msg="🔒 ZUIO: Mitihani inaundwa na Mkuu wa Shule pekee!"))
                 ex_name = request.form.get('exam_name', '').strip().upper()
@@ -392,6 +366,16 @@ def register_routes(app):
         streams_list = [r['value'] for r in conn.execute("SELECT value FROM school_settings WHERE school_id=? AND setting_type='STREAM' ORDER BY value ASC", (sid,)).fetchall()]
         all_exams = conn.execute("SELECT * FROM school_exams WHERE school_id=? ORDER BY CASE WHEN status='ACTIVE' THEN 0 ELSE 1 END, exam_year DESC, id DESC", (sid,)).fetchall()
     
+        act_ex = [e for e in all_exams if str(e['status']).upper()=='ACTIVE']
+        ex_avail_years = sorted(list({str(e['exam_year']) for e in act_ex}), reverse=True)
+        if sel_year not in ex_avail_years: sel_year = ex_avail_years[0] if ex_avail_years else ''
+        ex_yr_list = [e for e in act_ex if str(e['exam_year'])==sel_year]
+        ex_avail_terms = [t for t in ('Term I','Term II') if any(e['term']==t for e in ex_yr_list)]
+        if sel_term not in ex_avail_terms: sel_term = ex_avail_terms[0] if ex_avail_terms else ''
+        ex_tm_list = [e for e in ex_yr_list if e['term']==sel_term]
+        ex_avail_forms = [f for f in ('Form One','Form Two','Form Three','Form Four') if any(e['form_level']==f for e in ex_tm_list)]
+        if sel_form not in ex_avail_forms: sel_form = ex_avail_forms[0] if ex_avail_forms else ''
+        can_view_progress = is_leadership or (is_class_teacher_any and sel_form in my_class_forms)
         matching_exams = [
             e for e in all_exams
             if str(e['exam_year']) == str(sel_year)
@@ -418,6 +402,8 @@ def register_routes(app):
             ) ORDER BY s.code ASC
         """, (sid, sel_exam_id, sid, sel_form, sid, sel_form)).fetchall()
         exam_subjects = form_sub_rows if form_sub_rows else all_subjects
+        if not can_view_progress:
+            exam_subjects = [sb for sb in exam_subjects if sb['id'] in allowed_sub_ids]
     
         if not any(s['id'] == sel_sub_id for s in exam_subjects) and exam_subjects:
             if not is_leadership and allowed_sub_ids:
@@ -426,7 +412,7 @@ def register_routes(app):
             else:
                 sel_sub_id = exam_subjects[0]['id']
     
-        can_edit_marks = (not is_leadership) and (sel_sub_id in allowed_sub_ids)
+        can_edit_marks = is_academic or ((not is_leadership) and (sel_sub_id in allowed_sub_ids))
         is_subject_locked = False
         if active_exam and sel_sub_id:
             lk = conn.execute("SELECT id FROM exam_subject_locks WHERE school_id=? AND exam_id=? AND subject_id=? AND stream IN (?, 'ALL')",
@@ -481,15 +467,39 @@ def register_routes(app):
                     'teacher_phone': t_info['tphone'] if t_info else ''
                 })
     
+        exam_bars = []
+        for me in matching_exams:
+            t_c = conn.execute("SELECT COUNT(*) AS c FROM exam_candidates WHERE exam_id=?", (me['id'],)).fetchone()['c'] or conn.execute("SELECT COUNT(*) AS c FROM students WHERE school_id=? AND form_level=? AND status IN ('ACTIVE','TRANSFERRED_IN')", (sid, sel_form)).fetchone()['c']
+            e_c = conn.execute("SELECT COUNT(*) AS c FROM exam_marks WHERE school_id=? AND exam_id=? AND subject_id=?", (sid, me['id'], sel_sub_id)).fetchone()['c'] if sel_sub_id else 0
+            pct = round((e_c / t_c) * 100, 1) if t_c else 0.0
+            col = ('#fee2e2','#dc2626','#7f1d1d') if e_c==0 else (('#fce7f3','#ec4899','#831843') if pct<=30 else (('#fef9c3','#eab308','#713f12') if pct<=50 else (('#dcfce7','#4ade80','#14532d') if pct<=75 else ('#bbf7d0','#15803d','#ffffff'))))
+            exam_bars.append({'id': me['id'], 'name': me['exam_name'], 'total': t_c, 'entered': e_c, 'pct': pct, 'bg': col[0], 'fill': col[1], 'txt': col[2]})
+        leadership_matrix = []
+        if can_view_progress and sel_form:
+            st_cnt = conn.execute("SELECT COUNT(*) AS c FROM students WHERE school_id=? AND form_level=? AND status IN ('ACTIVE','TRANSFERRED_IN')", (sid, sel_form)).fetchone()['c']
+            for me in [e for e in all_exams if e['form_level']==sel_form and str(e['exam_year'])==str(sel_year) and e['term']==sel_term and str(e['status']).upper()=='ACTIVE']:
+                tc = conn.execute("SELECT COUNT(*) AS c FROM exam_candidates WHERE exam_id=?", (me['id'],)).fetchone()['c'] or st_cnt
+                sc = conn.execute("SELECT COUNT(DISTINCT subject_id) AS c FROM exam_marks WHERE school_id=? AND exam_id=?", (sid, me['id'])).fetchone()['c'] or conn.execute("SELECT COUNT(*) AS c FROM exam_subjects WHERE exam_id=?", (me['id'],)).fetchone()['c'] or len(exam_subjects)
+                mc = conn.execute("SELECT COUNT(*) AS c FROM exam_marks WHERE school_id=? AND exam_id=?", (sid, me['id'])).fetchone()['c']
+                exp = max(tc * sc, mc)
+                pct = round((mc / exp) * 100, 1) if exp else 0.0
+                col = ('#fee2e2','#dc2626','#7f1d1d') if mc==0 else (('#fce7f3','#ec4899','#831843') if pct<=30 else (('#fef9c3','#eab308','#713f12') if pct<=50 else (('#dcfce7','#4ade80','#14532d') if pct<=75 else ('#bbf7d0','#15803d','#14532d'))))
+                leadership_matrix.append({'exam_name': me['exam_name'], 'form_level': me['form_level'], 'entered': mc, 'expected': exp, 'pct': pct, 'bg': col[0], 'fill': col[1], 'txt': col[2]})
+        base_names = ['MONTHLY TEST 1', 'MONTHLY TEST 2', 'MONTHLY TEST 3', 'MONTHLY TEST 4', 'MONTHLY TEST 5', 'MID TERM TEST', 'TERMINAL EXAMINATION', 'ANNUAL EXAMINATION']
+        for e in all_exams:
+            en = str(e['exam_name']).strip().upper()
+            if en and en not in base_names: base_names.append(en)
+        if active_tab == 'tab3' and sub_step == 'B' and ((not is_academic) and (is_leadership or is_class_teacher_any or not can_edit_marks)):
+            sub_step = 'A'
         vault_docs = conn.execute("SELECT * FROM academic_vault WHERE school_id=? ORDER BY id DESC", (sid,)).fetchall()
         conn.close()
-        return render_template('exams.html', school=school, active_tab=active_tab, sub_step=sub_step,
+        return render_template('exams.html', exam_bars=exam_bars, leadership_matrix=leadership_matrix, reg_exam_names=base_names, ex_avail_years=ex_avail_years, ex_avail_terms=ex_avail_terms, ex_avail_forms=ex_avail_forms, school=school, active_tab=active_tab, sub_step=sub_step,
                                sel_year=sel_year, sel_form=sel_form, sel_term=sel_term,
                                sel_exam_id=sel_exam_id, sel_sub_id=sel_sub_id, sel_stream=sel_stream,
                                all_exams=all_exams, matching_exams=matching_exams, active_exam=active_exam,
                                all_subjects=all_subjects, exam_subjects=exam_subjects, streams_list=streams_list,
                                candidates_rows=candidates_rows, subject_progress=subject_progress,
-                               vault_docs=vault_docs, is_leadership=is_leadership, is_admin_or_head=is_admin_or_head,
+                               vault_docs=vault_docs, is_leadership=is_leadership, can_see_tab1=can_see_tab1, can_see_tab2=can_see_tab2, can_view_progress=can_view_progress, is_class_teacher_any=is_class_teacher_any, is_academic=is_academic, is_admin_or_head=is_admin_or_head,
                                can_edit_marks=can_edit_marks, is_subject_locked=is_subject_locked, msg=msg)
     @app.route('/exams/download_bulk_excel', methods=['POST'])
     def download_bulk_marks_excel():
@@ -1233,7 +1243,7 @@ def register_routes(app):
                         q1 = "SELECT student_id FROM exam_marks WHERE school_id=? AND exam_id IN (%s) AND score>=0 GROUP BY student_id HAVING COUNT(DISTINCT exam_id)>=2" % ",".join(["?"]*len(t_ids))
                         q2 = "SELECT DISTINCT student_id FROM exam_marks WHERE school_id=? AND exam_id IN (%s) AND score>=0" % ",".join(["?"]*len(m_ids))
                         q3 = "SELECT DISTINCT student_id FROM exam_marks WHERE school_id=? AND exam_id IN (%s) AND score>=0" % ",".join(["?"]*len(e_ids))
-                        t_st = {r[0] for r in conn.execute(q1, [sid]+t_ids)}; m_st = {r[0] for r in conn.execute(q2, [sid]+m_ids)}; e_st = {r[0] for r in conn.execute(q3, [sid]+e_ids)}
+                        t_st = {r[0] for r in conn.execute(q1, [sid]+t_ids).fetchall()}; m_st = {r[0] for r in conn.execute(q2, [sid]+m_ids).fetchall()}; e_st = {r[0] for r in conn.execute(q3, [sid]+e_ids).fetchall()}
                         has_ov = bool(t_st.intersection(m_st, e_st))
                     if not has_ov: ready_to_show = False; overall_incomplete_msg = 'ASSESSMENT HAIJAKAMILIKA'
                 if matching_exams and rtab != 'overall':
@@ -1519,17 +1529,25 @@ def register_routes(app):
         r_term = request.args.get('r_term', 'Term I')
         r_form = request.args.get('r_form', 'Form One')
         r_stream = request.args.get('r_stream', 'ALL')
-        sel_exam_id = int(request.args.get('exam_id', 0) or 0)
+        raw_eid = str(request.args.get('exam_id', '') or '').strip()
+        sel_exam_id = int(raw_eid) if raw_eid.isdigit() else 0
+        if session.get('role', '') != 'HEAD':
+            for lk in conn.execute("SELECT * FROM results_visibility_locks WHERE school_id=?", (sid,)).fetchall():
+                if lk['lock_year'] in ('ALL', str(r_year)) and lk['lock_term'] in ('ALL', r_term) and lk['lock_form'] in ('ALL', r_form) and lk['lock_group'] in ('ALL', rtab):
+                    conn.close()
+                    return '<div style="padding:30px;text-align:center;font-family:sans-serif;color:#991b1b;font-weight:bold;">🔒 MATOKEO HAYA YAMEFUNGWA NA MKUU WA SHULE - HAYARUHUSIWI KUANGALIWA KWA SASA.</div>', 403
     
         all_term_ex = conn.execute('''SELECT * FROM school_exams
-                                      WHERE school_id=? AND exam_year=? AND term=? AND form_level=?
-                                      ORDER BY id ASC''', (sid, int(r_year), r_term, r_form)).fetchall()
+                                      WHERE school_id=? AND CAST(exam_year AS TEXT)=? AND term=? AND form_level=?
+                                      ORDER BY id ASC''', (sid, str(r_year), r_term, r_form)).fetchall()
        
         test_exs = [e for e in all_term_ex if 'TEST' in str(e['exam_name']).upper() and 'MID' not in str(e['exam_name']).upper()]
         mid_exs = [e for e in all_term_ex if 'MID' in str(e['exam_name']).upper()]
         term_exs = [e for e in all_term_ex if any(k in str(e['exam_name']).upper() for k in ('TERMINAL', 'ANNUAL'))]
     
-        active_ex = conn.execute("SELECT * FROM school_exams WHERE id=?", (sel_exam_id,)).fetchone() if sel_exam_id else (term_exs[-1] if term_exs else (all_term_ex[-1] if all_term_ex else None))
+        other_exs = [e for e in all_term_ex if e not in test_exs and e not in mid_exs and e not in term_exs]
+        grp_fallback = test_exs if rtab=='monthly' else (mid_exs if rtab=='midterm' else (term_exs if rtab=='term_exam' else (other_exs if rtab=='other' else all_term_ex)))
+        active_ex = conn.execute("SELECT * FROM school_exams WHERE id=?", (sel_exam_id,)).fetchone() if sel_exam_id else (grp_fallback[-1] if grp_fallback else (all_term_ex[-1] if all_term_ex else None))
         ex_ref = active_ex['id'] if active_ex else 0
     
         all_subjects = conn.execute("SELECT * FROM subjects WHERE school_id=? ORDER BY id", (sid,)).fetchall()

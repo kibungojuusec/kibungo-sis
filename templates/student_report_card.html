@@ -55,7 +55,7 @@
             <div class="school-info">
                 <h3>PRESIDENT'S OFFICE, REGIONAL ADMINISTRATION AND LOCAL GOVERNMENT</h3>
                 <h2>{{ school['name'] }}</h2>
-                <p class="rep-title">STUDENT ACADEMIC REPORT</p>
+                <p class="rep-title">{% if rtab=='term_exam' %}{{ 'TERMINAL EXAMINATION RESULTS' if r_term=='Term I' else 'ANNUAL EXAMINATION RESULTS' }}{% elif rtab=='overall' %}{{ 'TERMINAL ASSESSMENT RESULTS' if r_term=='Term I' else 'ANNUAL ASSESSMENT RESULTS' }}{% elif active_ex %}{{ active_ex['exam_name']|upper }} RESULTS{% else %}STUDENT ACADEMIC REPORT{% endif %}</p>
                 <p class="rep-sub">{{ r_form }} &nbsp;|&nbsp; {{ r_term }} — {{ r_year }}{% if active_ex and rtab != 'overall' %} &nbsp;|&nbsp; {{ active_ex['exam_name'] }}{% endif %}</p>
             </div>
             <div class="photo-box">

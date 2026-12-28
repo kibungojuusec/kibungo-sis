@@ -112,14 +112,7 @@
     <div>
         <h3>PRESIDENT'S OFFICE, REGIONAL ADMINISTRATION AND LOCAL GOVERNMENT</h3>
         <h2>{{ school['name']|upper }}</h2>
-        <p>
-            {% if rtab=='monthly' %}MONTHLY TEST RESULTS
-            {% elif rtab=='test' %}TEST RESULTS
-            {% elif rtab=='midterm' %}MID TERM TEST RESULTS
-            {% elif rtab=='term_exam' %}TERM EXAMS RESULTS
-            {% elif rtab=='overall' %}TERM OVERALL RESULT
-            {% else %}OTHER EXAMS RESULTS{% endif %}
-        </p>
+        <p>{% if rtab=='term_exam' %}{{ 'TERMINAL EXAMINATION RESULTS' if r_term=='Term I' else 'ANNUAL EXAMINATION RESULTS' }}{% elif rtab=='overall' %}{{ 'TERMINAL ASSESSMENT RESULTS' if r_term=='Term I' else 'ANNUAL ASSESSMENT RESULTS' }}{% elif active_exam %}{{ active_exam['exam_name']|upper }} RESULTS{% else %}EXAMINATION RESULTS{% endif %}</p>
         <small><strong>{{ r_form }} {% if r_stream and r_stream!='ALL' %}(Stream {{ r_stream }}){% endif %} | {{ r_term }} — {{ r_year }}</strong></small>
     </div>
     <div></div>
