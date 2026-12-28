@@ -44,7 +44,7 @@
 <body>
 <div class="toolbar no-print">
     <div><strong>📄 STUDENT ACADEMIC REPORT ({{ cards_data|length }} Card{{ 's' if cards_data|length != 1 else '' }})</strong> — {{ r_form }} | {{ r_term }} {{ r_year }}</div>
-    <button type="button" onclick="window.print()">🖨️ Print / Chagua Ukubwa (A4, A3...)</button>
+    <div style="display:flex;gap:8px;"><a href="/reports?rtab={{ rtab }}&r_year={{ r_year }}&r_term={{ r_term }}&r_form={{ r_form }}" style="background:#334155;color:#fff;text-decoration:none;padding:7px 14px;border-radius:5px;font-weight:bold;font-size:13px;">⬅️ Rudi Kwenye Ripoti</a><button type="button" onclick="window.print()">🖨️ Print / Chagua Ukubwa (A4, A3...)</button></div>
 </div>
 
 {% for c in cards_data %}

@@ -127,7 +127,7 @@
         {% if can_view_ht %}
         <button type="button" onclick="document.getElementById('resSmsPreviewModal').style.display='block'" class="btn" style="background:#f59e0b; color:#0f172a; font-weight:bold; border:none; padding:8px 13px; border-radius:6px; cursor:pointer;">📩 Send Results by SMS</button>
         {% endif %}
-        <a target="_blank" href="/student_report_card?student_id=ALL&rtab={{ rtab }}&r_year={{ r_year }}&r_term={{ r_term }}&r_form={{ r_form }}&r_stream={{ r_stream }}&exam_id={{ sel_exam_id }}" class="btn-all-cards">🪪 Print All Cards</a>
+        <a href="/student_report_card?student_id=ALL&rtab={{ rtab }}&r_year={{ r_year }}&r_term={{ r_term }}&r_form={{ r_form }}&r_stream={{ r_stream }}&exam_id={{ sel_exam_id }}" class="btn-all-cards">🪪 Print All Cards</a>
         <button type="button" onclick="window.print()" class="btn btn-success" style="font-weight:bold;">🖨️ Print Sheet</button>
     </div>
 </div>
@@ -271,7 +271,7 @@
                     <td><strong>{{ r['div'] }}</strong></td>
                     <td class="{% if r['pos_tier']=='top10' %}pos-top10{% elif r['pos_tier']=='poor10' %}pos-poor10{% endif %}"><strong>{{ r['pos'] }}</strong></td>
                     <td class="{% if 'IMPROVED' in r['trend'] %}trend-up{% elif 'DROPPED' in r['trend'] %}trend-dn{% else %}trend-eq{% endif %}">{{ r['trend'] }}</td>
-                    <td class="no-print"><a target="_blank" href="/student_report_card?student_id={{ r['student_id'] }}&rtab={{ rtab }}&r_year={{ r_year }}&r_term={{ r_term }}&r_form={{ r_form }}&exam_id={{ sel_exam_id }}" class="card-ico">🪪 Card</a></td>
+                    <td class="no-print"><a href="/student_report_card?student_id={{ r['student_id'] }}&rtab={{ rtab }}&r_year={{ r_year }}&r_term={{ r_term }}&r_form={{ r_form }}&exam_id={{ sel_exam_id }}" class="card-ico">🪪 Card</a></td>
                 </tr>
                 {% else %}
                 <tr><td colspan="{{ 12 + all_subjects|length }}" style="padding:14px;">Hakuna mwanafunzi aliyepatikana kwenye kidato hiki.</td></tr>
