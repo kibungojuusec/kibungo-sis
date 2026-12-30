@@ -1,6 +1,5 @@
 {% extends "base_layout.html" %}
-{% block title %}Nyaraka za Kitaaluma - {{ school['name'] }}<style>.nav-btn{display:inline-flex;align-items:center;gap:4px;padding:6px 11px;border-radius:8px;border:1.5px solid #cbd5e1;background:#fff;color:#0f172a;font-weight:700;text-decoration:none;cursor:pointer;}.nav-btn.active,#lsubBtn5.active{background:#1e3a8a!important;color:#fff!important;border-color:#1e3a8a!important;}</style>
-{% endblock %}
+{% block title %}Nyaraka za Kitaaluma - {{ school['name'] }}{% endblock %}
 {% block extra_css %}
 <style>
         body { margin: 0; padding: 14px; background: #f1f5f9; font-family: 'Segoe UI', Tahoma, sans-serif; color: #0f172a; }
@@ -196,6 +195,7 @@
         <a href="{{ url_for('teachers_activity', tab='tab2', slide=1) }}" class="nav-btn {% if active_tab == 'tab2' %}active{% endif %}">2. Lesson Plan</a>
         <a href="{{ url_for('teachers_activity', tab='tab3') }}" class="nav-btn {% if active_tab == 'tab3' %}active{% endif %}">3. Class Journal</a>
         <a href="{{ url_for('teachers_activity', tab='tab4') }}" class="nav-btn {% if active_tab == 'tab4' %}active{% endif %}">4. Subject Log Book</a>
+        <a href="{{ url_for('teachers_activity', tab='tab5') }}" class="nav-btn {% if active_tab == 'tab5' %}active{% endif %}">5. TIN Studio (75% TIE)</a>
         <a href="{{ url_for('dashboard') }}" class="nav-btn" style="background:#dc2626; border-color:#dc2626; color:white;">⬅️ Dashboard</a>
 		        <div class="no-print" style="margin-left:auto; display:flex; align-items:center; gap:5px; background:#f1f5f9; padding:4px 8px; border-radius:8px; border:1px solid #cbd5e1; font-size:11.5px;">
             <span style="font-weight:bold; color:#334155;">🖨️ Print:</span>
@@ -1644,6 +1644,7 @@ function printLessonPlanBooklet() {
         document.getElementById('multiLpBookletContainer').style.display = 'none';
     }, 500);
 }
+
 function printPlainLessonPlan() {
     const pg = applyCustomPageSetup('A4', 'portrait');
     const st = getPrintStyleEl();
@@ -1685,6 +1686,33 @@ document.addEventListener('DOMContentLoaded', function() {
 </script>
 
 
+{% if active_tab == 'tab5' %}
+<div class="card-box no-print" style="margin-bottom:14px;border-top:4px solid #0d9488;">
+<div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:8px;margin-bottom:10px;">
+<h3 style="margin:0;color:#0f766e;">📝 TIN STUDIO - Tizi za Kufundishia Mwalimu (75% TIE + 25% NECTA & Majibu)</h3>
+<a href="{{ url_for('teachers_activity', tab='launcher') }}" class="nav-btn">⬅️ Rudi Mwanzo</a>
+</div>
+<form method="POST" action="{{ url_for('teachers_activity', tab='tab5') }}" style="display:grid;grid-template-columns:repeat(auto-fit,minmax(200px,1fr));gap:10px;align-items:end;">
+<input type="hidden" name="action" value="generate_tin">
+<div><label class="lbl">1. Kidato</label><select name="form_level" class="inp">{% for fl in ['Form One','Form Two','Form Three','Form Four'] %}<option value="{{ fl }}">{{ fl }}</option>{% endfor %}</select></div>
+<div><label class="lbl">2. Somo</label><select name="subject_id" class="inp">{% for s in all_subjects if (is_leadership or s['id'] in allowed_sub_ids) %}<option value="{{ s['id'] }}">{{ s['code'] }} - {{ s['name'] }}</option>{% endfor %}</select></div>
+<div style="grid-column:span 2;"><label class="lbl">3. Mada Kuu / Mada Ndogo (Topic Title) *</label><input type="text" name="topic_title" required placeholder="mf. Nutrition in Animals / Map Reading / Logarithms..." class="inp"></div>
+<div><button type="submit" style="width:100%;background:#0d9488;color:#fff;border:none;padding:10px 14px;border-radius:8px;font-weight:bold;cursor:pointer;">✨ Zalisha TIN (75% TIE + 25% NECTA)</button></div>
+</form>
+{% if tins_list %}<div style="margin-top:12px;display:flex;flex-wrap:wrap;gap:6px;align-items:center;"><strong style="font-size:12px;color:#0f766e;">📚 Maktaba ya TIN:</strong>{% for tn in tins_list %}<span style="display:inline-flex;align-items:center;gap:3px;"><a href="{{ url_for('teachers_activity', tab='tab5', tin_id=tn['id']) }}" style="padding:4px 10px;border-radius:999px;font-size:11.5px;text-decoration:none;font-weight:bold;{{ 'background:#0f766e;color:#fff;' if active_tin and tn['id']==active_tin['id'] else 'background:#f0fdfa;color:#0f766e;border:1px solid #5eead4;' }}">{{ tn['form_level'] }} | {{ tn['subject_code'] }}: {{ tn['topic_title'][:28] }}</a><form method="POST" action="{{ url_for('teachers_activity', tab='tab5') }}" onsubmit="return confirm('Una uhakika unataka kufuta TIN hii?');" style="display:inline;margin:0;"><input type="hidden" name="action" value="delete_tin"><input type="hidden" name="tin_id" value="{{ tn['id'] }}"><button type="submit" title="Futa TIN" style="background:#fee2e2;color:#dc2626;border:1px solid #fca5a5;border-radius:999px;padding:3px 7px;font-size:11px;font-weight:bold;cursor:pointer;">🗑️</button></form></span>{% endfor %}</div>{% endif %}
+</div>
+{% if active_tin %}{% set tin_sw = 'KISWAHILI' in active_tin['subject_name']|upper or 'HISTORIA YA TANZANIA' in active_tin['subject_name']|upper %}
+<div class="no-print" style="display:flex;gap:8px;margin-bottom:10px;flex-wrap:wrap;">
+<button type="button" onclick="window.print()" style="background:#16a34a;color:#fff;border:none;padding:8px 16px;border-radius:8px;font-weight:bold;cursor:pointer;">🖨️ Print TIN & Majibu (A4)</button>
+<button type="button" onclick="var e=document.getElementById('tinEditBox');e.style.display=e.style.display==='none'?'block':'none'" style="background:#1d4ed8;color:#fff;border:none;padding:8px 16px;border-radius:8px;font-weight:bold;cursor:pointer;">✏️ Hariri / Rekebisha TIN</button>
+</div>
+<div id="tinEditBox" class="card-box no-print" style="display:none;margin-bottom:12px;"><form method="POST" action="{{ url_for('teachers_activity', tab='tab5') }}"><input type="hidden" name="action" value="save_tin_edits"><input type="hidden" name="tin_id" value="{{ active_tin['id'] }}"><input type="text" name="topic_title" value="{{ active_tin['topic_title'] }}" class="inp" style="margin-bottom:6px;"><textarea name="notes_tie_75" rows="5" class="inp" style="margin-bottom:6px;">{{ active_tin['notes_tie_75'] }}</textarea><textarea name="notes_necta_25" rows="4" class="inp" style="margin-bottom:6px;">{{ active_tin['notes_necta_25'] }}</textarea><textarea name="questions_block" rows="4" class="inp" style="margin-bottom:6px;">{{ active_tin['questions_block'] }}</textarea><textarea name="answers_block" rows="4" class="inp" style="margin-bottom:6px;">{{ active_tin['answers_block'] }}</textarea><button type="submit" style="background:#16a34a;color:#fff;border:none;padding:8px 16px;border-radius:7px;font-weight:bold;cursor:pointer;">💾 Hifadhi Marekebisho</button></form></div>
+<div class="paper-desk"><div class="paper-sheet-portrait bw-interior" style="height:auto;overflow:visible;font-family:Arial,Helvetica,sans-serif;line-height:1.65;font-size:12.5px;"><div style="text-align:center;border-bottom:2px solid #000;padding-bottom:6px;margin-bottom:10px;"><h2 style="margin:0;font-size:16px;">{{ school['name'] }} - TEACHING INSTRUCTION NOTES (TIN)</h2><p style="margin:3px 0;font-size:12px;font-weight:bold;">{{ active_tin['form_level'] }} | {{ active_tin['subject_code'] }} - {{ active_tin['subject_name'] }} | TOPIC: {{ active_tin['topic_title'] }}</p></div>
+<h4 style="margin:14px 0 6px;padding:6px 10px;background:#f1f5f9;border-left:4px solid #0f766e;font-size:13px;page-break-after:avoid;">{{ 'A. MAELEZO YA KUFUNDISHIA NA MIFANO 10+ YA NECTA (75% KITABU CHA TIE)' if tin_sw else 'A. CORE TEACHING NOTES and 10+ NECTA WORKED EXAMPLES (75% TIE TEXTBOOK)' }}</h4><div style="white-space:pre-wrap;font-size:12.5px;line-height:1.68;margin-bottom:14px;padding:0 4px;">{{ active_tin['notes_tie_75'] }}</div>
+<h4 style="margin:14px 0 6px;padding:6px 10px;background:#f1f5f9;border-left:4px solid #0f766e;font-size:13px;page-break-after:avoid;">{{ 'B. REJEA ZA ZIADA NA MBINU ZA MITIHANI YA NECTA (25%)' if tin_sw else 'B. EXTRA REFERENCE and NECTA EXAM STRATEGY (25%)' }}</h4><div style="white-space:pre-wrap;font-size:12.5px;line-height:1.68;margin-bottom:14px;padding:0 4px;">{{ active_tin['notes_necta_25'] }}</div>
+<h4 style="margin:14px 0 6px;padding:6px 10px;background:#f1f5f9;border-left:4px solid #0f766e;font-size:13px;page-break-after:avoid;">{{ 'C. MASWALI YA MAZOEZI YA NECTA (MASWALI 10+ - KIDATO CHA 2 NA 4)' if tin_sw else 'C. NECTA PRACTICE QUESTIONS (10+ QUESTIONS - FORM 2 and FORM 4)' }}</h4><div style="white-space:pre-wrap;font-size:12.5px;line-height:1.68;margin-bottom:14px;padding:0 4px;">{{ active_tin['questions_block'] }}</div>
+<h4 style="margin:14px 0 6px;padding:6px 10px;background:#f1f5f9;border-left:4px solid #0f766e;font-size:13px;page-break-after:avoid;">{{ 'D. MWONGOZO KAMILI WA MAJIBU NA USAHIHISHAJI (MARKING SCHEME)' if tin_sw else 'D. COMPLETE STEP-BY-STEP MARKING SCHEME and ANSWERS' }}</h4><div style="white-space:pre-wrap;font-size:12px;line-height:1.45;">{{ active_tin['answers_block'] }}</div></div></div>
+{% endif %}{% endif %}
 <script src="{{ url_for('static', filename='english_polisher.js') }}"></script>
 
 <script>function filterTA(){var d=document.getElementById('taDocF').value,tc=document.getElementById('taTchF').value,sb=document.getElementById('taSubF').value,fr=document.getElementById('taFrmF').value,tb=document.querySelector('#lsubPane5 table');tb.querySelectorAll('tbody tr').forEach(function(r){var ok=(tc==='ALL'?true:r.dataset.tch===tc)&&(sb==='ALL'?true:r.dataset.subs.split('|').includes(sb))&&(fr==='ALL'?true:r.dataset.forms.split('|').includes(fr));r.style.display=ok?'':'none';});var mp={sc:[2,3,4,5],lp:[6,7,8,9,10,11],cj:[12,13,14,15],lb:[16,17,18]},gm={sc:2,lp:3,cj:4,lb:5},r0=tb.rows[0].cells;for(var k in gm)r0[gm[k]].style.display=(d==='ALL'?true:d===k)?'':'none';for(var i=1;i<tb.rows.length;i++){var cs=tb.rows[i].cells,of=(i===1?2:0);for(var j=2-of;j<cs.length;j++){var ci=j+of;cs[j].style.display=(d==='ALL'?true:mp[d].includes(ci))?'':'none';}}}function printTA(col){var h=document.querySelector('#lsubPane5 table').outerHTML,st=col?'*{-webkit-print-color-adjust:exact!important;print-color-adjust:exact!important;}':'*{background:#fff!important;color:#000!important;border-color:#000!important;}',w=window.open('','_blank');w.document.write('<html><head><style>@page{size:A4 landscape;margin:8mm;}table{width:100%;border-collapse:collapse;font-size:10px;text-align:center;}th,td{border:1px solid #334155;padding:4px;}'+st+'</style></head><body><h3 style=text-align:center>{{ school["name"] }} - UCHAMBUZI WA UTENDAJI WA WALIMU</h3>'+h+'</body></html>');w.document.close();w.print();}</script>
