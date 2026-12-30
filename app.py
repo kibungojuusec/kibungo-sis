@@ -412,6 +412,10 @@ def pwa_sw():
     from flask import send_from_directory
     return send_from_directory('static', 'sw.js', mimetype='application/javascript')
 
+@app.route('/ping')
+def health_ping():
+    return 'OK', 200
+
 @app.route('/')
 def landing_page():
     if 'user_id' in session:
