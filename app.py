@@ -837,9 +837,14 @@ def admitted_students():
         try: conn.execute(f"ALTER TABLE teachers ADD COLUMN {tc_new} TEXT DEFAULT ''")
         except Exception: pass
     conn.commit()
+    from attendance_calendar_engine import ensure_attendance_tables, get_term_cards, get_person_att_stats
+    ensure_attendance_tables(conn)
+    _tc = get_term_cards(conn, sid)
+    _rq = sum(v['elapsed_days'] for v in _tc.values())
+    att_map = {st['id']: get_person_att_stats(conn, sid, 'student', st['id'], _rq) for st in students_list}
     school = conn.execute("SELECT * FROM schools WHERE id=?", (sid,)).fetchone()
     conn.close()
-    return render_template('students.html', school=school, students=students_list,
+    return render_template('students.html', school=school, students=students_list, att_map=att_map,
                            sub_counts=sub_counts, streams=streams,
                            f_form=f_form, f_stream=f_stream, f_status=f_status, q_txt=q_txt)
 
@@ -1798,10 +1803,13 @@ def dashboard():
         id INTEGER PRIMARY KEY AUTOINCREMENT, school_id INTEGER,
         author_name TEXT, author_role TEXT, area_topic TEXT,
         message_text TEXT, created_at TEXT)''')
+    from attendance_calendar_engine import ensure_attendance_tables, get_term_cards, get_person_att_stats
+    ensure_attendance_tables(conn)
+    term_cards = get_term_cards(conn, sid)
     leadership_notes = conn.execute("SELECT * FROM leadership_notes WHERE school_id=? ORDER BY id DESC LIMIT 15", (sid,)).fetchall()
    
     conn.close()
-    return render_template('dashboard.html', leadership_notes=leadership_notes,school=school, stats=stats,
+    return render_template('dashboard.html', term_cards=term_cards,leadership_notes=leadership_notes,school=school, stats=stats,
                            total_students=tot_s, total_teachers=tot_t,
                            male_teachers=male_t, female_teachers=female_t)
 # ==============================================================================
@@ -2515,8 +2523,13 @@ def teachers():
         t_list = conn.execute("SELECT * FROM teachers WHERE school_id=? ORDER BY id ASC", (sid,)).fetchall()
     else:
         t_list = conn.execute("SELECT * FROM teachers WHERE school_id=? AND (status=? OR status IS NULL OR status='') ORDER BY id ASC", (sid, st_filter)).fetchall()
+    from attendance_calendar_engine import ensure_attendance_tables, get_term_cards, get_person_att_stats
+    ensure_attendance_tables(conn)
+    _tc = get_term_cards(conn, sid)
+    _rq = sum(v['elapsed_days'] for v in _tc.values())
+    t_att_map = {t['id']: get_person_att_stats(conn, sid, 'teacher', t['id'], _rq) for t in t_list}
     conn.close()
-    return render_template('teachers.html', school=school, teachers=t_list, current_filter=st_filter, msg=msg)
+    return render_template('teachers.html', school=school, teachers=t_list, t_att_map=t_att_map, current_filter=st_filter, msg=msg)
 # ==============================================================================
 # MWENDELEZO WA SECTION YA 7: TEACHER PROFILE & DOWNLOAD EXCEL (SEHEMU YA 1)
 # ==============================================================================
@@ -3138,7 +3151,7 @@ def users_admin():
     if 'user_id' not in session:
         return redirect(url_for('login'))
     u_roles = [r.strip() for r in str(session.get('role', '')).upper().split(',')]
-    if not any(r in ('ADMIN', 'HEAD', 'SUPER_ADMIN', 'SUPERADMIN') for r in u_roles):
+    if session.get('username','').lower() != 'admin' and not any(r in ('ADMIN', 'HEAD', 'SUPER_ADMIN', 'SUPERADMIN') for r in u_roles):
         return redirect(url_for('dashboard'))
 
     sid = session['school_id']
@@ -3189,6 +3202,21 @@ def users_admin():
                 conn.commit()
                 msg = "🗑️ Akaunti ya mtumiaji imefutwa kabisa!"
 
+        elif act == 'save_custom_role':
+            rn = request.form.get('custom_role_name','').strip().upper().replace(' ','_')
+            pms = request.form.getlist('criteria')
+            if rn:
+                conn.execute("DELETE FROM role_permissions WHERE school_id=? AND role_name=?", (sid, rn))
+                for pk in (pms or ['BASIC_ACCESS']):
+                    conn.execute("INSERT OR REPLACE INTO role_permissions (school_id, role_name, perm_key, is_allowed) VALUES (?,?,?,1)", (sid, rn, pk))
+                conn.commit()
+                msg = f"✅ Cheo kipya ({rn}) na vigezo vyake vimehifadhiwa!"
+        elif act == 'delete_custom_role':
+            rn = request.form.get('role_name','').strip()
+            if rn:
+                conn.execute("DELETE FROM role_permissions WHERE school_id=? AND role_name=?", (sid, rn))
+                conn.commit()
+                msg = f"🗑️ Cheo ({rn}) kimefutwa."
         conn.close()
         return redirect(url_for('users_admin', msg=msg))
 
@@ -3197,8 +3225,12 @@ def users_admin():
                                  LEFT JOIN teachers t ON u.teacher_id = t.id
                                  WHERE u.school_id=? ORDER BY u.id ASC''', (sid,)).fetchall()
     teachers_list = conn.execute("SELECT id, full_name FROM teachers WHERE school_id=? ORDER BY full_name", (sid,)).fetchall()
+    cr_rows = conn.execute("SELECT role_name, perm_key FROM role_permissions WHERE school_id=? ORDER BY id ASC", (sid,)).fetchall()
+    custom_roles_map = {}
+    for cr in cr_rows:
+        custom_roles_map.setdefault(cr['role_name'], []).append(cr['perm_key'])
     conn.close()
-    return render_template('users_admin.html', school=school, users_list=users_list, teachers_list=teachers_list, msg=msg)
+    return render_template('users_admin.html', school=school, users_list=users_list, teachers_list=teachers_list, custom_roles_map=custom_roles_map, msg=msg)
 
 @app.route('/admin/backup_db')
 def backup_db():
@@ -3367,6 +3399,8 @@ from blueprints.necta_bp import register_routes as reg_necta
 from blueprints.teachers_activity_bp import register_routes as reg_tact
 from blueprints.ikama_syllabi_bp import register_routes as reg_ikama
 reg_necta(app); reg_tact(app); reg_ikama(app)
+from blueprints.attendance_bp import attendance_bp
+app.register_blueprint(attendance_bp)
 
 from blueprints.offline_sync_bp import register_routes as reg_offline
 reg_offline(app)

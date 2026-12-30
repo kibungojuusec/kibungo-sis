@@ -1,5 +1,6 @@
 {% extends "base_layout.html" %}
-{% block title %}Walimu (Staff){% endblock %}
+{% block title %}Walimu (Staff)<div id="attDrawer" style="display:none;position:fixed;top:0;right:0;width:350px;max-width:95vw;height:100vh;background:#fff;box-shadow:-6px 0 24px rgba(0,0,0,.22);z-index:9999;padding:18px;overflow-y:auto;"><h3 id="drTitle" style="margin:0 0 10px;">Mahudhurio</h3><button onclick="document.getElementById('attDrawer').style.display='none'">Funga ✕</button><div id="drBody" style="margin-top:10px;font-size:13px;"></div></div><script>function openAttBtn(b){var d=document.getElementById('attDrawer'),bd=document.getElementById('drBody');document.getElementById('drTitle').textContent=b.dataset.nm;bd.innerHTML='Inapakia...';d.style.display='block';fetch('/attendance/person_drawer?ptype='+b.dataset.pt+'&pid='+b.dataset.pid).then(r=>r.json()).then(x=>{bd.innerHTML='<p><b>'+x.attended+' / '+x.required+' Siku ('+x.pct+'%) - '+x.band+'</b></p><p>✅ Yupo: '+x.Yupo+' | 🚫 Mtoro: '+x.Mtoro+' | 📝 Ruhusa: '+x.Ruhusa+' | 🏥 Mgonjwa: '+x.Mgonjwa+' | 🚚 Amehama: '+x.Amehama+'</p>';});}</script>
+{% endblock %}
 
 {% block extra_css %}
 <style>
@@ -66,7 +67,7 @@
         <thead>
             <tr>
                 <th style="width:32px;"><input type="checkbox" onclick="document.querySelectorAll('.tch-cb').forEach(c=>c.checked=this.checked); updateTchButtons();"></th>
-                <th>S/N</th><th>Jina Kamili</th><th>Jinsi</th><th>TSC Na</th><th>Check Namba</th>
+                <th>S/N</th><th>Jina Kamili</th><th>Mahudhurio</th><th>Jinsi</th><th>TSC Na</th><th>Check Namba</th>
                 <th>Elimu</th><th>Ngazi / Cheo</th><th>Namba ya Simu</th><th>Masomo Aliyosomea</th><th>Index ya Form IV</th><th>Chuo cha Elimu ya Juu</th><th>Barua Pepe</th>
             </tr>
         </thead>
