@@ -1021,10 +1021,31 @@ def register_routes(app):
                 tp = request.form.get('topic_title', '').strip()
                 sb = conn.execute("SELECT code, name FROM subjects WHERE id=?", (sb_id,)).fetchone()
                 if sb and tp:
-                    res = generate_tin_content(sb['code'], sb['name'], fl, tp)
+                    q_rows = conn.execute("SELECT criteria_text FROM tin_quality_standards WHERE school_id=? AND (subject_code=? OR subject_code='') ORDER BY id DESC LIMIT 5", (sid, sb['code'])).fetchall()
+                    extra_r = '; '.join([r['criteria_text'] for r in q_rows if r['criteria_text']])
+                    res = generate_tin_content(sb['code'], sb['name'], fl, tp, extra_rules=extra_r)
                     cur_t = conn.execute("INSERT INTO teacher_tins (school_id, teacher_id, teacher_name, subject_id, subject_code, subject_name, form_level, topic_title, notes_tie_75, notes_necta_25, questions_block, answers_block, source_badge, created_at) VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?)", (sid, uid, u_name, sb_id, sb['code'], sb['name'], fl, tp, res.get('notes_tie_75',''), res.get('notes_necta_25',''), res.get('questions_block',''), res.get('answers_block',''), res.get('source_badge',''), datetime.now().strftime('%d/%m/%Y %H:%M')))
                     conn.commit()
                     return redirect(url_for('teachers_activity', tab='tab5', tin_id=cur_t.lastrowid, msg='✅ TIN imeundwa kikamilifu (75% TIE + 25% NECTA & Majibu)!'))
+            elif act == 'upgrade_tin':
+                from tin_studio_engine import upgrade_tin_section
+                tid = int(request.form.get('tin_id') or 0)
+                md = request.form.get('up_mode', 'deepen_notes').strip()
+                tn = conn.execute("SELECT * FROM teacher_tins WHERE id=? AND school_id=?", (tid, sid)).fetchone()
+                if tn:
+                    upd = upgrade_tin_section(dict(tn), md)
+                    for col, val in upd.items():
+                        conn.execute(f"UPDATE teacher_tins SET {col}=? WHERE id=? AND school_id=?", (val, tid, sid))
+                    conn.commit()
+                return redirect(url_for('teachers_activity', tab='tab5', tin_id=tid, msg='🚀 TIN imeboreshwa kwa kina zaidi!'))
+            elif act == 'save_tin_quality':
+                tid = int(request.form.get('tin_id') or 0)
+                sc_c = request.form.get('subject_code', '').strip()
+                rt = int(request.form.get('rating') or 5)
+                cr = request.form.get('criteria_text', '').strip()
+                conn.execute("INSERT INTO tin_quality_standards (school_id, subject_code, rating, criteria_text, updated_at) VALUES (?,?,?,?,?)", (sid, sc_c, rt, cr, datetime.now().strftime('%d/%m/%Y %H:%M')))
+                conn.commit()
+                return redirect(url_for('teachers_activity', tab='tab5', tin_id=tid, msg='⭐ Vigezo vya ubora vimehifadhiwa - TIN zinazofuata zitavizingatia!'))
             elif act == 'save_tin_edits':
                 tid = int(request.form.get('tin_id') or 0)
                 conn.execute("UPDATE teacher_tins SET topic_title=?, notes_tie_75=?, notes_necta_25=?, questions_block=?, answers_block=? WHERE id=? AND school_id=? AND (teacher_id=? OR UPPER(TRIM(teacher_name))=UPPER(TRIM(?)))", (request.form.get('topic_title',''), request.form.get('notes_tie_75',''), request.form.get('notes_necta_25',''), request.form.get('questions_block',''), request.form.get('answers_block',''), tid, sid, uid, u_name))
