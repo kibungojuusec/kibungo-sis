@@ -1014,6 +1014,27 @@ def register_routes(app):
                     conn.commit()
                     msg = "🔒 Subject Log-Book imesainiwa na Mkuu wa Shule!"
     
+            elif act == 'generate_tin':
+                from tin_studio_engine import generate_tin_content
+                sb_id = int(request.form.get('subject_id') or 0)
+                fl = request.form.get('form_level', 'Form One').strip()
+                tp = request.form.get('topic_title', '').strip()
+                sb = conn.execute("SELECT code, name FROM subjects WHERE id=?", (sb_id,)).fetchone()
+                if sb and tp:
+                    res = generate_tin_content(sb['code'], sb['name'], fl, tp)
+                    cur_t = conn.execute("INSERT INTO teacher_tins (school_id, teacher_id, teacher_name, subject_id, subject_code, subject_name, form_level, topic_title, notes_tie_75, notes_necta_25, questions_block, answers_block, source_badge, created_at) VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?)", (sid, uid, u_name, sb_id, sb['code'], sb['name'], fl, tp, res.get('notes_tie_75',''), res.get('notes_necta_25',''), res.get('questions_block',''), res.get('answers_block',''), res.get('source_badge',''), datetime.now().strftime('%d/%m/%Y %H:%M')))
+                    conn.commit()
+                    return redirect(url_for('teachers_activity', tab='tab5', tin_id=cur_t.lastrowid, msg='✅ TIN imeundwa kikamilifu (75% TIE + 25% NECTA & Majibu)!'))
+            elif act == 'save_tin_edits':
+                tid = int(request.form.get('tin_id') or 0)
+                conn.execute("UPDATE teacher_tins SET topic_title=?, notes_tie_75=?, notes_necta_25=?, questions_block=?, answers_block=? WHERE id=? AND school_id=? AND (teacher_id=? OR UPPER(TRIM(teacher_name))=UPPER(TRIM(?)))", (request.form.get('topic_title',''), request.form.get('notes_tie_75',''), request.form.get('notes_necta_25',''), request.form.get('questions_block',''), request.form.get('answers_block',''), tid, sid, uid, u_name))
+                conn.commit()
+                return redirect(url_for('teachers_activity', tab='tab5', tin_id=tid, msg='💾 Marekebisho ya TIN yamehifadhiwa!'))
+            elif act == 'delete_tin':
+                tid = int(request.form.get('tin_id') or 0)
+                conn.execute("DELETE FROM teacher_tins WHERE id=? AND school_id=? AND (teacher_id=? OR UPPER(TRIM(teacher_name))=UPPER(TRIM(?)))", (tid, sid, uid, u_name))
+                conn.commit()
+                return redirect(url_for('teachers_activity', tab='tab5', msg='🗑️ TIN imeondolewa.'))
             conn.close()
             return redirect(url_for('teachers_activity', tab=active_tab, slide=slide_no,
                                     scheme_id=sel_scheme_id, lp_id=sel_lp_id,
@@ -1190,6 +1211,11 @@ def register_routes(app):
             for lb in all_logbooks[:10]:
                 audit_docs.append({'type': 'Subject Log-Book', 'teacher': lb['teacher_name'], 'detail': f"{lb['subject_name']} ({lb['form_level']})", 'status': lb['status'], 'is_cust': 1, 'url': url_for('teachers_activity', tab='tab4', form=lb['form_level'], wmode=work_mode)})
     
+        from tin_studio_engine import ensure_tin_tables
+        ensure_tin_tables(conn)
+        sel_tin_id = int(request.args.get('tin_id') or 0)
+        tins_list = conn.execute("SELECT * FROM teacher_tins WHERE school_id=? AND (teacher_id=? OR UPPER(TRIM(teacher_name))=UPPER(TRIM(?))) ORDER BY id DESC", (sid, uid, u_name)).fetchall()
+        active_tin = next((t for t in tins_list if t['id']==sel_tin_id), tins_list[0] if tins_list else None)
         reg_b_cnt = conn.execute("SELECT COUNT(*) FROM students WHERE school_id=? AND form_level=? AND stream=? AND UPPER(COALESCE(gender,'')) IN ('M','MALE','ME','BOY','BOYS') AND COALESCE(status,'ACTIVE')='ACTIVE'", (sid, sel_form, sel_stream)).fetchone()[0]
         reg_g_cnt = conn.execute("SELECT COUNT(*) FROM students WHERE school_id=? AND form_level=? AND stream=? AND UPPER(COALESCE(gender,'')) IN ('F','FEMALE','KE','GIRL','GIRLS') AND COALESCE(status,'ACTIVE')='ACTIVE'", (sid, sel_form, sel_stream)).fetchone()[0]
         conn.close()
@@ -1208,7 +1234,7 @@ def register_routes(app):
                                is_head_or_admin=is_head_or_admin, is_admin=is_admin, can_create_docs=can_create_docs,
                                allowed_sub_ids=allowed_sub_ids, reg_b_cnt=reg_b_cnt, reg_g_cnt=reg_g_cnt,
                                sub_forms_map=sub_forms_map, has_dual_role=has_dual_role, work_mode=work_mode,
-                               view_as_leader=view_as_leader, msg=msg)
+                               view_as_leader=view_as_leader, tins_list=tins_list, active_tin=active_tin, msg=msg)
        
     #==============================================================================
     # SECTION YA 9: USER PROFILE, SMS GATEWAY, REPORTS, REPORT CARDS, RBAC & BACKUP
