@@ -1,0 +1,127 @@
+{% extends "base_layout.html" %}
+{% set is_en = (session.get('lang') == 'en') %}
+{% block title %}Admitted Students (Miaka Yote){% endblock %}
+
+{% block content %}
+<style>
+    .adm2-banner {
+        background: linear-gradient(135deg, #0f172a 0%, #0f766e 60%, #1e3a8a 100%);
+        color: white; padding: 18px 20px; border-radius: 12px;
+        box-shadow: 0 6px 18px rgba(15, 23, 42, 0.22); margin-bottom: 14px;
+    }
+    .adm2-table { width: max-content; min-width: 100%; border-collapse: collapse; font-size: 12px; background: white; }
+    .adm2-table th, .adm2-table td { border: 1px solid #cbd5e1; padding: 7px 10px; text-align: left; white-space: nowrap; }
+    .adm2-table th { background: #0f172a; color: white; font-weight: bold; text-align: center; }
+    .adm2-table tbody tr:hover { background: #f1f5f9; }
+    .st-pill { padding: 3px 10px; border-radius: 999px; font-weight: 800; font-size: 11px; display: inline-block; }
+    .st-active { background: #bbf7d0; color: #14532d; }
+    .st-transferred { background: #fef08a; color: #854d0e; }
+    .st-dropped { background: #dc2626; color: #ffffff; }
+    .st-deceased { background: #090d16; color: #ffffff; }
+    .st-completed { background: #fbcfe8; color: #831843; }
+</style>
+
+<!-- =========================================================================
+     SECTION 1: BANGO LA KISASA (LINALOONYESHA ME, KE & JUMLA)
+     ========================================================================= -->
+{% set me_cnt = students | selectattr('gender', 'in', ['ME', 'M']) | list | length %}
+{% set ke_cnt = students | selectattr('gender', 'in', ['KE', 'F']) | list | length %}
+<div class="adm2-banner">
+    <div style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:12px;">
+        <div>
+            <h2 style="margin:0; font-size:18.5px;">📋 {{ school['name'] }} — ADMITTED STUDENTS (MIAKA YOTE)</h2>
+            <p style="margin:5px 0 0 0; font-size:12.5px; color:#cbd5e1; display:flex; gap:12px; flex-wrap:wrap;">
+                <span>👦 Wavulana (ME): <strong style="color:#7dd3fc;">{{ me_cnt }}</strong></span>
+                <span>|</span>
+                <span>👧 Wasichana (KE): <strong style="color:#f9a8d4;">{{ ke_cnt }}</strong></span>
+                <span>|</span>
+                <span>📊 Jumla: <strong style="color:#fde047;">{{ students|length }}</strong></span>
+            </p>
+        </div>
+        {% set u_roles = session.get('role', '').upper() %}
+        <div style="display:flex; gap:8px; flex-wrap:wrap;">
+            {% if 'ADMIN' in u_roles or 'HEAD' in u_roles or 'SUPER_ADMIN' in u_roles %}
+            <a href="/admission_book" class="btn" style="background:#f59e0b; color:#0f172a; font-weight:bold; text-decoration:none; padding:8px 13px; border-radius:7px;">📘 Fungua Admission Book</a>
+            {% endif %}
+            <a href="/students" class="btn" style="background:#ffffff; color:#0f172a; font-weight:bold; text-decoration:none; padding:8px 13px; border-radius:7px;">⬅️ Rudi Orodha ya Wanafunzi</a>
+        </div>
+       
+    </div>
+</div>
+
+<!-- =========================================================================
+     SECTION 2: KICHUJIO CHA MWAKA NA KIDATO
+     ========================================================================= -->
+<div class="card" style="margin-bottom:12px; border:1px solid #cbd5e1; border-radius:10px; background:white; padding:12px;">
+    <form method="GET" action="/admitted_students" style="display:flex; gap:10px; flex-wrap:wrap; align-items:end; margin:0;">
+        <div>
+            <label style="font-size:11px; font-weight:bold; display:block; color:#1e3a8a;">Mwaka wa Usajili</label>
+            <select name="year" style="padding:7px 11px; border-radius:6px; border:1.5px solid #cbd5e1; font-weight:bold;">
+                <option value="ALL" {{ 'selected' if sel_year=='ALL' else '' }}>Miaka Yote</option>
+                {% for y in years %}
+                <option value="{{ y }}" {{ 'selected' if sel_year==y else '' }}>{{ y }}</option>
+                {% endfor %}
+            </select>
+        </div>
+        <div>
+            <label style="font-size:11px; font-weight:bold; display:block; color:#1e3a8a;">Kidato (Class / Form)</label>
+            <select name="form_filter" style="padding:7px 11px; border-radius:6px; border:1.5px solid #cbd5e1; font-weight:bold;">
+                <option value="ALL" {{ 'selected' if sel_form=='ALL' else '' }}>Vidato Vyote</option>
+                <option value="Form One" {{ 'selected' if sel_form=='Form One' else '' }}>Form One</option>
+                <option value="Form Two" {{ 'selected' if sel_form=='Form Two' else '' }}>Form Two</option>
+                <option value="Form Three" {{ 'selected' if sel_form=='Form Three' else '' }}>Form Three</option>
+                <option value="Form Four" {{ 'selected' if sel_form=='Form Four' else '' }}>Form Four</option>
+                <option value="COMPLETED" {{ 'selected' if sel_form=='COMPLETED' else '' }}>Completed</option>
+            </select>
+        </div>
+        <button type="submit" class="btn btn-primary" style="padding:7px 15px; font-weight:bold;">🔍 Chuja Orodha</button>
+    </form>
+</div>
+
+<!-- =========================================================================
+     SECTION 3: JEDWALI LA ADMITTED STUDENTS (LINALOTEMBEA KUSHOTO-KULIA)
+     ========================================================================= -->
+<div style="overflow-x:auto; border-radius:10px; box-shadow:0 4px 14px rgba(15,23,42,0.08);">
+<table class="adm2-table">
+    <thead>
+        <tr>
+            <th>SN</th>
+            <th>ADM NO</th>
+            <th>PREMS NO</th>
+            <th>JINA LA MWANAFUNZI</th>
+            <th>JINSI</th>
+            <th>MWAKA WA USAJILI</th>
+            <th>KIDATO CHA SASA</th>
+            <th>SHULE YA MSINGI</th>
+            <th>HALI (STATUS)</th>
+            <th>PROFILE</th>
+        </tr>
+    </thead>
+    <tbody>
+        {% for s in students %}
+        {% set st = (s['status'] or 'ACTIVE').upper() %}
+        <tr>
+            <td style="text-align:center;">{{ loop.index }}</td>
+            <td><strong>{{ s['reg_no'] }}</strong></td>
+            <td>{{ s['prems_number'] or '-' }}</td>
+            <td><strong>{{ s['full_name'] }}</strong></td>
+            <td style="text-align:center;">{{ s['gender'] }}</td>
+            <td style="text-align:center;"><strong>{{ s['admission_year'] or '-' }}</strong></td>
+            <td>{{ s['form_level'] }} ({{ s['stream'] or 'A' }})</td>
+            <td>{{ s['primary_school'] or '-' }}</td>
+            <td style="text-align:center;">
+                <span class="st-pill {{ 'st-active' if st=='ACTIVE' else ('st-transferred' if 'TRANSFER' in st else ('st-dropped' if 'DROP' in st else ('st-deceased' if 'DECEAS' in st else 'st-completed'))) }}">
+                    {{ st }}
+                </span>
+            </td>
+            <td style="text-align:center;">
+                <a href="/student_profile/{{ s['id'] }}" style="background:#0284c7; color:white; padding:4px 10px; border-radius:5px; font-size:11px; font-weight:bold; text-decoration:none;">👤 Profile</a>
+            </td>
+        </tr>
+        {% else %}
+        <tr><td colspan="10" style="text-align:center; padding:16px; color:#64748b;">Hakuna wanafunzi waliopatikana kwa kichujio hiki.</td></tr>
+        {% endfor %}
+    </tbody>
+</table>
+</div>
+{% endblock %}

@@ -1,0 +1,280 @@
+{% extends "base_layout.html" %}
+{% block title %}Dashboard — {{ school['name'] }}{% endblock %}
+
+{% block extra_css %}
+<style>
+    .dash-hero {
+        background: linear-gradient(135deg, #0f172a 0%, #1e3a8a 55%, #0f766e 100%);
+        color: white; padding: 22px 24px; border-radius: 14px;
+        box-shadow: 0 8px 24px rgba(15, 23, 42, 0.22); margin-bottom: 16px;
+        display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 14px;
+    }
+    .greet-pill {
+        display: inline-block; background: rgba(255, 255, 255, 0.14);
+        border: 1px solid rgba(255, 255, 255, 0.25); padding: 5px 12px;
+        border-radius: 999px; font-size: 12.5px; font-weight: 800; color: #fde047;
+        margin-bottom: 8px; letter-spacing: 0.4px;
+    }
+    .clock-box {
+        background: rgba(15, 23, 42, 0.45); border: 1px solid rgba(255, 255, 255, 0.2);
+        padding: 12px 16px; border-radius: 12px; text-align: right; min-width: 210px;
+    }
+    .sms-modern-card {
+        background: linear-gradient(135deg, #ffffff 0%, #f0f9ff 100%);
+        border: 1.5px solid #bae6fd; border-left: 6px solid #0284c7;
+        border-radius: 12px; padding: 14px 18px; margin-bottom: 16px;
+        box-shadow: 0 4px 14px rgba(2, 132, 199, 0.08);
+        display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 12px;
+    }
+    .kpi-top-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); gap: 14px; margin-bottom: 16px; }
+    .kpi-modern {
+        background: white; border-radius: 12px; padding: 16px 18px;
+        border: 1px solid #cbd5e1; box-shadow: 0 3px 10px rgba(15, 23, 42, 0.05);
+        display: flex; justify-content: space-between; align-items: center;
+    }
+    /* SAFU 4 ZA VERTICAL FLAT BARS */
+    .forms-4-grid { display: grid; grid-template-columns: repeat(4, 1fr); gap: 14px; }
+    @media (max-width: 960px) { .forms-4-grid { grid-template-columns: repeat(2, 1fr); } }
+    @media (max-width: 540px) { .forms-4-grid { grid-template-columns: 1fr; } }
+    .form-bar-card {
+        background: white; border-radius: 12px; border: 1px solid #cbd5e1;
+        padding: 14px; box-shadow: 0 4px 12px rgba(15, 23, 42, 0.05);
+        display: flex; flex-direction: column; justify-content: space-between;
+    }
+    .form-bar-title {
+        font-size: 13.5px; font-weight: 800; color: #0f172a;
+        border-bottom: 1.5px solid #f1f5f9; padding-bottom: 8px; margin-bottom: 10px;
+        display: flex; justify-content: space-between; align-items: center;
+    }
+    .bars-stage {
+        height: 165px; display: flex; align-items: flex-end; justify-content: space-around;
+        padding: 18px 8px 6px 8px; background: #f8fafc; border-radius: 8px;
+        border-bottom: 2px solid #94a3b8; gap: 10px;
+    }
+    .bar-col { display: flex; flex-direction: column; align-items: center; flex: 1; height: 100%; justify-content: flex-end; }
+    .bar-val { font-size: 12px; font-weight: 900; margin-bottom: 4px; color: #0f172a; }
+    .flat-bar {
+        width: 100%; max-width: 36px; border-radius: 6px 6px 0 0;
+        transition: height 0.5s ease; min-height: 6px;
+    }
+    .bar-me { background: #2563eb; }
+    .bar-ke { background: #ec4899; }
+    .bar-tot { background: #0d9488; }
+    .bar-lbl { font-size: 11px; font-weight: 800; color: #475569; margin-top: 6px; }
+</style>
+{% endblock %}
+
+{% block content %}
+<script>if(window.self!==window.top){window.top.location.href=location.href;}</script>
+
+{% set u_roles = session.get('role', '').upper() %}
+{% set raw_user_name = (session.get('full_name') or session.get('name') or session.get('username') or '').strip() %}
+{% set role_upper = (session.get('role') or 'MWALIMU').upper() %}
+{% set fallback_title = 'ADMIN' if 'ADMIN' in role_upper else ('MKUU WA SHULE' if 'HEAD' in role_upper else 'MWALIMU') %}
+<div style="background:radial-gradient(circle at 8% 35%,rgba(255,255,255,.96) 0 38px,transparent 62px),radial-gradient(circle at 16% 24%,rgba(255,255,255,.94) 0 48px,transparent 74px),radial-gradient(circle at 26% 38%,rgba(255,255,255,.9) 0 36px,transparent 58px),radial-gradient(circle at 52% 22%,rgba(255,255,255,.95) 0 54px,transparent 82px),radial-gradient(circle at 62% 36%,rgba(255,255,255,.92) 0 42px,transparent 66px),radial-gradient(circle at 84% 25%,rgba(255,255,255,.95) 0 50px,transparent 78px),radial-gradient(circle at 93% 38%,rgba(255,255,255,.9) 0 36px,transparent 58px),linear-gradient(180deg,#38bdf8 0%,#7dd3fc 52%,#e0f2fe 100%);border-bottom:2px solid #0284c7;margin:0 -14px 6px -14px;padding:2px 14px 6px 14px;box-shadow:0 3px 10px rgba(2,132,199,.12);">
+<div style="display:flex;align-items:stretch;flex-wrap:wrap;gap:6px;margin-bottom:0px;">
+<span style="display:inline-flex;align-items:center;background:#1e40af;color:#ffffff;padding:5px 14px;border-radius:7px;font-weight:900;font-size:14.5px;letter-spacing:.4px;box-shadow:0 2px 5px rgba(0,0,0,.15);">📍 {{ school['region'] }}</span>
+<span style="display:inline-flex;align-items:center;background:#0f766e;color:#ffffff;padding:5px 14px;border-radius:7px;font-weight:900;font-size:14.5px;letter-spacing:.4px;box-shadow:0 2px 5px rgba(0,0,0,.15);">🏛️ {{ school['district'] }}</span>
+<span style="display:inline-flex;align-items:center;background:#172554;color:#ffffff;border-left:4px solid #facc15;padding:5px 15px;border-radius:7px;font-weight:900;font-size:14.5px;letter-spacing:.4px;box-shadow:0 2px 5px rgba(0,0,0,.15);">🏫 {{ school['reg_number'] }} : {{ school['name'] }}</span>
+</div>
+<div style="background:#15803d;color:#ffffff;padding:6px 13px;border-radius:0 0 8px 8px;margin-top:0px;font-weight:800;font-size:13px;display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:8px;box-shadow:0 2px 5px rgba(0,0,0,.12);">
+<div style="display:flex;align-items:center;gap:9px;"><a href="/profile" title="Bofya kupakia picha kwa kamera" style="display:inline-flex;align-items:center;text-decoration:none;">{% if session.get('user_photo') %}<img src="{{ session['user_photo'] }}" style="width:34px;height:34px;border-radius:50%;object-fit:cover;border:2px solid #ffffff;">{% else %}<span style="width:32px;height:32px;border-radius:50%;background:#ffffff;color:#15803d;display:inline-flex;align-items:center;justify-content:center;font-size:17px;">👤</span>{% endif %}</a><span>{{ raw_user_name or fallback_title }} ({{ session.get('role') }})</span></div>
+<span id="timeGreetingPill" style="background:#14532d;color:#ffffff;padding:4px 12px;border-radius:999px;font-weight:800;font-size:12px;">☀️ HABARI YA ASUBUHI</span>
+</div>
+</div>
+<div style="display:grid;grid-template-columns:1fr 1fr;gap:12px;margin-bottom:10px;">
+{% set t_groups = track_cards if track_cards else [{'label':'','terms':(term_cards or {})}] %}
+{% for trk in t_groups %}
+{% if t_groups|length > 1 %}<div style="grid-column:1/-1;font-weight:800;font-size:12.5px;color:#0f766e;margin-top:4px;">🏫 {{ trk['label'] }}</div>{% endif %}
+{% for tno in [1, 2] %}{% set tc = trk['terms'].get(tno, {}) %}{% set tot = tc.get('total_days', 0) %}{% set elp = tc.get('elapsed_days', 0) %}{% set pct = ((elp * 100 / tot)|round(0)|int) if tot else 0 %}{% set cbg = tc.get('card_bg', '#dbeafe') %}{% set cbd = tc.get('card_bd', '#1d4ed8') %}{% set cfg = tc.get('card_fg', '#1e3a8a') %}{% set slb = tc.get('state_lbl', 'NON-ACTIVE') %}
+<div style="background:{{ cbg }};border:2px solid {{ cbd }};border-radius:11px;padding:12px 14px;box-shadow:0 2px 6px rgba(0,0,0,.06);color:{{ cfg }};">
+<div style="display:flex;justify-content:space-between;align-items:center;gap:6px;flex-wrap:wrap;"><strong style="font-size:13.5px;color:{{ cfg }};">🗓️ {{ 'Muhula wa Kwanza (Kushoto)' if tno==1 else 'Muhula wa Pili (Kulia)' }}</strong><span style="background:{{ cbd }};color:#ffffff;padding:2px 9px;border-radius:999px;font-size:10.5px;font-weight:800;">{{ slb }}</span><span style="font-weight:900;font-size:13px;color:{{ cfg }};">{{ elp }} / {{ tot }} Siku za Kazi</span></div>
+<div style="background:rgba(255,255,255,.7);height:8px;border-radius:999px;overflow:hidden;margin:8px 0;"><div style="width:{{ pct }}%;height:100%;background:{{ cbd }};"></div></div>
+<div style="display:flex;justify-content:space-between;align-items:center;font-size:11.5px;font-weight:700;color:{{ cfg }};"><span>{{ tc.get('open_sw', 'Haijajazwa') }} → {{ tc.get('close_sw', '--') }}</span><a href="{{ url_for('attendance_bp.attendance_studio') }}" style="background:#a16207;color:#fff;padding:4px 10px;border-radius:6px;text-decoration:none;font-weight:700;">✅ Mahudhurio &amp; Kalenda</a></div></div>{% endfor %}{% endfor %}
+</div>
+</div>
+
+<!-- =========================================================================
+     SECTION 1: BANGO LA SALAMU YA WAKATI, TAREHE, SAA & TAARIFA ZA SHULE
+     ========================================================================= -->
+{% set raw_user_name = (session.get('full_name') or session.get('name') or session.get('username') or '').strip() %}
+{% set role_upper = (session.get('role') or 'MWALIMU').upper() %}
+{% set fallback_title = 'ADMIN' if 'ADMIN' in role_upper else ('MKUU WA SHULE' if 'HEAD' in role_upper else 'MWALIMU') %}
+{% set display_first = (raw_user_name.split(' ')[0]|upper) if raw_user_name else fallback_title %}
+
+<div class="eu-grid">
+{% if 'AEK' in u_roles or 'DSEO' in u_roles or 'DPEO' in u_roles or 'ADMIN' in u_roles %}<a href="/edu_officer" class="eu-card"><div class="eu-ico">🔍</div><div class="eu-lbl">Ukaguzi & Maoni</div></a>{% endif %}{% if 'ADMIN' in u_roles or 'HEAD' in u_roles or 'PRINCIPAL' in u_roles or 'ACADEMIC' in u_roles or 'AEK' in u_roles or 'DSEO' in u_roles or 'DPEO' in u_roles %}<a href="/ikama" class="eu-card"><div class="eu-ico">📊</div><div class="eu-lbl">Ikama & Mikondo</div></a><a href="/syllabi_bank" class="eu-card"><div class="eu-ico">📖</div><div class="eu-lbl">Hifadhi ya Mihutasari</div></a>{% endif %}<a href="/vitabu_mitihani" class="eu-card"><div class="eu-ico">📚</div><div class="eu-lbl">Kapu la Vitabu &amp; Mitihani</div></a>{% if 'ADMIN' in u_roles or 'HEAD' in u_roles %}<a href="/school_setup" class="eu-card"><div class="eu-ico">🏫</div><div class="eu-lbl">1. Panga Shule</div></a><a href="/admission_book" class="eu-card"><div class="eu-ico">📒</div><div class="eu-lbl">2. Kitabu cha Usajili</div></a><a href="/school_info" class="eu-card"><div class="eu-ico">ℹ️</div><div class="eu-lbl">3. Taarifa za Shule</div></a><a href="/users_admin" class="eu-card"><div class="eu-ico">👥</div><div class="eu-lbl">Manage Users</div></a>{% endif %}{% if ('ADMIN' in u_roles.split(',') or session.get('username','')|lower == 'admin') and 'HEAD' not in u_roles.split(',') and 'SUPER_ADMIN' not in u_roles %}<a href="/users_admin" class="eu-card"><div class="eu-ico">👥</div><div class="eu-lbl">Manage Users</div></a>{% endif %}{% if 'SUPER_ADMIN' in u_roles or session.get('user_id') == 1 %}<a href="/super_admin" class="eu-card"><div class="eu-ico">🌐</div><div class="eu-lbl">Super Admin</div></a>{% endif %}<a href="/timetable" class="eu-card"><div class="eu-ico">📅</div><div class="eu-lbl">Ratiba (Timetable)</div></a><a href="/teachers_activity?tab=launcher" class="eu-card" style="border:2.5px solid #dc2626 !important;box-shadow:0 3px 10px rgba(220,38,38,.18);"><div class="eu-ico">👨‍🏫</div><div class="eu-lbl">{{ 'Daily Teaching Hub' if session.get('lang','sw')=='en' else 'Hub ya Ufundishaji' }}</div></a><a href="/students" class="eu-card"><div class="eu-ico">🎓</div><div class="eu-lbl">Wanafunzi</div></a><a href="/teachers" class="eu-card"><div class="eu-ico">👨‍🏫</div><div class="eu-lbl">Walimu (Staff)</div></a><a href="/inventory" class="eu-card"><div class="eu-ico">📦</div><div class="eu-lbl">School Inventory</div></a><a href="/exams" class="eu-card"><div class="eu-ico">📝</div><div class="eu-lbl">Mitihani & Alama</div></a><a href="/reports" class="eu-card"><div class="eu-ico">📄</div><div class="eu-lbl">Matokeo & Ripoti</div></a><a href="/necta_results" class="eu-card"><div class="eu-ico">🇹🇿</div><div class="eu-lbl">NECTA Result Tool</div></a></div>
+
+<!-- =========================================================================
+     SECTION 4: MUHTASARI MKUU (WANAFUNZI WOTE & WALIMU WOTE)
+     ========================================================================= -->
+<div class="kpi-top-grid">
+    <div class="kpi-modern" style="border-left:5px solid #0284c7;">
+        <div>
+            <div style="font-size:11.5px; font-weight:800; color:#64748b; text-transform:uppercase;">🎓 Wanafunzi Wote (Active)</div>
+            <div style="font-size:28px; font-weight:900; color:#0f172a; margin:4px 0;">{{ total_students }}</div>
+            <div style="font-size:12px; color:#0284c7; font-weight:700;">Kidato cha I – IV</div>
+        </div>
+        <div style="font-size:34px;">👨‍🎓</div>
+    </div>
+
+    <div class="kpi-modern" style="border-left:5px solid #16a34a;">
+        <div>
+            <div style="font-size:11.5px; font-weight:800; color:#64748b; text-transform:uppercase;">👨‍🏫 Walimu Wote (Staff)</div>
+            <div style="font-size:28px; font-weight:900; color:#0f172a; margin:4px 0;">{{ total_teachers }}</div>
+            <div style="font-size:12px; color:#15803d; font-weight:700;">Me: {{ male_teachers }} | Ke: {{ female_teachers }}</div>
+        </div>
+        <div style="font-size:34px;">👩‍🏫</div>
+    </div>
+</div>
+
+<!-- =========================================================================
+     SECTION 5: SAFU 4 ZA VERTICAL FLAT BARS (ME=BLUU, KE=PINK, TOTAL=ZAMARADI)
+     ========================================================================= -->
+{% set max_val = namespace(v=1) %}
+{% for fl in ['Form One', 'Form Two', 'Form Three', 'Form Four'] %}
+    {% if (stats[fl]['total'] or 0) > max_val.v %}
+        {% set max_val.v = stats[fl]['total'] %}
+    {% endif %}
+{% endfor %}
+
+<div style="margin-bottom:8px; display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:8px;">
+    <h3 style="margin:0; font-size:15px; color:#0f172a;">📊 Takwimu za Wanafunzi Kwa Kila Kidato</h3>
+    <div style="display:flex; gap:12px; font-size:11.5px; font-weight:bold;">
+        <span style="color:#2563eb;">■ Wavulana (ME)</span>
+        <span style="color:#ec4899;">■ Wasichana (KE)</span>
+        <span style="color:#0d9488;">■ Jumla (TOTAL)</span>
+    </div>
+</div>
+
+<div class="forms-4-grid">
+    {% for fl in ['Form One', 'Form Two', 'Form Three', 'Form Four'] %}
+    {% set b_cnt = stats[fl]['boys'] or 0 %}
+    {% set g_cnt = stats[fl]['girls'] or 0 %}
+    {% set t_cnt = stats[fl]['total'] or 0 %}
+    {% set b_pct = ((b_cnt / max_val.v) * 100)|round(1) if max_val.v > 0 else 0 %}
+    {% set g_pct = ((g_cnt / max_val.v) * 100)|round(1) if max_val.v > 0 else 0 %}
+    {% set t_pct = ((t_cnt / max_val.v) * 100)|round(1) if max_val.v > 0 else 0 %}
+
+    <div class="form-bar-card">
+        <div class="form-bar-title">
+            <span>{{ fl }}</span>
+            <a href="/students?form_level={{ fl }}" style="font-size:11px; color:#0284c7; text-decoration:none;">Orodha →</a>
+        </div>
+
+        <div class="bars-stage">
+            <!-- WAVULANA (BLUU) -->
+            <div class="bar-col">
+                <span class="bar-val" style="color:#1d4ed8;">{{ b_cnt }}</span>
+                <div class="flat-bar bar-me" style="height:{{ [b_pct, 4]|max if b_cnt > 0 else 4 }}%;"></div>
+                <span class="bar-lbl">ME</span>
+            </div>
+
+            <!-- WASICHANA (PINK) -->
+            <div class="bar-col">
+                <span class="bar-val" style="color:#be185d;">{{ g_cnt }}</span>
+                <div class="flat-bar bar-ke" style="height:{{ [g_pct, 4]|max if g_cnt > 0 else 4 }}%;"></div>
+                <span class="bar-lbl">KE</span>
+            </div>
+
+            <!-- JUMLA (ZAMARADI) -->
+            <div class="bar-col">
+                <span class="bar-val" style="color:#0f766e;">{{ t_cnt }}</span>
+                <div class="flat-bar bar-tot" style="height:{{ [t_pct, 4]|max if t_cnt > 0 else 4 }}%;"></div>
+                <span class="bar-lbl">TOTAL</span>
+            </div>
+        </div>
+    </div>
+    {% endfor %}
+</div>
+
+<!-- =========================================================================
+     SECTION 6: MODAL YA ONGEZA SALIO LA SMS (MKUU & ADMIN PEKEE)
+     ========================================================================= -->
+{% if 'ADMIN' in u_roles or 'HEAD' in u_roles or 'SUPER_ADMIN' in u_roles %}
+<div id="smsTopupModal" style="display:none; position:fixed; inset:0; background:rgba(15,23,42,0.72); z-index:9999; align-items:center; justify-content:center; padding:14px;">
+    <div style="background:white; color:#0f172a; max-width:440px; width:100%; border-radius:12px; padding:18px; box-shadow:0 10px 25px rgba(0,0,0,0.35); border-top:5px solid #0284c7;">
+        <div style="display:flex; justify-content:space-between; align-items:center; border-bottom:1px solid #e2e8f0; padding-bottom:8px; margin-bottom:12px;">
+            <h3 style="margin:0; font-size:15.5px; color:#1e3a8a;">💳 Ongeza Salio la SMS (NextSMS Top-Up)</h3>
+            <button type="button" onclick="closeSmsTopupModal()" style="background:#ef4444; color:white; border:none; border-radius:5px; padding:3px 9px; font-weight:bold; cursor:pointer;">✕</button>
+        </div>
+        <label style="font-size:12px; font-weight:bold; display:block; margin-bottom:4px;">Weka Kiasi cha Fedha (TZS):</label>
+        <input type="number" id="topupTzsInput" value="16000" min="5000" step="1000" oninput="calcSmsUnits()" style="width:100%; padding:8px; border:1.5px solid #cbd5e1; border-radius:6px; font-size:15px; font-weight:bold; margin-bottom:8px;">
+        <div id="smsUnitsEstimate" style="background:#f0fdf4; border:1px solid #86efac; color:#166534; padding:8px; border-radius:6px; font-size:13px; font-weight:bold; margin-bottom:12px;">
+            Utapata takriban: 1,000 SMS (kwa TZS 16/SMS)
+        </div>
+        <div style="display:flex; gap:8px; justify-content:space-between; flex-wrap:wrap;">
+            <a href="https://messaging-service.co.tz" target="_blank" style="flex:1; text-align:center; background:#1d4ed8; color:white; padding:9px 12px; border-radius:6px; text-decoration:none; font-weight:bold; font-size:12.5px;">🌐 Lipia NextSMS</a>
+            <button type="button" onclick="checkSmsBalance(); closeSmsTopupModal();" style="background:#16a34a; color:white; border:none; padding:9px 12px; border-radius:6px; font-weight:bold; font-size:12.5px; cursor:pointer;">✅ Sasisha Salio</button>
+        </div>
+    </div>
+</div>
+{% endif %}
+
+<!-- =========================================================================
+     SECTION 7: SCRIPT YA SALAMU YA WAKATI, TAREHE, SAA & SALIO LA SMS
+     ========================================================================= -->
+<script>
+function updateGreetingAndClock() {
+    const now = new Date();
+    const hr = now.getHours();
+    const firstName = {{ display_first|tojson }};
+    let greet = "☀️ HABARI YA ASUBUHI";
+    if (hr >= 12 && hr < 17) greet = "🌤️ HABARI YA MCHANA";
+    else if (hr >= 17 && hr < 21) greet = "🌆 HABARI YA JIONI";
+    else if (hr >= 21 || hr < 5) greet = "🌙 HABARI YA USIKU";
+
+    const gEl = document.getElementById('timeGreetingPill');
+    if (gEl) gEl.innerText = `${greet}, ${firstName}`;
+
+    const days = ["Jumapili", "Jumatatu", "Jumanne", "Jumatano", "Alhamisi", "Ijumaa", "Jumamosi"];
+    const months = ["Januari", "Februari", "Machi", "Aprili", "Mei", "Juni", "Julai", "Agosti", "Septemba", "Oktoba", "Novemba", "Desemba"];
+    const dStr = `📅 ${days[now.getDay()]}, ${now.getDate()} ${months[now.getMonth()]} ${now.getFullYear()}`;
+    const tStr = now.toTimeString().split(' ')[0];
+
+    const dEl = document.getElementById('liveDateDisplay');
+    const cEl = document.getElementById('liveClockDisplay');
+    if (dEl) dEl.innerText = dStr;
+    if (cEl) cEl.innerText = tStr;
+}
+
+function checkSmsBalance() {
+    const el = document.getElementById('smsBalDisplay');
+    if (!el) return;
+    el.innerHTML = '⏳ Inavuta salio...';
+    fetch('/api/sms_balance')
+        .then(r => r.json())
+        .then(d => {
+            if (d.ok) el.innerHTML = '✅ Salio: <span style="color:#0f766e;">' + d.balance + '</span>';
+            else el.innerHTML = '<span style="color:#dc2626; font-size:12.5px;">⚠️ ' + d.error + '</span>';
+        })
+        .catch(() => {
+            el.innerHTML = '<span style="color:#dc2626; font-size:12.5px;">⚠️ Tatizo la mtandao kukagua salio.</span>';
+        });
+}
+
+function openSmsTopupModal() {
+    const m = document.getElementById('smsTopupModal');
+    if (m) { m.style.display = 'flex'; calcSmsUnits(); }
+}
+function closeSmsTopupModal() {
+    const m = document.getElementById('smsTopupModal');
+    if (m) m.style.display = 'none';
+}
+function calcSmsUnits() {
+    const amt = parseFloat(document.getElementById('topupTzsInput').value) || 0;
+    const rate = amt > 80000 ? 15 : 16;
+    const units = Math.floor(amt / rate);
+    document.getElementById('smsUnitsEstimate').textContent = 'Utapata takriban: ' + units.toLocaleString() + ' SMS (kwa TZS ' + rate + '/SMS)';
+}
+
+document.addEventListener('DOMContentLoaded', function() {
+    updateGreetingAndClock();
+    setInterval(updateGreetingAndClock, 1000);
+    checkSmsBalance();
+});
+</script>
+
+
+
+{% endblock %}

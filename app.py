@@ -572,6 +572,7 @@ def login():
                 session['username'] = u['username']
                 session['full_name'] = u['full_name']
                 session['role'] = u['role']
+                session['user_photo'] = u['photo_url'] if 'photo_url' in u.keys() else ''
                 session['assigned_ward'] = (u['assigned_ward'] if 'assigned_ward' in u.keys() else '') or ''
                 session['assigned_council'] = (u['assigned_council'] if 'assigned_council' in u.keys() else '') or ''
                 if u['must_change_password'] == 1 or pwd == '1234':
@@ -1803,13 +1804,14 @@ def dashboard():
         id INTEGER PRIMARY KEY AUTOINCREMENT, school_id INTEGER,
         author_name TEXT, author_role TEXT, area_topic TEXT,
         message_text TEXT, created_at TEXT)''')
-    from attendance_calendar_engine import ensure_attendance_tables, get_term_cards, get_person_att_stats
+    from attendance_calendar_engine import ensure_attendance_tables, get_term_cards, get_all_track_cards, get_person_att_stats
     ensure_attendance_tables(conn)
     term_cards = get_term_cards(conn, sid)
+    track_cards = get_all_track_cards(conn, sid)
     leadership_notes = conn.execute("SELECT * FROM leadership_notes WHERE school_id=? ORDER BY id DESC LIMIT 15", (sid,)).fetchall()
    
     conn.close()
-    return render_template('dashboard.html', term_cards=term_cards,leadership_notes=leadership_notes,school=school, stats=stats,
+    return render_template('dashboard.html', term_cards=term_cards,track_cards=track_cards,leadership_notes=leadership_notes,school=school, stats=stats,
                            total_students=tot_s, total_teachers=tot_t,
                            male_teachers=male_t, female_teachers=female_t)
 # ==============================================================================
@@ -3401,6 +3403,10 @@ from blueprints.ikama_syllabi_bp import register_routes as reg_ikama
 reg_necta(app); reg_tact(app); reg_ikama(app)
 from blueprints.attendance_bp import attendance_bp
 app.register_blueprint(attendance_bp)
+from blueprints.vault_bp import vault_bp
+app.register_blueprint(vault_bp)
+from blueprints.exam_studio_bp import exam_studio_bp
+app.register_blueprint(exam_studio_bp)
 
 from blueprints.offline_sync_bp import register_routes as reg_offline
 reg_offline(app)
