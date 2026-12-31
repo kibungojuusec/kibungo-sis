@@ -1,3 +1,5 @@
+import json
+from exam_studio_engine import ensure_exam_studio_table, generate_exam_draft, generate_marking_scheme_for_exam
 def init_teachers_activity_tables(conn):
     for ddl in [
         '''CREATE TABLE IF NOT EXISTS tie_scheme_bank (
@@ -312,6 +314,52 @@ def register_routes(app):
                                 conn.commit()
                                 sel_scheme_id, slide_no = new_sid, 2
                                 msg = f"✅ Scheme of Work ya {sub_r['name']} ({fl}) imeundwa! Tafadhali hakiki kisha ubofye SAVE kabla ya kutuma."
+            elif act == 'ai_generate_exam_draft':
+                ensure_exam_studio_table(conn)
+                sub_id = int(request.form.get('subject_id') or 0)
+                srow = conn.execute("SELECT code, name FROM subjects WHERE id=?", (sub_id,)).fetchone()
+                scode = srow['code'] if srow else ''
+                sname = srow['name'] if srow else request.form.get('subject_name','SOMO')
+                flvl = request.form.get('form_level','Form One')
+                etitle = request.form.get('exam_title','MID-TERM EXAMINATION').strip().upper()
+                ayr = request.form.get('academic_year',str(datetime.now().year)).strip()
+                trm = request.form.get('term_name','TERM I').strip()
+                dur = request.form.get('duration_text','2:30 Hours').strip()
+                inst = request.form.get('instructions_text','Jibu maswali yote kulingana na maelekezo ya kila sehemu.').strip()
+                efmt = request.form.get('exam_format','Mchanganyiko (MCQ, Matching, Short Answers & Essay)').strip()
+                nq = int(request.form.get('num_questions') or 10)
+                tpcs = request.form.get('topics_text','').strip()
+                prmt = request.form.get('teacher_prompt','').strip()
+                qs, bdg = generate_exam_draft(scode, sname, flvl, etitle, dur, efmt, nq, tpcs, prmt)
+                if not qs:
+                    conn.close()
+                    return redirect(url_for('teachers_activity', tab='tab6', stage='setup', msg='RED_ERR|⚠️ Mtandao umesuasua kidogo wakati AI ikiandaa maswali. Tafadhali bofya Tengeneza Mtihani Sasa tena!'))
+                tot_m = sum(int(x['marks']) for x in qs)
+                cur_ex = conn.execute("INSERT INTO teacher_ai_exams (school_id, teacher_id, teacher_name, exam_title, academic_year, term_name, form_level, subject_code, subject_name, duration_text, instructions_text, exam_format, topics_text, teacher_prompt, questions_json, total_marks, marking_scheme_text, source_badge, status, created_at) VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)", (sid, uid, u_name, etitle, ayr, trm, flvl, scode, sname, dur, inst, efmt, tpcs, prmt, json.dumps(qs, ensure_ascii=False), tot_m, '', bdg, 'DRAFT', datetime.now().strftime('%d/%m/%Y %H:%M')))
+                conn.commit(); eid = cur_ex.lastrowid; conn.close()
+                return redirect(url_for('teachers_activity', tab='tab6', exam_id=eid, stage='prompt_check'))
+            elif act == 'save_final_ai_exam':
+                ensure_exam_studio_table(conn)
+                eid = int(request.form.get('exam_id') or 0)
+                erow = conn.execute("SELECT * FROM teacher_ai_exams WHERE id=? AND school_id=?", (eid, sid)).fetchone()
+                if erow:
+                    old_qs = json.loads(erow['questions_json'] or '[]')
+                    new_qs = []
+                    for i, oq in enumerate(old_qs):
+                        qt = request.form.get(f"q_text_{i+1}", oq.get('q_text','')).strip()
+                        qm = max(1, int(request.form.get(f"q_marks_{i+1}") or oq.get('marks') or 1))
+                        qsec = request.form.get(f"q_sec_{i+1}", oq.get('section','')).strip()
+                        new_qs.append({'q_no': i+1, 'section': qsec, 'q_text': qt, 'marks': qm})
+                    tot_m = sum(x['marks'] for x in new_qs)
+                    ms_txt = generate_marking_scheme_for_exam(erow['subject_name'], erow['form_level'], erow['exam_title'], new_qs)
+                    conn.execute("UPDATE teacher_ai_exams SET questions_json=?, total_marks=?, marking_scheme_text=?, status='SAVED' WHERE id=?", (json.dumps(new_qs, ensure_ascii=False), tot_m, ms_txt, eid))
+                    conn.commit()
+                conn.close()
+                return redirect(url_for('teachers_activity', tab='tab6', exam_id=eid, stage='view', msg='✅ Mtihani na Marking Scheme vimehifadhiwa kikamilifu!'))
+            elif act == 'delete_ai_exam':
+                ensure_exam_studio_table(conn)
+                conn.execute("DELETE FROM teacher_ai_exams WHERE id=? AND school_id=?", (request.form.get('exam_id'), sid)); conn.commit(); conn.close()
+                return redirect(url_for('teachers_activity', tab='tab6', msg='🗑️ Mtihani umeondolewa.'))
             elif act == 'delete_teacher_doc':
                 doc_t = request.form.get('doc_type', '')
                 doc_id = int(request.form.get('doc_id') or 0)
@@ -1055,7 +1103,7 @@ def register_routes(app):
                 tid = int(request.form.get('tin_id') or 0)
                 conn.execute("DELETE FROM teacher_tins WHERE id=? AND school_id=? AND (teacher_id=? OR UPPER(TRIM(teacher_name))=UPPER(TRIM(?)))", (tid, sid, uid, u_name))
                 conn.commit()
-                return redirect(url_for('teachers_activity', tab='tab5', msg='🗑️ TIN imeondolewa.'))
+                return redirect(url_for('teachers_activity', tab='tab5', tin_id=cur_t.lastrowid, msg='🗑️ TIN imeondolewa.'))
             conn.close()
             return redirect(url_for('teachers_activity', tab=active_tab, slide=slide_no,
                                     scheme_id=sel_scheme_id, lp_id=sel_lp_id,
@@ -1235,12 +1283,21 @@ def register_routes(app):
         from tin_studio_engine import ensure_tin_tables
         ensure_tin_tables(conn)
         sel_tin_id = int(request.args.get('tin_id') or 0)
-        tins_list = conn.execute("SELECT * FROM teacher_tins WHERE school_id=? AND (teacher_id=? OR UPPER(TRIM(teacher_name))=UPPER(TRIM(?))) ORDER BY id DESC", (sid, uid, u_name)).fetchall()
-        active_tin = next((t for t in tins_list if t['id']==sel_tin_id), tins_list[0] if tins_list else None)
+        tins_list = conn.execute("SELECT * FROM teacher_tins WHERE school_id=? ORDER BY id DESC", (sid,)).fetchall() if view_as_leader else conn.execute("SELECT * FROM teacher_tins WHERE school_id=? AND (teacher_id=? OR UPPER(TRIM(teacher_name))=UPPER(TRIM(?))) ORDER BY id DESC", (sid, uid, u_name)).fetchall()
+        active_tin = next((t for t in tins_list if t['id']==sel_tin_id), None)
         reg_b_cnt = conn.execute("SELECT COUNT(*) FROM students WHERE school_id=? AND form_level=? AND stream=? AND UPPER(COALESCE(gender,'')) IN ('M','MALE','ME','BOY','BOYS') AND COALESCE(status,'ACTIVE')='ACTIVE'", (sid, sel_form, sel_stream)).fetchone()[0]
         reg_g_cnt = conn.execute("SELECT COUNT(*) FROM students WHERE school_id=? AND form_level=? AND stream=? AND UPPER(COALESCE(gender,'')) IN ('F','FEMALE','KE','GIRL','GIRLS') AND COALESCE(status,'ACTIVE')='ACTIVE'", (sid, sel_form, sel_stream)).fetchone()[0]
+        ensure_exam_studio_table(conn)
+        ai_exams_list = conn.execute("SELECT * FROM teacher_ai_exams WHERE school_id=? ORDER BY id DESC", (sid,)).fetchall()
+        sel_ai_eid = int(request.args.get('exam_id') or 0)
+        active_ai_exam = conn.execute("SELECT * FROM teacher_ai_exams WHERE id=? AND school_id=?", (sel_ai_eid, sid)).fetchone() if sel_ai_eid else None
+        active_ai_questions = json.loads(active_ai_exam['questions_json']) if active_ai_exam else []
+        exam_stage = request.args.get('stage', 'view' if (active_ai_exam and active_ai_exam['status']=='SAVED') else ('prompt_check' if active_ai_exam else 'list'))
+        conn.execute("CREATE TABLE IF NOT EXISTS academic_vault (id INTEGER PRIMARY KEY AUTOINCREMENT, school_id INTEGER, category TEXT, title TEXT, form_level TEXT, subject_name TEXT, exam_year TEXT, file_path TEXT, uploaded_by TEXT, uploaded_at TEXT)")
+        vault_books = conn.execute("SELECT * FROM academic_vault WHERE school_id=? AND UPPER(COALESCE(category,''))='KITABU' ORDER BY id DESC", (sid,)).fetchall()
+        vault_exams = conn.execute("SELECT * FROM academic_vault WHERE school_id=? AND UPPER(COALESCE(category,''))!='KITABU' ORDER BY id DESC", (sid,)).fetchall()
         conn.close()
-        return render_template('teachers_activity.html', school=school, my_class_forms=my_class_forms, active_tab=active_tab, slide_no=slide_no,
+        return render_template('teachers_activity.html', ai_exams_list=ai_exams_list, active_ai_exam=active_ai_exam, active_ai_questions=active_ai_questions, exam_stage=exam_stage, vault_books=vault_books, vault_exams=vault_exams, school=school, my_class_forms=my_class_forms, active_tab=active_tab, slide_no=slide_no,
                                all_subjects=all_subjects, streams_list=streams_list,
                                school_periods=school_periods, weekly_journal_days=weekly_journal_days,
                                schemes_list=schemes_list, active_scheme=active_scheme, scheme_rows=scheme_rows,

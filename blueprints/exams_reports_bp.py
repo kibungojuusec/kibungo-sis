@@ -1,3 +1,5 @@
+import os
+BASE_DIR = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 def register_routes(app):
     from app import get_db, get_user_scope, ensure_rbac_tables, ensure_multischool_tables, ensure_school_extra_cols, ensure_teacher_columns, ensure_student_columns, calc_necta_grade, init_advanced_exam_tables, build_styled_excel, MASTER_SUBJECTS, render_template, request, redirect, url_for, session, send_file, jsonify, os, io, math, json, datetime, timedelta
     import re

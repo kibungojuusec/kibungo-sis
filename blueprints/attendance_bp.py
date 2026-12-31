@@ -1,6 +1,6 @@
 from flask import Blueprint, render_template, request, redirect, url_for, session, jsonify
 from datetime import datetime, date
-from attendance_calendar_engine import ensure_attendance_tables, get_term_cards, carry_forward_status, apply_official_2027_calendar, get_person_att_stats, upgrade_attendance_v2, is_weekend_date, can_edit_att_date, can_sign_month, run_auto_559pm_attendance, get_school_closed_reason, is_emergency_unlocked, set_emergency_unlock
+from attendance_calendar_engine import ensure_attendance_tables, get_term_cards, carry_forward_status, apply_official_2027_calendar, get_person_att_stats, upgrade_attendance_v2, is_weekend_date, can_edit_att_date, can_sign_month, run_auto_559pm_attendance, get_school_closed_reason, is_emergency_unlocked, set_emergency_unlock, get_all_track_cards, sync_calendar_holidays_to_attendance
 attendance_bp = Blueprint('attendance_bp', __name__)
 def _db():
     from app import get_db
@@ -50,16 +50,17 @@ def attendance_studio():
             apply_official_2027_calendar(conn, sid, request.form.get('preset','PRIMARY_OLEVEL'), uname)
             conn.close(); return redirect(url_for('attendance_bp.attendance_studio', tab='calendar', msg='✅ Kalenda rasmi ya Wizara 2027 imepakiwa!'))
         elif act == 'save_calendar' and _has_crit(conn, sid, urole, uid, 'TERM_CALENDAR'):
+            trk = request.form.get('track','PRIMARY_OLEVEL')
             for tno in (1, 2):
                 op = request.form.get(f't{tno}_open','').strip()
                 ms = request.form.get(f't{tno}_mbs','').strip()
                 me = request.form.get(f't{tno}_mbe','').strip()
                 cl = request.form.get(f't{tno}_close','').strip()
                 hl = request.form.get(f't{tno}_hols','').strip()
-                conn.execute("DELETE FROM school_term_calendar WHERE school_id=? AND term_no=?", (sid, tno))
+                conn.execute("DELETE FROM school_term_calendar WHERE school_id=? AND term_no=? AND COALESCE(track,'PRIMARY_OLEVEL')=?", (sid, tno, trk))
                 if op and cl:
-                    conn.execute("INSERT INTO school_term_calendar (school_id, academic_year, term_no, open_date, mid_break_start, mid_break_end, close_date, holidays_csv, updated_by, updated_at) VALUES (?,?,?,?,?,?,?,?,?,?)", (sid, op[:4], tno, op, ms, me, cl, hl, uname, datetime.now().strftime('%d/%m/%Y %H:%M')))
-            conn.commit(); conn.close(); return redirect(url_for('attendance_bp.attendance_studio', tab='calendar', msg='✅ Kalenda ya muhula imehifadhiwa!'))
+                    conn.execute("INSERT INTO school_term_calendar (school_id, academic_year, term_no, open_date, mid_break_start, mid_break_end, close_date, holidays_csv, updated_by, updated_at) track) VALUES (?,?,?,?,?,?,?,?,?,?,?)", (sid, op[:4], tno, op, ms, me, cl, hl, uname, datetime.now().strftime('%d/%m/%Y %H:%M'), trk))
+            conn.commit(); sync_calendar_holidays_to_attendance(conn, sid); conn.close(); return redirect(url_for('attendance_bp.attendance_studio', tab='calendar', msg='✅ Kalenda ya muhula imehifadhiwa na siku za mapumziko zimewekwa kwenye mahudhurio!'))
         elif act == 'set_holiday':
             sc_t = request.form.get('scope_type','student')
             fl = request.form.get('form_level','')
