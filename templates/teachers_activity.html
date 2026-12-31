@@ -1,5 +1,71 @@
 {% extends "base_layout.html" %}
-{% block title %}Nyaraka za Kitaaluma - {{ school['name'] }}{% endblock %}
+{% block title %}Hub ya Ufundishaji (Daily Teaching Hub) - {{ school['name'] }}{% if active_tab == 'tab6' %}
+<div class="no-print" style="background:linear-gradient(135deg,#1e1b4b,#312e81);color:#fff;padding:14px 18px;border-radius:12px;margin-bottom:12px;display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:10px;">
+<div><h2 style="margin:0;font-size:18px;">📝 STUDIO YA KUANDAA MTIHANI &amp; MARKING SCHEME (AI)</h2><div style="font-size:12px;opacity:.9;margin-top:3px;">Inachukua kutoka Kapu la Vitabu &amp; Mitihani + Mtaala wa TIE kwa uwiano kamili.</div></div>
+<a href="{{ url_for('teachers_activity', tab='tab6', stage='setup') }}" class="nav-btn" style="background:#facc15;color:#0f172a;font-weight:800;">➕ Andaa Mtihani Mpya</a>
+</div>
+{% if exam_stage == 'prompt_check' and active_ai_exam %}
+<div style="background:#ecfdf5;border:2px solid #16a34a;border-radius:14px;padding:18px;margin-bottom:14px;">
+<div style="font-size:11.5px;font-weight:800;color:#15803d;margin-bottom:6px;">{{ active_ai_exam['source_badge'] }}</div>
+<h3 style="margin:0 0 8px;color:#065f46;font-size:17px;">🤖 Ujumbe wa AI: Mtihani Wako Uko Tayari!</h3>
+<p style="font-size:14px;line-height:1.6;color:#0f172a;margin:0 0 14px;">Mtihani wa <strong>{{ active_ai_exam['exam_title'] }} - {{ active_ai_exam['subject_name'] }} ({{ active_ai_exam['form_level'] }})</strong> umetengenezwa ukiwa na jumla ya <strong>Maswali {{ active_ai_questions|length }}</strong>, muundo: <strong>{{ active_ai_exam['exam_format'] }}</strong>, muda: <strong>{{ active_ai_exam['duration_text'] }}</strong>, na jumla ya alama <strong>{{ active_ai_exam['total_marks'] }}</strong>. <br><strong style="color:#1d4ed8;">Je, ukague sasa au tuboreshe tena?</strong></p>
+<div style="display:flex;gap:10px;flex-wrap:wrap;">
+<a href="{{ url_for('teachers_activity', tab='tab6', exam_id=active_ai_exam['id'], stage='review') }}" class="nav-btn" style="background:#15803d;color:#fff;padding:10px 18px;font-size:13.5px;font-weight:800;">🔍 Ndiyo, Nikague Mtihani &amp; Weka Alama</a>
+<a href="{{ url_for('teachers_activity', tab='tab6', exam_id=active_ai_exam['id'], stage='setup') }}" class="nav-btn" style="background:#d97706;color:#fff;padding:10px 18px;font-size:13.5px;font-weight:800;">🔄 Tuboreshe Tena (Rudi Mwanzo)</a>
+</div></div>
+{% elif exam_stage == 'review' and active_ai_exam %}
+<form method="POST" action="/studio_mtihani" style="background:#fff;border:1.5px solid #cbd5e1;border-radius:12px;padding:16px;margin-bottom:14px;">
+<input type="hidden" name="action" value="save_final_ai_exam"><input type="hidden" name="exam_id" value="{{ active_ai_exam['id'] }}">
+<div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:8px;margin-bottom:10px;"><h3 style="margin:0;color:#1e3a8a;">✏️ Kagua Maswali &amp; Weka Mgawanyo wa Alama Kwenye Kila Swali</h3><a href="{{ url_for('teachers_activity', tab='tab6', exam_id=active_ai_exam['id'], stage='setup') }}" class="nav-btn" style="background:#d97706;color:#fff;">🔄 Rudi Kuboresha Tena</a></div>
+{% for qitem in active_ai_questions %}<div style="background:#f8fafc;border:1px solid #cbd5e1;border-radius:9px;padding:10px;margin-bottom:9px;">
+<div style="display:flex;justify-content:space-between;align-items:center;gap:8px;margin-bottom:6px;"><strong style="color:#0f172a;">Swali la {{ qitem['q_no'] }} ({{ qitem['section'] }})</strong><label style="font-weight:800;color:#15803d;font-size:12.5px;">Alama za Swali: <input type="number" name="q_marks_{{ qitem['q_no'] }}" value="{{ qitem['marks'] }}" min="1" max="100" required style="width:72px;padding:4px 7px;border:1.5px solid #16a34a;border-radius:6px;font-weight:800;"></label></div>
+<input type="hidden" name="q_sec_{{ qitem['q_no'] }}" value="{{ qitem['section'] }}"><textarea name="q_text_{{ qitem['q_no'] }}" rows="3" style="width:100%;padding:7px;border:1px solid #cbd5e1;border-radius:6px;font-family:inherit;font-size:13px;">{{ qitem['q_text'] }}</textarea></div>{% endfor %}
+<button type="submit" style="background:#15803d;color:#fff;border:none;padding:11px 20px;border-radius:8px;font-weight:900;font-size:14px;cursor:pointer;">💾 Hifadhi Mtihani &amp; Tengeneza Marking Scheme Yenye Mgawanyo wa Alama</button></form>
+{% elif exam_stage == 'view' and active_ai_exam %}
+<div class="no-print" style="display:flex;gap:8px;flex-wrap:wrap;margin-bottom:10px;"><button type="button" onclick="window.print()" class="nav-btn" style="background:#15803d;color:#fff;font-weight:800;">🖨️ Chapisha Mtihani &amp; Marking Scheme (PDF / Print)</button><a href="{{ url_for('teachers_activity', tab='tab6', exam_id=active_ai_exam['id'], stage='review') }}" class="nav-btn" style="background:#0284c7;color:#fff;">✏️ Hariri Maswali / Alama</a><form method="POST" action="/studio_mtihani" onsubmit="return confirm('Una uhakika unataka kufuta mtihani huu?')" style="display:inline;margin:0;"><input type="hidden" name="action" value="delete_ai_exam"><input type="hidden" name="exam_id" value="{{ active_ai_exam['id'] }}"><button type="submit" class="nav-btn" style="background:#dc2626;color:#fff;padding:5px 11px;font-size:12px;border:none;cursor:pointer;font-weight:800;">🗑️ Futa Mtihani</button></form></div>
+<div class="paper-sheet-portrait">
+<div style="text-align:right;font-weight:bold;font-size:12px;margin-bottom:6px;">Candidate's Assessment Number: ___________________________</div>
+<div style="text-align:center;border-bottom:3px double #000;padding-bottom:8px;margin-bottom:10px;">
+<div style="font-weight:bold;font-size:12.5px;">{{ school['region'] }} | {{ school['district'] }}</div>
+<div style="font-weight:900;font-size:16px;">{{ school['name'] }} ({{ school['reg_number'] }})</div>
+<div style="font-weight:900;font-size:15px;margin-top:3px;">{{ active_ai_exam['exam_title'] }}</div>
+<div style="font-weight:900;font-size:14.5px;margin-top:2px;">{{ active_ai_exam['subject_code'] }} {{ active_ai_exam['subject_name'] }} - {{ active_ai_exam['form_level'] }}</div>
+<div style="display:flex;justify-content:space-between;font-weight:bold;font-size:13px;margin-top:6px;"><span>TIME: {{ active_ai_exam['duration_text'] }}</span><span>{{ active_ai_exam['term_name'] }}</span></div>
+</div>
+<div style="font-size:12px;margin-bottom:8px;line-height:1.45;"><strong>INSTRUCTIONS:</strong> {{ active_ai_exam['instructions_text'] }}</div>
+<table style="width:100%;border-collapse:collapse;font-size:11.5px;margin-bottom:12px;">
+<tr><th colspan="3" style="border:1px solid #000;padding:4px;background:#f8fafc;">FOR EXAMINER'S USE ONLY</th></tr>
+<tr><th style="border:1px solid #000;padding:3px;width:28%;">QUESTION NUMBER</th><th style="border:1px solid #000;padding:3px;width:36%;">SCORE</th><th style="border:1px solid #000;padding:3px;width:36%;">EXAMINER'S INITIAL</th></tr>
+{% for qitem in active_ai_questions %}<tr><td style="border:1px solid #000;padding:2px 6px;text-align:center;font-weight:bold;">{{ qitem['q_no'] }}</td><td style="border:1px solid #000;padding:2px;"></td><td style="border:1px solid #000;padding:2px;"></td></tr>{% endfor %}
+<tr><td style="border:1px solid #000;padding:3px 6px;text-align:center;font-weight:900;">TOTAL ({{ active_ai_exam['total_marks'] }})</td><td style="border:1px solid #000;padding:3px;"></td><td style="border:1px solid #000;padding:3px;"></td></tr></table>
+{% for qitem in active_ai_questions %}<div style="margin-bottom:12px;font-size:13.5px;line-height:1.55;">{% if qitem['section'] %}<div style="font-weight:900;text-decoration:underline;margin:8px 0 4px;">{{ qitem['section'] }}</div>{% endif %}<div style="display:flex;justify-content:space-between;gap:10px;"><div style="white-space:pre-line;"><strong>{{ qitem['q_no'] }}.</strong> {{ qitem['q_text'] }}</div><strong style="white-space:nowrap;">[{{ '%02d'|format(qitem['marks']) }} Marks]</strong></div></div>{% endfor %}
+</div>
+<div class="page-break"></div>
+<div class="paper-sheet-portrait" style="margin-top:16px;">
+<div style="text-align:center;border-bottom:2px solid #000;padding-bottom:8px;margin-bottom:12px;"><div style="font-weight:900;font-size:16px;">MARKING SCHEME - {{ active_ai_exam['exam_title'] }}</div><div style="font-weight:bold;font-size:13px;">{{ active_ai_exam['subject_name'] }} | {{ active_ai_exam['form_level'] }} | TOTAL: {{ active_ai_exam['total_marks'] }} MARKS</div></div>
+<div style="white-space:pre-line;font-size:13px;line-height:1.65;">{{ active_ai_exam['marking_scheme_text'] }}</div></div>
+{% elif exam_stage == 'setup' %}
+<form method="POST" action="/studio_mtihani" style="background:#fff;border:1.5px solid #c7d2fe;border-radius:12px;padding:16px;margin-bottom:14px;display:grid;gap:10px;">
+<input type="hidden" name="action" value="ai_generate_exam_draft">
+<div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(190px,1fr));gap:9px;">
+<div><label style="font-size:12px;font-weight:700;">Aina ya Mtihani (Header)</label><input type="text" name="exam_title" value="{{ active_ai_exam['exam_title'] if active_ai_exam else 'MID-TERM EXAMINATION' }}" required style="width:100%;padding:7px;border:1px solid #cbd5e1;border-radius:6px;"></div>
+<div><label style="font-size:12px;font-weight:700;">Somo</label><select name="subject_id" style="width:100%;padding:7px;border:1px solid #cbd5e1;border-radius:6px;">{% for sb in all_subjects %}<option value="{{ sb['id'] }}" {% if active_ai_exam and active_ai_exam['subject_name']==sb['name'] %}selected{% endif %}>{{ sb['code'] }} - {{ sb['name'] }}</option>{% endfor %}</select></div>
+<div><label style="font-size:12px;font-weight:700;">Kidato / Darasa</label><input type="text" name="form_level" value="{{ active_ai_exam['form_level'] if active_ai_exam else 'Form Two' }}" required style="width:100%;padding:7px;border:1px solid #cbd5e1;border-radius:6px;"></div>
+<div><label style="font-size:12px;font-weight:700;">Muda wa Mtihani</label><input type="text" name="duration_text" value="{{ active_ai_exam['duration_text'] if active_ai_exam else '2:30 Hours' }}" required style="width:100%;padding:7px;border:1px solid #cbd5e1;border-radius:6px;"></div>
+<div><label style="font-size:12px;font-weight:700;">Idadi ya Maswali</label><input type="number" name="num_questions" value="{{ active_ai_questions|length if active_ai_questions else 10 }}" min="1" max="30" required style="width:100%;padding:7px;border:1px solid #cbd5e1;border-radius:6px;"></div>
+<div><label style="font-size:12px;font-weight:700;">Mwaka &amp; Muhula</label><input type="text" name="term_name" value="{{ active_ai_exam['term_name'] if active_ai_exam else 'TERM I - 2027' }}" style="width:100%;padding:7px;border:1px solid #cbd5e1;border-radius:6px;"></div>
+</div>
+<div><label style="font-size:12px;font-weight:700;">Muundo / Aina ya Maswali</label><select name="exam_format" style="width:100%;padding:7px;border:1px solid #cbd5e1;border-radius:6px;"><option>NECTA FTNA / ISESE Form 1-2 (15 + 70 + 15 = 100 Marks, 10 Questions)</option><option>NECTA CSEE / TAHOSA Form 3-4 (16 + 54 + 30 = 100 Marks, 11 Questions)</option><option>Mchanganyiko (Multiple Choice, Matching Items, Short Answers &amp; Essay)</option><option>NECTA Format (Section A Objective, Section B Structured, Section C Essay)</option><option>All Essay Questions (Maswali ya Insha Pekee)</option><option>Calculations &amp; Problem Solving (Mahesabu &amp; Mifano)</option><option>Short Answer &amp; Matching Items (Majibu Mafupi &amp; Kuoanisha)</option></select></div>
+<div><label style="font-size:12px;font-weight:700;">Mada Zinazolengwa (Topics Covered)</label><input type="text" name="topics_text" value="{{ active_ai_exam['topics_text'] if active_ai_exam else '' }}" placeholder="Andika mada (au acha wazi AI ichukue kutoka Kapu &amp; Mtaala wa TIE)" style="width:100%;padding:7px;border:1px solid #cbd5e1;border-radius:6px;"></div>
+<div><label style="font-size:12px;font-weight:700;">Maelekezo ya Karatasi ya Mtihani (Instructions)</label><input type="text" name="instructions_text" value="{{ active_ai_exam['instructions_text'] if active_ai_exam else 'Jibu maswali yote kulingana na maelekezo ya kila sehemu.' }}" style="width:100%;padding:7px;border:1px solid #cbd5e1;border-radius:6px;"></div>
+<div><label style="font-size:12px;font-weight:700;color:#1e3a8a;">🤖 Mwambie AI Jinsi Unavyotaka Mtihani Uwe (Maelekezo Maalum)</label><textarea name="teacher_prompt" rows="3" placeholder="Mfano: Weka maswali 5 ya kuchagua (A-D), swali 1 la kuoanisha (Matching), maswali 3 ya kukokotoa, na swali 1 la insha ya alama 15..." style="width:100%;padding:7px;border:1.5px solid #93c5fd;border-radius:6px;">{{ active_ai_exam['teacher_prompt'] if active_ai_exam else '' }}</textarea></div>
+<button type="submit" style="background:#1d4ed8;color:#fff;border:none;padding:11px;border-radius:8px;font-weight:900;font-size:14px;cursor:pointer;">✨ Tengeneza Mtihani Sasa (AI)</button></form>
+{% endif %}
+<div class="no-print" style="background:#fff;border:1px solid #cbd5e1;border-radius:12px;padding:14px;"><h3 style="margin:0 0 10px;font-size:15px;color:#0f172a;">📂 Mitihani Iliyoandaliwa &amp; Marking Schemes ({{ ai_exams_list|length }})</h3>
+{% for ex in ai_exams_list %}<div style="border:1px solid #e2e8f0;border-radius:8px;padding:9px 12px;margin-bottom:7px;display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:8px;"><div><strong>{{ ex['exam_title'] }} - {{ ex['subject_name'] }} ({{ ex['form_level'] }})</strong><div style="font-size:11.5px;color:#475569;">Muda: {{ ex['duration_text'] }} • Jumla: {{ ex['total_marks'] }} Marks • Hali: {{ ex['status'] }} • {{ ex['created_at'] }}</div></div><div style="display:flex;gap:6px;"><a href="{{ url_for('teachers_activity', tab='tab6', exam_id=ex['id'], stage='view' if ex['status']=='SAVED' else 'review') }}" class="nav-btn" style="background:#15803d;color:#fff;padding:5px 10px;font-size:12px;">📄 Fungua &amp; Chapisha</a><form method="POST" action="/studio_mtihani" onsubmit="return confirm('Una uhakika unataka kufuta mtihani huu?')" style="margin:0;"><input type="hidden" name="action" value="delete_ai_exam"><input type="hidden" name="exam_id" value="{{ ex['id'] }}"><button type="submit" class="nav-btn" style="background:#dc2626;color:#fff;padding:5px 10px;font-size:12px;border:none;cursor:pointer;">🗑️ Futa</button></form></div></div>{% else %}<p style="font-size:12.5px;color:#64748b;margin:0;">Bado hujaandaa mtihani wowote kwenye Studio hii.</p>{% endfor %}
+</div>
+{% endif %}
+{% endblock %}
 {% block extra_css %}
 <style>
         body { margin: 0; padding: 14px; background: #f1f5f9; font-family: 'Segoe UI', Tahoma, sans-serif; color: #0f172a; }
@@ -75,7 +141,7 @@
 
 		}
 		@page :first {
-		counter-reset: page 0;
+		counter-reset: page 1;
 		@bottom-left { content: none; }
 		@bottom-right { content: none; }
             }
@@ -106,6 +172,13 @@
 <style>@page{size:A4 landscape;margin:8mm;}table{width:100%;border-collapse:collapse;font-size:10px;text-align:center;}th,td{border:1px solid #334155;padding:4px;}'+st+'</style>
 {% endblock %}
 {% block content %}
+<details class="no-print" style="background:#f0f9ff;border:1.5px solid #0284c7;border-radius:10px;padding:9px 14px;margin-bottom:10px;">
+<summary style="cursor:pointer;font-weight:800;color:#0369a1;font-size:13px;">📚 Rejea za Vitabu ({{ vault_books|length }}) &amp; 📝 Benki ya Mitihani ({{ vault_exams|length }}) - Kutoka Kapu la Taaluma (Bofya Kufungua)</summary>
+<div style="display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-top:8px;font-size:12px;">
+<div style="background:#fff;padding:8px;border-radius:7px;border:1px solid #bbf7d0;"><strong style="color:#15803d;">📕 Vitabu vya Rejea (Scheme &amp; Lesson Plan):</strong>{% for b in vault_books[:8] %}<div style="margin-top:4px;"><a href="{{ b['file_path'] }}" target="_blank" style="color:#0f172a;text-decoration:none;font-weight:600;">• {{ b['title'] }} ({{ b['form_level'] }} - {{ b['subject_name'] }}) ↗</a></div>{% else %}<div style="color:#64748b;margin-top:4px;">Hakuna kitabu bado.</div>{% endfor %}</div>
+<div style="background:#fff;padding:8px;border-radius:7px;border:1px solid #bfdbfe;"><strong style="color:#1d4ed8;">📝 Mitihani ya Tathmini (Assessment &amp; Past Papers):</strong>{% for m in vault_exams[:8] %}<div style="margin-top:4px;"><a href="{{ m['file_path'] }}" target="_blank" style="color:#0f172a;text-decoration:none;font-weight:600;">• {{ m['title'] }} ({{ m['form_level'] }} - {{ m['subject_name'] }}) ↗</a></div>{% else %}<div style="color:#64748b;margin-top:4px;">Hakuna mtihani bado.</div>{% endfor %}</div>
+</div><div style="margin-top:7px;"><a href="/vitabu_mitihani" style="background:#0284c7;color:#fff;padding:4px 10px;border-radius:6px;font-size:11.5px;font-weight:700;text-decoration:none;">➕ Pakia Kitabu au Mtihani Mpya</a></div>
+</details>
 
     {% if msg %}
         {% if msg.startswith('RED_ERR|') %}
@@ -196,7 +269,7 @@
         <a href="{{ url_for('teachers_activity', tab='tab3') }}" class="nav-btn {% if active_tab == 'tab3' %}active{% endif %}">3. Class Journal</a>
         <a href="{{ url_for('teachers_activity', tab='tab4') }}" class="nav-btn {% if active_tab == 'tab4' %}active{% endif %}">4. Subject Log Book</a>
         <a href="{{ url_for('teachers_activity', tab='tab5') }}" class="nav-btn {% if active_tab == 'tab5' %}active{% endif %}">5. TIN Studio (75% TIE)</a>
-        <a href="{{ url_for('dashboard') }}" class="nav-btn" style="background:#dc2626; border-color:#dc2626; color:white;">⬅️ Dashboard</a>
+        <a href="/studio_mtihani" class="nav-btn {% if active_tab == 'tab6' %}active{% endif %}">📝 Studio ya Kuandaa Mtihani</a>
 		        <div class="no-print" style="margin-left:auto; display:flex; align-items:center; gap:5px; background:#f1f5f9; padding:4px 8px; border-radius:8px; border:1px solid #cbd5e1; font-size:11.5px;">
             <span style="font-weight:bold; color:#334155;">🖨️ Print:</span>
             <select id="customPrintSize" style="border:1px solid #94a3b8; border-radius:5px; padding:3px 6px; font-weight:bold; font-size:11px;">
@@ -1725,6 +1798,59 @@ document.addEventListener('DOMContentLoaded', function() {
 <h4 style="margin:14px 0 6px;padding:6px 10px;background:#f1f5f9;border-left:4px solid #0f766e;font-size:13px;page-break-after:avoid;">{{ 'C. MASWALI YA MAZOEZI YA NECTA (MASWALI 10+ - KIDATO CHA 2 NA 4)' if tin_sw else 'C. NECTA PRACTICE QUESTIONS (10+ QUESTIONS - FORM 2 and FORM 4)' }}</h4><div style="white-space:pre-wrap;font-size:12.5px;line-height:1.68;margin-bottom:14px;padding:0 4px;">{{ active_tin['questions_block'] }}</div>
 <h4 style="margin:14px 0 6px;padding:6px 10px;background:#f1f5f9;border-left:4px solid #0f766e;font-size:13px;page-break-after:avoid;">{{ 'D. MWONGOZO KAMILI WA MAJIBU NA USAHIHISHAJI (MARKING SCHEME)' if tin_sw else 'D. COMPLETE STEP-BY-STEP MARKING SCHEME and ANSWERS' }}</h4><div style="white-space:pre-wrap;font-size:12px;line-height:1.45;">{{ active_tin['answers_block'] }}</div></div></div>
 {% endif %}{% endif %}
+{% if active_tab == 'tab6' %}
+<div class="no-print" style="background:linear-gradient(135deg,#1e1b4b,#312e81);color:#fff;padding:14px 18px;border-radius:12px;margin-bottom:12px;display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:10px;">
+<div><h2 style="margin:0;font-size:18px;">📝 STUDIO YA KUANDAA MTIHANI &amp; MARKING SCHEME (AI)</h2><div style="font-size:12px;opacity:.9;margin-top:3px;">Inachukua kutoka Kapu la Vitabu &amp; Mitihani + Mtaala wa TIE kwa uwiano kamili.</div></div>
+<a href="{{ url_for('teachers_activity', tab='tab6', stage='setup') }}" class="nav-btn" style="background:#facc15;color:#0f172a;font-weight:800;">➕ Andaa Mtihani Mpya</a>
+</div>
+{% if exam_stage == 'prompt_check' and active_ai_exam %}
+<div style="background:#ecfdf5;border:2px solid #16a34a;border-radius:14px;padding:18px;margin-bottom:14px;">
+<div style="font-size:11.5px;font-weight:800;color:#15803d;margin-bottom:6px;">{{ active_ai_exam['source_badge'] }}</div>
+<h3 style="margin:0 0 8px;color:#065f46;font-size:17px;">🤖 Ujumbe wa AI: Mtihani Wako Uko Tayari!</h3>
+<p style="font-size:14px;line-height:1.6;color:#0f172a;margin:0 0 14px;">Mtihani wa <strong>{{ active_ai_exam['exam_title'] }} - {{ active_ai_exam['subject_name'] }} ({{ active_ai_exam['form_level'] }})</strong> umetengenezwa ukiwa na jumla ya <strong>Maswali {{ active_ai_questions|length }}</strong>, muundo: <strong>{{ active_ai_exam['exam_format'] }}</strong>, muda: <strong>{{ active_ai_exam['duration_text'] }}</strong>, na jumla ya alama <strong>{{ active_ai_exam['total_marks'] }}</strong>. <br><strong style="color:#1d4ed8;">Je, ukague sasa au tuboreshe tena?</strong></p>
+<div style="display:flex;gap:10px;flex-wrap:wrap;">
+<a href="{{ url_for('teachers_activity', tab='tab6', exam_id=active_ai_exam['id'], stage='review') }}" class="nav-btn" style="background:#15803d;color:#fff;padding:10px 18px;font-size:13.5px;font-weight:800;">🔍 Ndiyo, Nikague Mtihani &amp; Weka Alama</a>
+<a href="{{ url_for('teachers_activity', tab='tab6', exam_id=active_ai_exam['id'], stage='setup') }}" class="nav-btn" style="background:#d97706;color:#fff;padding:10px 18px;font-size:13.5px;font-weight:800;">🔄 Tuboreshe Tena (Rudi Mwanzo)</a>
+</div></div>
+{% elif exam_stage == 'review' and active_ai_exam %}
+<form method="POST" action="/studio_mtihani" style="background:#fff;border:1.5px solid #cbd5e1;border-radius:12px;padding:16px;margin-bottom:14px;">
+<input type="hidden" name="action" value="save_final_ai_exam"><input type="hidden" name="exam_id" value="{{ active_ai_exam['id'] }}">
+<div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:8px;margin-bottom:10px;"><h3 style="margin:0;color:#1e3a8a;">✏️ Kagua Maswali &amp; Weka Mgawanyo wa Alama Kwenye Kila Swali</h3><a href="{{ url_for('teachers_activity', tab='tab6', exam_id=active_ai_exam['id'], stage='setup') }}" class="nav-btn" style="background:#d97706;color:#fff;">🔄 Rudi Kuboresha Tena</a></div>
+{% for qitem in active_ai_questions %}<div style="background:#f8fafc;border:1px solid #cbd5e1;border-radius:9px;padding:10px;margin-bottom:9px;">
+<div style="display:flex;justify-content:space-between;align-items:center;gap:8px;margin-bottom:6px;"><strong style="color:#0f172a;">Swali la {{ qitem['q_no'] }} ({{ qitem['section'] }})</strong><label style="font-weight:800;color:#15803d;font-size:12.5px;">Alama za Swali: <input type="number" name="q_marks_{{ qitem['q_no'] }}" value="{{ qitem['marks'] }}" min="1" max="100" required style="width:72px;padding:4px 7px;border:1.5px solid #16a34a;border-radius:6px;font-weight:800;"></label></div>
+<input type="hidden" name="q_sec_{{ qitem['q_no'] }}" value="{{ qitem['section'] }}"><textarea name="q_text_{{ qitem['q_no'] }}" rows="3" style="width:100%;padding:7px;border:1px solid #cbd5e1;border-radius:6px;font-family:inherit;font-size:13px;">{{ qitem['q_text'] }}</textarea></div>{% endfor %}
+<button type="submit" style="background:#15803d;color:#fff;border:none;padding:11px 20px;border-radius:8px;font-weight:900;font-size:14px;cursor:pointer;">💾 Hifadhi Mtihani &amp; Tengeneza Marking Scheme Yenye Mgawanyo wa Alama</button></form>
+{% elif exam_stage == 'view' and active_ai_exam %}
+<div class="no-print" style="display:flex;gap:8px;flex-wrap:wrap;margin-bottom:10px;"><button type="button" onclick="window.print()" class="nav-btn" style="background:#15803d;color:#fff;font-weight:800;">🖨️ Chapisha Mtihani &amp; Marking Scheme (PDF / Print)</button><a href="{{ url_for('teachers_activity', tab='tab6', exam_id=active_ai_exam['id'], stage='review') }}" class="nav-btn" style="background:#0284c7;color:#fff;">✏️ Hariri Maswali / Alama</a></div>
+<div class="paper-sheet-portrait">
+<div style="text-align:center;border-bottom:2px solid #000;padding-bottom:8px;margin-bottom:12px;"><div style="font-weight:bold;font-size:13px;">{{ school['region'] }} | {{ school['district'] }}</div><div style="font-weight:900;font-size:16px;">{{ school['name'] }} ({{ school['reg_number'] }})</div><div style="font-weight:900;font-size:15px;margin-top:3px;">{{ active_ai_exam['exam_title'] }} - {{ active_ai_exam['academic_year'] }} ({{ active_ai_exam['term_name'] }})</div><div style="display:flex;justify-content:space-between;font-weight:bold;font-size:13px;margin-top:6px;"><span>SUBJECT: {{ active_ai_exam['subject_name'] }}</span><span>CLASS: {{ active_ai_exam['form_level'] }}</span><span>TIME: {{ active_ai_exam['duration_text'] }}</span><span>TOTAL: {{ active_ai_exam['total_marks'] }} MARKS</span></div><div style="text-align:left;font-size:12px;margin-top:6px;font-style:italic;">INSTRUCTIONS: {{ active_ai_exam['instructions_text'] }}</div></div>
+{% for qitem in active_ai_questions %}<div style="margin-bottom:12px;font-size:13.5px;line-height:1.55;">{% if qitem['section'] %}<div style="font-weight:900;text-decoration:underline;margin:8px 0 4px;">{{ qitem['section'] }}</div>{% endif %}<div style="display:flex;justify-content:space-between;gap:10px;"><div style="white-space:pre-line;"><strong>{{ qitem['q_no'] }}.</strong> {{ qitem['q_text'] }}</div><strong style="white-space:nowrap;">[{{ '%02d'|format(qitem['marks']) }} Marks]</strong></div></div>{% endfor %}
+</div>
+<div class="page-break"></div>
+<div class="paper-sheet-portrait" style="margin-top:16px;">
+<div style="text-align:center;border-bottom:2px solid #000;padding-bottom:8px;margin-bottom:12px;"><div style="font-weight:900;font-size:16px;">MARKING SCHEME - {{ active_ai_exam['exam_title'] }}</div><div style="font-weight:bold;font-size:13px;">{{ active_ai_exam['subject_name'] }} | {{ active_ai_exam['form_level'] }} | TOTAL: {{ active_ai_exam['total_marks'] }} MARKS</div></div>
+<div style="white-space:pre-line;font-size:13px;line-height:1.65;">{{ active_ai_exam['marking_scheme_text'] }}</div></div>
+{% else %}
+<form method="POST" action="/studio_mtihani" style="background:#fff;border:1.5px solid #c7d2fe;border-radius:12px;padding:16px;margin-bottom:14px;display:grid;gap:10px;">
+<input type="hidden" name="action" value="ai_generate_exam_draft">
+<div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(190px,1fr));gap:9px;">
+<div><label style="font-size:12px;font-weight:700;">Aina ya Mtihani (Header)</label><input type="text" name="exam_title" value="{{ active_ai_exam['exam_title'] if active_ai_exam else 'MID-TERM EXAMINATION' }}" required style="width:100%;padding:7px;border:1px solid #cbd5e1;border-radius:6px;"></div>
+<div><label style="font-size:12px;font-weight:700;">Somo</label><select name="subject_id" style="width:100%;padding:7px;border:1px solid #cbd5e1;border-radius:6px;">{% for sb in all_subjects %}<option value="{{ sb['id'] }}" {% if active_ai_exam and active_ai_exam['subject_name']==sb['name'] %}selected{% endif %}>{{ sb['code'] }} - {{ sb['name'] }}</option>{% endfor %}</select></div>
+<div><label style="font-size:12px;font-weight:700;">Kidato / Darasa</label><input type="text" name="form_level" value="{{ active_ai_exam['form_level'] if active_ai_exam else 'Form Two' }}" required style="width:100%;padding:7px;border:1px solid #cbd5e1;border-radius:6px;"></div>
+<div><label style="font-size:12px;font-weight:700;">Muda wa Mtihani</label><input type="text" name="duration_text" value="{{ active_ai_exam['duration_text'] if active_ai_exam else '2:30 Hours' }}" required style="width:100%;padding:7px;border:1px solid #cbd5e1;border-radius:6px;"></div>
+<div><label style="font-size:12px;font-weight:700;">Idadi ya Maswali</label><input type="number" name="num_questions" value="{{ active_ai_questions|length if active_ai_questions else 10 }}" min="1" max="30" required style="width:100%;padding:7px;border:1px solid #cbd5e1;border-radius:6px;"></div>
+<div><label style="font-size:12px;font-weight:700;">Mwaka &amp; Muhula</label><input type="text" name="term_name" value="{{ active_ai_exam['term_name'] if active_ai_exam else 'TERM I - 2027' }}" style="width:100%;padding:7px;border:1px solid #cbd5e1;border-radius:6px;"></div>
+</div>
+<div><label style="font-size:12px;font-weight:700;">Muundo / Aina ya Maswali</label><select name="exam_format" style="width:100%;padding:7px;border:1px solid #cbd5e1;border-radius:6px;"><option>Mchanganyiko (Multiple Choice, Matching Items, Short Answers &amp; Essay)</option><option>NECTA Format (Section A Objective, Section B Structured, Section C Essay)</option><option>All Essay Questions (Maswali ya Insha Pekee)</option><option>Calculations &amp; Problem Solving (Mahesabu &amp; Mifano)</option><option>Short Answer &amp; Matching Items (Majibu Mafupi &amp; Kuoanisha)</option></select></div>
+<div><label style="font-size:12px;font-weight:700;">Mada Zinazolengwa (Topics Covered)</label><input type="text" name="topics_text" value="{{ active_ai_exam['topics_text'] if active_ai_exam else '' }}" placeholder="Andika mada (au acha wazi AI ichukue kutoka Kapu &amp; Mtaala wa TIE)" style="width:100%;padding:7px;border:1px solid #cbd5e1;border-radius:6px;"></div>
+<div><label style="font-size:12px;font-weight:700;">Maelekezo ya Karatasi ya Mtihani (Instructions)</label><input type="text" name="instructions_text" value="{{ active_ai_exam['instructions_text'] if active_ai_exam else 'Jibu maswali yote kulingana na maelekezo ya kila sehemu.' }}" style="width:100%;padding:7px;border:1px solid #cbd5e1;border-radius:6px;"></div>
+<div><label style="font-size:12px;font-weight:700;color:#1e3a8a;">🤖 Mwambie AI Jinsi Unavyotaka Mtihani Uwe (Maelekezo Maalum)</label><textarea name="teacher_prompt" rows="3" placeholder="Mfano: Weka maswali 5 ya kuchagua (A-D), swali 1 la kuoanisha (Matching), maswali 3 ya kukokotoa, na swali 1 la insha ya alama 15..." style="width:100%;padding:7px;border:1.5px solid #93c5fd;border-radius:6px;">{{ active_ai_exam['teacher_prompt'] if active_ai_exam else '' }}</textarea></div>
+<button type="submit" style="background:#1d4ed8;color:#fff;border:none;padding:11px;border-radius:8px;font-weight:900;font-size:14px;cursor:pointer;">✨ Tengeneza Mtihani Sasa (AI)</button></form>
+{% endif %}
+<div class="no-print" style="background:#fff;border:1px solid #cbd5e1;border-radius:12px;padding:14px;"><h3 style="margin:0 0 10px;font-size:15px;color:#0f172a;">📂 Mitihani Iliyoandaliwa &amp; Marking Schemes ({{ ai_exams_list|length }})</h3>
+{% for ex in ai_exams_list %}<div style="border:1px solid #e2e8f0;border-radius:8px;padding:9px 12px;margin-bottom:7px;display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:8px;"><div><strong>{{ ex['exam_title'] }} - {{ ex['subject_name'] }} ({{ ex['form_level'] }})</strong><div style="font-size:11.5px;color:#475569;">Muda: {{ ex['duration_text'] }} • Jumla: {{ ex['total_marks'] }} Marks • Hali: {{ ex['status'] }} • {{ ex['created_at'] }}</div></div><div style="display:flex;gap:6px;"><a href="{{ url_for('teachers_activity', tab='tab6', exam_id=ex['id'], stage='view' if ex['status']=='SAVED' else 'review') }}" class="nav-btn" style="background:#15803d;color:#fff;padding:5px 10px;font-size:12px;">📄 Fungua &amp; Chapisha</a></div></div>{% else %}<p style="font-size:12.5px;color:#64748b;margin:0;">Bado hujaandaa mtihani wowote kwenye Studio hii.</p>{% endfor %}
+</div>
+{% endif %}
 <script src="{{ url_for('static', filename='english_polisher.js') }}"></script>
 
 <script>function filterTA(){var d=document.getElementById('taDocF').value,tc=document.getElementById('taTchF').value,sb=document.getElementById('taSubF').value,fr=document.getElementById('taFrmF').value,tb=document.querySelector('#lsubPane5 table');tb.querySelectorAll('tbody tr').forEach(function(r){var ok=(tc==='ALL'?true:r.dataset.tch===tc)&&(sb==='ALL'?true:r.dataset.subs.split('|').includes(sb))&&(fr==='ALL'?true:r.dataset.forms.split('|').includes(fr));r.style.display=ok?'':'none';});var mp={sc:[2,3,4,5],lp:[6,7,8,9,10,11],cj:[12,13,14,15],lb:[16,17,18]},gm={sc:2,lp:3,cj:4,lb:5},r0=tb.rows[0].cells;for(var k in gm)r0[gm[k]].style.display=(d==='ALL'?true:d===k)?'':'none';for(var i=1;i<tb.rows.length;i++){var cs=tb.rows[i].cells,of=(i===1?2:0);for(var j=2-of;j<cs.length;j++){var ci=j+of;cs[j].style.display=(d==='ALL'?true:mp[d].includes(ci))?'':'none';}}}function printTA(col){var h=document.querySelector('#lsubPane5 table').outerHTML,st=col?'*{-webkit-print-color-adjust:exact!important;print-color-adjust:exact!important;}':'*{background:#fff!important;color:#000!important;border-color:#000!important;}',w=window.open('','_blank');w.document.write('<html><head><style>@page{size:A4 landscape;margin:8mm;}table{width:100%;border-collapse:collapse;font-size:10px;text-align:center;}th,td{border:1px solid #334155;padding:4px;}'+st+'</style></head><body><h3 style=text-align:center>{{ school["name"] }} - UCHAMBUZI WA UTENDAJI WA WALIMU</h3>'+h+'</body></html>');w.document.close();w.print();}</script>

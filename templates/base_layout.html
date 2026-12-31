@@ -12,7 +12,7 @@
 
         * { box-sizing: border-box; font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif; }
 
-        body { margin: 0; background-color: #f4f5f7; color: #333; padding-top: 56px; padding-bottom: 36px; }
+        body { margin: 0; background: radial-gradient(circle at 8% 35%,rgba(255,255,255,.96) 0 38px,transparent 62px),radial-gradient(circle at 16% 24%,rgba(255,255,255,.94) 0 48px,transparent 74px),radial-gradient(circle at 26% 38%,rgba(255,255,255,.9) 0 36px,transparent 58px),radial-gradient(circle at 52% 22%,rgba(255,255,255,.95) 0 54px,transparent 82px),radial-gradient(circle at 62% 36%,rgba(255,255,255,.92) 0 42px,transparent 66px),radial-gradient(circle at 84% 25%,rgba(255,255,255,.95) 0 50px,transparent 78px),radial-gradient(circle at 93% 38%,rgba(255,255,255,.9) 0 36px,transparent 58px),linear-gradient(180deg,#38bdf8 0%,#7dd3fc 52%,#e0f2fe 100%) fixed !important; color: #333; padding-top: 56px; padding-bottom: 36px; }
 
 
 
@@ -228,7 +228,7 @@
 
         /* 3. ENEO KUU LA MAUDHUI (MAIN CONTENT) */
 
-        .main-content { margin-left: 235px; padding: 18px 22px; transition: margin-left 0.25s ease; }
+        .main-content { margin-left: 235px; padding: 0 14px 16px 14px; transition: margin-left 0.25s ease; }
 
         .main-content.expanded { margin-left: 0; }
 
@@ -254,7 +254,10 @@
 
     .sidebar,.burger-btn{display:none!important;}.main-content{margin:64px 8px 16px 8px!important;border:2.5px solid #1e3a8a!important;border-radius:12px!important;box-shadow:0 6px 20px rgba(30,58,138,0.16)!important;background:rgba(255,255,255,0.78)!important;padding:10px 12px!important;}body{background:linear-gradient(135deg,#f0f9ff 0%,#e0f2fe 65%,#dcfce7 100%)!important;color:#0f172a!important;}.top-navbar{background:linear-gradient(90deg,#16a34a 0%,#22c55e 42%,#bae6fd 100%)!important;border-bottom:2px solid #15803d!important;}.brand-logo{color:#fff!important;}.eu-grid{display:grid;grid-template-columns:repeat(8,1fr);gap:6px;margin-bottom:10px;}@media(max-width:768px){.eu-grid{grid-template-columns:repeat(4,1fr);gap:5px;}.main-content{padding:10px!important;}table{display:block;overflow-x:auto;max-width:100%;}}.eu-card{background:linear-gradient(135deg,#e0f2fe 0%,#bae6fd 100%);border:1.5px solid #38bdf8;border-radius:8px;padding:5px 4px;text-align:center;text-decoration:none;color:#0f172a;display:flex;flex-direction:column;align-items:center;justify-content:center;}.eu-ico{width:24px;height:24px;border-radius:50%;background:linear-gradient(135deg,#16a34a 0%,#0284c7 100%);color:#fff;font-size:11px;display:flex;align-items:center;justify-content:center;margin-bottom:3px;}.eu-lbl{font-size:9.5px;font-weight:700;line-height:1.15;}
 
-    </style>
+    
+html, body { background: radial-gradient(ellipse 95px 52px at 10% 18%,rgba(255,255,255,.98) 45%,rgba(255,255,255,.55) 72%,transparent 100%),radial-gradient(ellipse 130px 65px at 22% 14%,rgba(255,255,255,.96) 50%,rgba(255,255,255,.45) 75%,transparent 100%),radial-gradient(ellipse 110px 55px at 34% 20%,rgba(255,255,255,.92) 45%,transparent 100%),radial-gradient(ellipse 145px 70px at 56% 15%,rgba(255,255,255,.97) 50%,rgba(255,255,255,.5) 75%,transparent 100%),radial-gradient(ellipse 105px 50px at 68% 21%,rgba(255,255,255,.92) 45%,transparent 100%),radial-gradient(ellipse 135px 68px at 86% 16%,rgba(255,255,255,.97) 50%,rgba(255,255,255,.45) 75%,transparent 100%),linear-gradient(180deg,#0284c7 0%,#38bdf8 32%,#bae6fd 70%,#f0f9ff 100%) fixed !important; padding-top: 0 !important; margin-top: 0 !important; }
+.main-content { margin-top: 56px !important; padding-top: 0 !important; background: transparent !important; }
+</style>
 
     {% block extra_css %}{% endblock %}
 
@@ -274,7 +277,7 @@
 
             <span class="brand-logo">🎓 TSMS-K2026</span>
 
-            <a href="/dashboard" style="background:#15803d;color:#fff;padding:5px 11px;border-radius:999px;font-size:11.5px;font-weight:bold;text-decoration:none;">🏠 DASHBOARD</a><a href="/attendance" style="background:#0f766e;color:#fff;padding:5px 11px;border-radius:999px;font-size:11.5px;font-weight:bold;text-decoration:none;">📅 MAHUDHURIO &amp; MUHULA</a>{% if request.path == "/dashboard" %}<button type="button" id="pwaInstallBtn" onclick="installTsmsApp()" style="background:#1e3a8a;color:#fff;border:1.5px solid #fff;padding:4px 10px;border-radius:999px;font-size:11px;font-weight:bold;cursor:pointer;">📲 Pakia App</button>{% endif %}</div><div style="display:inline-flex; gap:5px; align-items:center; background:#1e293b; padding:4px 8px; border-radius:5px; border:1px solid #475569; margin-right:8px;">
+            <a href="/dashboard" style="background:#15803d;color:#fff;padding:5px 11px;border-radius:999px;font-size:11.5px;font-weight:bold;text-decoration:none;">🏠 DASHBOARD</a><span style="background:#0f172a;border:1px solid #38bdf8;color:#f8fafc;padding:4px 11px;border-radius:999px;font-size:11.5px;font-weight:700;display:inline-flex;align-items:center;gap:6px;"><span id="hdrLiveDate">📅 ...</span> • ⏰ <span id="hdrLiveClock">00:00:00</span></span>{% if request.path == "/dashboard" %}<button type="button" id="pwaInstallBtn" onclick="installTsmsApp()" style="background:#1e3a8a;color:#fff;border:1.5px solid #fff;padding:4px 10px;border-radius:999px;font-size:11px;font-weight:bold;cursor:pointer;">📲 Pakia App</button>{% endif %}</div><div style="display:inline-flex; gap:5px; align-items:center; background:#1e293b; padding:4px 8px; border-radius:5px; border:1px solid #475569; margin-right:8px;">
 
             <span id="sis-off-pill" style="background:#16a34a;color:#fff;padding:2px 8px;border-radius:999px;font-size:10.5px;font-weight:bold;cursor:pointer;">🟢 Online</span> <span style="font-size:11px;color:#0f172a;">🌐</span>
 
@@ -300,7 +303,7 @@
 
             <button type="button" class="profile-trigger" onclick="toggleProfileMenu()">
 
-                <div class="avatar-circle">{{ session['full_name'][:1] if session.get('full_name') else 'U' }}</div>
+                <div class="avatar-circle">{% if session.get('user_photo') %}<img src="{{ session['user_photo'] }}" style="width:100%;height:100%;border-radius:50%;object-fit:cover;">{% else %}{{ session['full_name'][:1] if session.get('full_name') else 'U' }}{% endif %}</div>
 
                 <span>{{ school['reg_number'] }} ▼</span>
 
@@ -834,6 +837,7 @@ window.addEventListener('pageshow', function(event) {
 
 <script>window.addEventListener('beforeinstallprompt',e=>{e.preventDefault();window._sisDP=e;});function installTsmsApp(){if(window._sisDP){window._sisDP.prompt();window._sisDP.userChoice.then(()=>{window._sisDP=null;});}else{alert('Kusakinisha TSMS1 App kwenye Simu au Laptop:\n\n1. Chrome / Edge: Bofya nukta 3 juu kulia (⋮) kisha chagua "Pakia App" au "Add to Home screen".\n2. iPhone (Safari): Bofya alama ya Share (⬆️) chini kisha chagua "Add to Home Screen".');}}</script>
 
+<script>function runHdrClock(){var n=new Date(),sk=['Jumapili','Jumatatu','Jumanne','Jumatano','Alhamisi','Ijumaa','Jumamosi'],mz=['Januari','Februari','Machi','Aprili','Mei','Juni','Julai','Agosti','Septemba','Oktoba','Novemba','Desemba'],d=document.getElementById('hdrLiveDate'),c=document.getElementById('hdrLiveClock'),g=document.getElementById('timeGreetingPill'),h=n.getHours();if(d)d.textContent='📅 '+sk[n.getDay()]+', '+n.getDate()+' '+mz[n.getMonth()]+' '+n.getFullYear();if(c)c.textContent=String(h).padStart(2,'0')+':'+String(n.getMinutes()).padStart(2,'0')+':'+String(n.getSeconds()).padStart(2,'0');if(g)g.textContent=(h<12?'☀️ HABARI YA ASUBUHI':(h<16?'🌤️ HABARI YA MCHANA':(h<19?'🌇 HABARI YA JIONI':'🌙 HABARI YA USIKU')));}runHdrClock();setInterval(runHdrClock,1000);</script>
 </body>   
 
 
