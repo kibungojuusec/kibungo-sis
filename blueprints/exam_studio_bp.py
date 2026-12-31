@@ -30,7 +30,7 @@ def studio_mtihani():
     sid = session.get('school_id') or 1
     uid = session.get('user_id')
     uname = session.get('full_name') or session.get('username') or 'Mwalimu'
-    conn = sqlite3.connect(DB_PATH); conn.row_factory = sqlite3.Row
+    from app import get_db; conn = get_db()
     ensure_exam_studio_table(conn)
     can_create, is_acad, allowed_subjects, allowed_forms = _exam_studio_access(conn, sid, uid)
     msg = request.args.get('msg', '')

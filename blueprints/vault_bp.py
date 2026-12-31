@@ -11,7 +11,7 @@ def vitabu_mitihani():
     sid = session.get('school_id') or 1
     uname = session.get('full_name') or session.get('username') or 'Mtumiaji'
     urole = str(session.get('role') or '').upper()
-    conn = sqlite3.connect(DB_PATH); conn.row_factory = sqlite3.Row
+    from app import get_db; conn = get_db()
     conn.execute("CREATE TABLE IF NOT EXISTS academic_vault (id INTEGER PRIMARY KEY AUTOINCREMENT, school_id INTEGER, category TEXT, title TEXT, form_level TEXT, subject_name TEXT, exam_year TEXT, file_path TEXT, uploaded_by TEXT, uploaded_at TEXT)")
     msg = request.args.get('msg', '')
     sec = request.args.get('sec', 'ALL')
