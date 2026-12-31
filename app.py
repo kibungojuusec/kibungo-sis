@@ -3210,7 +3210,7 @@ def users_admin():
             if rn:
                 conn.execute("DELETE FROM role_permissions WHERE school_id=? AND role_name=?", (sid, rn))
                 for pk in (pms or ['BASIC_ACCESS']):
-                    conn.execute("INSERT OR REPLACE INTO role_permissions (school_id, role_name, perm_key, is_allowed) VALUES (?,?,?,1)", (sid, rn, pk))
+                    conn.execute("DELETE FROM role_permissions WHERE school_id=? AND role_name=? AND perm_key=?", (sid, rn, pk)); conn.execute("INSERT INTO role_permissions (school_id, role_name, perm_key, is_allowed) VALUES (?,?,?,1)", (sid, rn, pk))
                 conn.commit()
                 msg = f"✅ Cheo kipya ({rn}) na vigezo vyake vimehifadhiwa!"
         elif act == 'delete_custom_role':
