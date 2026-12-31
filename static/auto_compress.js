@@ -1,0 +1,1 @@
+document.addEventListener('submit',function(e){var f=e.target;if(f&&f.querySelector('input[type=file]')){var btn=f.querySelector('button[type=submit]');if(btn&&f.querySelector('input[type=file]').files.length){btn.dataset.orig=btn.innerText;btn.innerText='⏳ Inabana & Kupakia Faili...';}}});

@@ -24,7 +24,7 @@ def vitabu_mitihani():
                 v_dir = os.path.join(BASE_DIR, 'static', 'uploads', 'academic_vault')
                 os.makedirs(v_dir, exist_ok=True)
                 fn = f"vault_{sid}_{int(datetime.now().timestamp())}_{secure_filename(f_doc.filename)}"
-                f_doc.save(os.path.join(v_dir, fn))
+                from file_compressor import compress_and_save_upload; compress_and_save_upload(f_doc, os.path.join(v_dir, fn))
                 conn.execute("INSERT INTO academic_vault (school_id, category, title, form_level, subject_name, exam_year, file_path, uploaded_by, uploaded_at) VALUES (?,?,?,?,?,?,?,?,DATE('now'))", (sid, cat, request.form.get('title','').strip().upper(), request.form.get('form_level','Form One'), request.form.get('subject_name','').strip().upper(), request.form.get('exam_year',str(datetime.now().year)), f"/static/uploads/academic_vault/{fn}", f"{uname} ({urole})"))
                 conn.commit()
                 msg = '✅ Kitabu kimepakiwa kwenye eneo la Vitabu!' if cat=='KITABU' else '✅ Mtihani umepakiwa kwenye eneo la Mitihani!'
