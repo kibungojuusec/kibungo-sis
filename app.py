@@ -166,7 +166,21 @@ class PgConnWrapper:
         s = re.sub(r'ALTER\s+TABLE\s+(\w+)\s+ADD\s+COLUMN\s+(?!IF\s+NOT\s+EXISTS)', r'ALTER TABLE \1 ADD COLUMN IF NOT EXISTS ', s, flags=re.IGNORECASE)
         s = re.sub(r"DATE\(\s*'now'\s*\)", "CURRENT_DATE", s, flags=re.IGNORECASE)
         s = re.sub(r"DATETIME\(\s*'now'\s*\)", "CURRENT_TIMESTAMP", s, flags=re.IGNORECASE)  
+        is_ign = bool(re.match(r'^\s*INSERT\s+OR\s+IGNORE\s+INTO\s+', s, re.I))
+        is_rep = bool(re.match(r'^\s*INSERT\s+OR\s+REPLACE\s+INTO\s+', s, re.I))
+        s = re.sub(r'^\s*INSERT\s+OR\s+(?:IGNORE|REPLACE)\s+INTO\s+', 'INSERT INTO ', s, flags=re.I)
         s = s.replace('?', '%s')
+        if is_ign: s = s.rstrip(';') + ' ON CONFLICT DO NOTHING'
+        elif is_rep:
+            m_t = re.match(r'^INSERT\s+INTO\s+(\w+)\s*\(([^)]+)\)', s, re.I)
+            if m_t:
+                tbl_n, cols_s = m_t.group(1), m_t.group(2)
+                cols = [c.strip() for c in cols_s.split(',')]
+                self._ensure_conn(); c2 = self._conn.cursor()
+                c2.execute("SELECT a.attname FROM pg_index i JOIN pg_attribute a ON a.attrelid=i.indrelid AND a.attnum=ANY(i.indkey) WHERE i.indrelid=%s::regclass AND (i.indisunique OR i.indisprimary)", (tbl_n,))
+                pks = list(dict.fromkeys([r[0] for r in c2.fetchall() if r[0] != 'id']))
+                upd = ', '.join([f"{c}=EXCLUDED.{c}" for c in cols if c not in pks])
+                s = s.rstrip(';') + (f" ON CONFLICT ({','.join(pks)}) DO UPDATE SET {upd}" if (pks and upd) else " ON CONFLICT DO NOTHING")
         if s.upper().startswith('INSERT INTO') and 'RETURNING' not in s.upper() and 'ON CONFLICT' not in s.upper():
             s = s.rstrip(';') + ' RETURNING id'
         return s
