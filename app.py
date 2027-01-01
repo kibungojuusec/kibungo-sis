@@ -251,7 +251,7 @@ class PgConnWrapper:
 _PG_POOL = None
 _DDL_SEEN = set()
 
-from flask import has_request_context
+from flask import g, has_request_context
 @app.teardown_appcontext
 def _close_req_db(exc=None):
     w = getattr(g, '_tsms_db', None)
