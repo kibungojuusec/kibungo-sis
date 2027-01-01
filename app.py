@@ -229,7 +229,14 @@ class PgConnWrapper:
         for stmt in script_sql.split(';'):
             if stmt.strip(): self.execute(stmt)
     def executemany(self, sql, seq_of_params):
-        for params in seq_of_params: self.execute(sql, params)
+        import psycopg2.extras
+        rows = [tuple(p) for p in seq_of_params]
+        if not rows: return
+        self._ensure_conn()
+        q = self._translate_sql(sql)
+        if q is None: return
+        cur = self._conn.cursor()
+        psycopg2.extras.execute_batch(cur, q, rows, page_size=250)
     def commit(self): self._conn.commit()
     def close(self):
         if has_request_context() and getattr(g, '_tsms_db', None) is self: return
