@@ -159,6 +159,10 @@ class PgConnWrapper:
         import re
         s = sql.strip()
         if not s or s.upper().startswith("PRAGMA"): return None
+        su = s.upper()
+        if su.startswith(("CREATE TABLE", "ALTER TABLE", "CREATE INDEX")):
+            if s in _DDL_SEEN: return None
+            _DDL_SEEN.add(s)
         s = re.sub(r'INTEGER\s+PRIMARY\s+KEY\s+AUTOINCREMENT', 'SERIAL PRIMARY KEY', s, flags=re.IGNORECASE)
         s = re.sub(r'INSERT\s+OR\s+IGNORE\s+INTO', 'INSERT INTO', s, flags=re.IGNORECASE)
         if 'INSERT INTO' in s.upper() and 'OR IGNORE' in sql.upper() and 'ON CONFLICT' not in s.upper():
@@ -226,6 +230,9 @@ class PgConnWrapper:
         for params in seq_of_params: self.execute(sql, params)
     def commit(self): self._conn.commit()
     def close(self):
+        if has_request_context() and getattr(g, '_tsms_db', None) is self: return
+        self._real_close()
+    def _real_close(self):
         try:
             self._conn.rollback()
         except Exception:
@@ -242,9 +249,21 @@ class PgConnWrapper:
             pass
 
 _PG_POOL = None
+_DDL_SEEN = set()
+
+@app.teardown_appcontext
+def _close_req_db(exc=None):
+    w = getattr(g, '_tsms_db', None)
+    if w is not None:
+        g._tsms_db = None
+        try: w._real_close()
+        except Exception: pass
 
 def get_db():
     global _PG_POOL
+    if has_request_context():
+        cached = getattr(g, '_tsms_db', None)
+        if cached is not None: return cached
     db_url = os.environ.get('DATABASE_URL', '').strip()
     if db_url:
         import psycopg2
@@ -260,6 +279,7 @@ def get_db():
                 raw_conn = _PG_POOL.getconn()
             w = PgConnWrapper(raw_conn)
             w._pool = _PG_POOL
+            if has_request_context(): g._tsms_db = w
             if 'pg_idx' not in _SCHEMA_DONE:
                 _SCHEMA_DONE.add('pg_idx')
                 for qi in ['CREATE INDEX IF NOT EXISTS idx_pg_stu ON students(school_id,form_level,status)','CREATE INDEX IF NOT EXISTS idx_pg_att ON daily_attendance_records(school_id,att_date,person_type)','CREATE INDEX IF NOT EXISTS idx_pg_tt ON school_timetable(school_id,teacher_id)','CREATE INDEX IF NOT EXISTS idx_pg_exai ON teacher_ai_exams(school_id,id)','CREATE INDEX IF NOT EXISTS idx_pg_vlt ON academic_vault(school_id,category)','CREATE INDEX IF NOT EXISTS idx_pg_mk ON exam_marks(school_id,exam_id,subject_id,student_id)','CREATE INDEX IF NOT EXISTS idx_pg_ss ON student_subjects(student_id,subject_id)','CREATE INDEX IF NOT EXISTS idx_pg_tch ON teachers(school_id,status)','CREATE INDEX IF NOT EXISTS idx_pg_sch ON teacher_schemes(school_id,teacher_id,status)','CREATE INDEX IF NOT EXISTS idx_pg_nec ON necta_results_archive(school_id,centre_no,exam_type,exam_year)']:

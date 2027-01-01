@@ -53,7 +53,18 @@ def studio_mtihani():
             nq = int(request.form.get('num_questions') or 10)
             tpcs = request.form.get('topics_text','').strip()
             prmt = request.form.get('teacher_prompt','').strip()
-            qs, bdg = generate_exam_draft(scode, sname, flvl, etitle, dur, efmt, nq, tpcs, prmt)
+            from bg_jobs import start_bg_job
+            def _job_fn(prog):
+                prog(35, '🤖 AI inachambua mtaala wa TIE na kuandaa maswali...')
+                qs, bdg = generate_exam_draft(scode, sname, flvl, etitle, dur, efmt, nq, tpcs, prmt)
+                if not qs: return url_for('exam_studio_bp.studio_mtihani', stage='setup', msg='⚠️ Mtandao umesuasua. Jaribu tena!')
+                prog(85, '💾 Inahifadhi rasimu ya mtihani...')
+                c3 = get_db(); tot_m = sum(int(x['marks']) for x in qs)
+                cur = c3.execute("INSERT INTO teacher_ai_exams (school_id, teacher_id, teacher_name, exam_title, academic_year, term_name, form_level, subject_code, subject_name, duration_text, instructions_text, exam_format, topics_text, teacher_prompt, questions_json, total_marks, marking_scheme_text, source_badge, status, created_at) VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)", (sid, uid, uname, etitle, str(datetime.now().year), trm, flvl, scode, sname, dur, inst, efmt, tpcs, prmt, json.dumps(qs, ensure_ascii=False), tot_m, '', bdg, 'DRAFT', datetime.now().strftime('%d/%m/%Y %H:%M')))
+                c3.commit(); eid = cur.lastrowid; c3.close()
+                return url_for('exam_studio_bp.studio_mtihani', exam_id=eid, stage='prompt_check')
+            jid = start_bg_job(_job_fn, '⏳ AI imeanza kuandaa mtihani nyuma ya pazia...')
+            conn.close(); return redirect(url_for('exam_studio_bp.studio_mtihani', stage='generating', job_id=jid))
             if not qs:
                 conn.close(); return redirect(url_for('exam_studio_bp.studio_mtihani', stage='setup', msg='⚠️ Mtandao umesuasua. Jaribu tena!'))
             tot_m = sum(int(x['marks']) for x in qs)
@@ -85,4 +96,11 @@ def studio_mtihani():
     active_ai_questions = json.loads(active_ai_exam['questions_json']) if active_ai_exam else []
     exam_stage = request.args.get('stage', 'view' if (active_ai_exam and active_ai_exam['status']=='SAVED') else ('prompt_check' if active_ai_exam else 'list'))
     conn.close()
-    return render_template('studio_mtihani.html', school=school, can_create=can_create, is_acad=is_acad, allowed_subjects=allowed_subjects, allowed_forms=allowed_forms, ai_exams_list=ai_exams_list, active_ai_exam=active_ai_exam, active_ai_questions=active_ai_questions, exam_stage=exam_stage, msg=msg)
+    job_id = request.args.get('job_id','')
+    return render_template('studio_mtihani.html', job_id=job_id, school=school, can_create=can_create, is_acad=is_acad, allowed_subjects=allowed_subjects, allowed_forms=allowed_forms, ai_exams_list=ai_exams_list, active_ai_exam=active_ai_exam, active_ai_questions=active_ai_questions, exam_stage=exam_stage, msg=msg)
+
+@exam_studio_bp.route('/studio_mtihani_job/<jid>')
+def studio_mtihani_job(jid):
+    from flask import jsonify
+    from bg_jobs import get_job_status
+    return jsonify(get_job_status(jid))
