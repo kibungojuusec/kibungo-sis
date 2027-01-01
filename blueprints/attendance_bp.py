@@ -114,9 +114,8 @@ def attendance_studio():
             if is_app or cl_r or not can_edit_att_date(att_date):
                 conn.close(); return redirect(url_for('attendance_bp.attendance_studio', tab=(ptype+'s'), att_date=att_date, form_level=fl, stream=st_m, msg='🔒 Tarehe hii imefungwa (Wikendi au baada ya tarehe 5 ya mwezi mpya).'))
             now_s = datetime.now().strftime('%d/%m/%Y %H:%M')
-            for pid in request.form.getlist('person_ids'):
-                val = request.form.get(f'st_{pid}', 'Yupo')
-                conn.execute("INSERT OR REPLACE INTO daily_attendance_records (school_id, att_date, person_type, person_id, form_level, stream, status, recorded_by, recorded_role, recorded_at, is_auto) VALUES (?,?,?,?,?,?,?,?,?,?,0)", (sid, att_date, ptype, int(pid), fl, st_m, val, uname, urole, now_s))
+            batch_rows = [(sid, att_date, ptype, int(pid), fl, st_m, request.form.get(f'st_{pid}', 'Yupo'), uname, urole, now_s) for pid in request.form.getlist('person_ids')]
+            conn.executemany("INSERT OR REPLACE INTO daily_attendance_records (school_id, att_date, person_type, person_id, form_level, stream, status, recorded_by, recorded_role, recorded_at, is_auto) VALUES (?,?,?,?,?,?,?,?,?,?,0)", batch_rows)
             conn.commit(); conn.close(); return redirect(url_for('attendance_bp.attendance_studio', tab=(ptype+'s'), att_date=att_date, form_level=fl, stream=st_m, msg='✅ Mahudhurio yamehifadhiwa kikamilifu!'))
     can_t = _has_crit(conn, sid, urole, uid, 'ATTENDANCE_TEACHERS')
     can_s = _has_crit(conn, sid, urole, uid, 'ATTENDANCE_STUDENTS')
