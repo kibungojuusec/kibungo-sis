@@ -131,15 +131,15 @@ def attendance_studio():
     avail_cls = all_cls if (can_t or can_a or not ct_rows) else ct_rows
     fl = request.args.get('form_level') or (avail_cls[0]['form_level'] if avail_cls else 'Form One')
     st_m = request.args.get('stream') if 'stream' in request.args else (avail_cls[0]['stream'] if avail_cls else '')
-    t_list = conn.execute("SELECT id, full_name, subject, phone, role_title FROM teachers WHERE school_id=? AND UPPER(COALESCE(status,'ACTIVE'))='ACTIVE' ORDER BY full_name", (sid,)).fetchall()
+    t_list = conn.execute("SELECT id, full_name, subject, phone, role_title FROM teachers WHERE school_id=? AND UPPER(COALESCE(status,'ACTIVE'))='ACTIVE' ORDER BY full_name", (sid,)).fetchall() if tab in ('teachers','monthly','analytics') else []
     teachers_att = [dict(t, today_st=carry_forward_status(conn, sid, att_date, 'teacher', t['id']), st=get_person_att_stats(conn, sid, 'teacher', t['id'], req_d)) for t in t_list]
-    s_list = conn.execute("SELECT id, COALESCE(NULLIF(TRIM(reg_no),''), NULLIF(TRIM(prems_number),''), CAST(id AS TEXT)) AS reg_no, COALESCE(NULLIF(TRIM(full_name),''), NULLIF(TRIM(COALESCE(first_name,'')||' '||COALESCE(middle_name,'')||' '||COALESCE(last_name,'')),''), 'Mwanafunzi #'||CAST(id AS TEXT)) AS full_name, gender, form_level, stream, status FROM students WHERE school_id=? AND form_level=? AND COALESCE(stream,'')=? ORDER BY full_name", (sid, fl, st_m or '')).fetchall()
+    s_list = conn.execute("SELECT id, COALESCE(NULLIF(TRIM(reg_no),''), NULLIF(TRIM(prems_number),''), CAST(id AS TEXT)) AS reg_no, COALESCE(NULLIF(TRIM(full_name),''), NULLIF(TRIM(COALESCE(first_name,'')||' '||COALESCE(middle_name,'')||' '||COALESCE(last_name,'')),''), 'Mwanafunzi #'||CAST(id AS TEXT)) AS full_name, gender, form_level, stream, status FROM students WHERE school_id=? AND form_level=? AND COALESCE(stream,'')=? ORDER BY full_name", (sid, fl, st_m or '')).fetchall() if tab=='students' else []
     students_att = [dict(s, today_st=carry_forward_status(conn, sid, att_date, 'student', s['id']), st=get_person_att_stats(conn, sid, 'student', s['id'], req_d)) for s in s_list]
     rec_t = conn.execute("SELECT recorded_by, recorded_role, recorded_at FROM daily_attendance_records WHERE school_id=? AND att_date=? AND person_type='teacher' LIMIT 1", (sid, att_date)).fetchone()
     rec_s = conn.execute("SELECT recorded_by, recorded_role, recorded_at FROM daily_attendance_records WHERE school_id=? AND att_date=? AND person_type='student' AND form_level=? AND COALESCE(stream,'')=? LIMIT 1", (sid, att_date, fl, st_m or '')).fetchone()
-    all_s = conn.execute("SELECT id, COALESCE(NULLIF(TRIM(reg_no),''), NULLIF(TRIM(prems_number),''), CAST(id AS TEXT)) AS reg_no, COALESCE(NULLIF(TRIM(full_name),''), NULLIF(TRIM(COALESCE(first_name,'')||' '||COALESCE(middle_name,'')||' '||COALESCE(last_name,'')),''), 'Mwanafunzi #'||CAST(id AS TEXT)) AS full_name, gender, form_level, stream FROM students WHERE school_id=? ORDER BY form_level, stream, full_name", (sid,)).fetchall() if can_a else []
+    all_s = conn.execute("SELECT id, COALESCE(NULLIF(TRIM(reg_no),''), NULLIF(TRIM(prems_number),''), CAST(id AS TEXT)) AS reg_no, COALESCE(NULLIF(TRIM(full_name),''), NULLIF(TRIM(COALESCE(first_name,'')||' '||COALESCE(middle_name,'')||' '||COALESCE(last_name,'')),''), 'Mwanafunzi #'||CAST(id AS TEXT)) AS full_name, gender, form_level, stream FROM students WHERE school_id=? ORDER BY form_level, stream, full_name", (sid,)).fetchall() if (can_a and tab=='analytics') else []
     all_s_att = [dict(s, st=get_person_att_stats(conn, sid, 'student', s['id'], req_d)) for s in all_s]
-    run_auto_559pm_attendance(conn, sid, att_date)
+    if tab in ('students','teachers'): run_auto_559pm_attendance(conn, sid, att_date)
     closed_reason = get_school_closed_reason(conn, sid, att_date)
     emg_info = is_emergency_unlocked(conn, sid)
     is_wkd = is_weekend_date(att_date)
