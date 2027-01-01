@@ -33,7 +33,7 @@ def count_working_days(open_s, close_s, mb_start='', mb_end='', holidays_csv='',
     cnt, cur = 0, d1
     while cur <= end_d:
         if cur.weekday() < 5 and cur.isoformat() not in hols:
-            if not (ms and me and ms <= cur < me): cnt += 1
+            if not (ms and me and ms < cur < me): cnt += 1
         cur += timedelta(days=1)
     return cnt
 def _school_tracks(conn, sid):
@@ -52,7 +52,7 @@ def apply_official_2027_calendar(conn, sid, preset='PRIMARY_OLEVEL', by_user='Wi
     if preset == 'ALEVEL':
         rows = [(sid, '2027/2028', 1, '2027-07-12', '2027-09-10', '2027-09-20', '2027-12-03', '2027-10-14', by_user, now_s, 'ALEVEL'), (sid, '2027/2028', 2, '2028-01-10', '2028-03-30', '2028-04-10', '2028-06-06', '2028-01-12,2028-02-28,2028-04-07,2028-04-14,2028-04-26,2028-05-01', by_user, now_s, 'ALEVEL')]
     else:
-        rows = [(sid, '2027', 1, '2027-01-11', '2027-03-25', '2027-04-05', '2027-06-08', '2027-01-12,2027-03-10,2027-03-11,2027-04-07,2027-04-26,2027-05-17', by_user, now_s, 'PRIMARY_OLEVEL'), (sid, '2027', 2, '2027-07-12', '2027-09-10', '2027-09-20', '2027-12-03', '2027-10-14', by_user, now_s, 'PRIMARY_OLEVEL')]
+        rows = [(sid, '2027', 1, '2027-01-11', '2027-03-25', '2027-04-05', '2027-06-08', '2027-01-12,2027-03-10,2027-03-11,2027-04-05,2027-04-07,2027-04-26,2027-05-17', by_user, now_s, 'PRIMARY_OLEVEL'), (sid, '2027', 2, '2027-07-12', '2027-09-10', '2027-09-20', '2027-12-03', '2027-10-14', by_user, now_s, 'PRIMARY_OLEVEL')]
     conn.executemany("INSERT INTO school_term_calendar (school_id, academic_year, term_no, open_date, mid_break_start, mid_break_end, close_date, holidays_csv, updated_by, updated_at, track) VALUES (?,?,?,?,?,?,?,?,?,?,?)", rows)
     conn.commit()
 def _build_card(r):
