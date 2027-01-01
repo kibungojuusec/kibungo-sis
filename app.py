@@ -38,7 +38,9 @@ try:
 except ImportError:
     tanzania = None
 
+import jinja2
 app = Flask(__name__)
+app.jinja_loader = jinja2.ChoiceLoader([jinja2.FileSystemLoader("."), jinja2.FileSystemLoader("templates")])
 app.permanent_session_lifetime = timedelta(minutes=15)
 app.secret_key = 'kibungo_juu_secret_key_2026'
 

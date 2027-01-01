@@ -33,7 +33,7 @@ def count_working_days(open_s, close_s, mb_start='', mb_end='', holidays_csv='',
     cnt, cur = 0, d1
     while cur <= end_d:
         if cur.weekday() < 5 and cur.isoformat() not in hols:
-            if not (ms and me and ms < cur < me): cnt += 1
+            if not (ms and me and ms <= cur < me): cnt += 1
         cur += timedelta(days=1)
     return cnt
 def _school_tracks(conn, sid):
@@ -106,7 +106,7 @@ def get_person_att_stats(conn, sid, ptype, pid, req_days=0):
         if r['status'] in cnts: cnts[r['status']] = int(r['c'] or 0)
     att = cnts['Yupo'] + cnts['Ruhusa']
     req = max(int(req_days or 0), att + cnts['Mtoro'] + cnts['Mgonjwa'] + cnts['Amehama'])
-    pct = round((att * 100.0 / req), 1) if req else 100.0
+    pct = round((att * 100.0 / req), 1) if req else 0.0
     if pct < 25: bg, fg, bnd = '#dc2626', '#fff', 'Chini ya Robo (<25%)'
     elif pct < 50: bg, fg, bnd = '#ec4899', '#fff', 'Chini ya Nusu (25-49%)'
     elif pct == 50: bg, fg, bnd = '#facc15', '#0f172a', 'Nusu Kamili (50%)'
