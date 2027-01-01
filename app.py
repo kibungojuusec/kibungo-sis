@@ -664,6 +664,7 @@ def fromjson_filter(val):
     except Exception:
         return []
 
+_NOTES_CACHE = {}
 @app.context_processor
 def inject_leadership_notes():
     if 'user_id' not in session or not session.get('school_id'):
@@ -672,11 +673,19 @@ def inject_leadership_notes():
     try:
         conn = get_db()
         from messaging_engine import load_user_inbox, get_allowed_targets
+        import time as _tm
+        import time as _tm
         sid, uid = session['school_id'], int(session['user_id'])
+        ck = (sid, uid)
+        if ck in _NOTES_CACHE and (_tm.time() - _NOTES_CACHE[ck][0]) < 60: return _NOTES_CACHE[ck][1]
+        ck = (sid, uid)
+        if ck in _NOTES_CACHE and (_tm.time() - _NOTES_CACHE[ck][0]) < 60: return _NOTES_CACHE[ck][1]
         rl, fn = session.get('role', ''), session.get('full_name') or session.get('username') or ''
         vis, rk = load_user_inbox(conn, sid, uid, rl, fn)
         tgts = get_allowed_targets(conn, sid, uid, rl, fn)
-        return dict(global_notes=vis, latest_note_id=(vis[0]['id'] if vis else 0), allowed_targets=tgts, can_send_notes=(rk > 0))
+        res_d = dict(global_notes=vis, latest_note_id=(vis[0]['id'] if vis else 0), allowed_targets=tgts, can_send_notes=(rk > 0))
+        _NOTES_CACHE[ck] = (_tm.time(), res_d)
+        return res_d
     except Exception:
         return dict(global_notes=[], latest_note_id=0, allowed_targets=[], can_send_notes=False)
     finally:
