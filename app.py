@@ -252,7 +252,7 @@ def get_db():
         if db_url.startswith('postgres://'):
             db_url = db_url.replace('postgres://', 'postgresql://', 1)
         if _PG_POOL is None:
-            _PG_POOL = pool.ThreadedConnectionPool(1, 20, db_url, connect_timeout=10)
+            _PG_POOL = pool.ThreadedConnectionPool(1, 6, db_url, connect_timeout=8, keepalives=1, keepalives_idle=30, keepalives_interval=10, keepalives_count=5)
         try:
             raw_conn = _PG_POOL.getconn()
             if raw_conn.closed:
@@ -262,7 +262,7 @@ def get_db():
             w._pool = _PG_POOL
             if 'pg_idx' not in _SCHEMA_DONE:
                 _SCHEMA_DONE.add('pg_idx')
-                for qi in ['CREATE INDEX IF NOT EXISTS idx_pg_stu ON students(school_id,form_level,status)','CREATE INDEX IF NOT EXISTS idx_pg_mk ON exam_marks(school_id,exam_id,subject_id,student_id)','CREATE INDEX IF NOT EXISTS idx_pg_ss ON student_subjects(student_id,subject_id)','CREATE INDEX IF NOT EXISTS idx_pg_tch ON teachers(school_id,status)','CREATE INDEX IF NOT EXISTS idx_pg_sch ON teacher_schemes(school_id,teacher_id,status)','CREATE INDEX IF NOT EXISTS idx_pg_nec ON necta_results_archive(school_id,centre_no,exam_type,exam_year)']:
+                for qi in ['CREATE INDEX IF NOT EXISTS idx_pg_stu ON students(school_id,form_level,status)','CREATE INDEX IF NOT EXISTS idx_pg_att ON daily_attendance_records(school_id,att_date,person_type)','CREATE INDEX IF NOT EXISTS idx_pg_tt ON school_timetable(school_id,teacher_id)','CREATE INDEX IF NOT EXISTS idx_pg_exai ON teacher_ai_exams(school_id,id)','CREATE INDEX IF NOT EXISTS idx_pg_vlt ON academic_vault(school_id,category)','CREATE INDEX IF NOT EXISTS idx_pg_mk ON exam_marks(school_id,exam_id,subject_id,student_id)','CREATE INDEX IF NOT EXISTS idx_pg_ss ON student_subjects(student_id,subject_id)','CREATE INDEX IF NOT EXISTS idx_pg_tch ON teachers(school_id,status)','CREATE INDEX IF NOT EXISTS idx_pg_sch ON teacher_schemes(school_id,teacher_id,status)','CREATE INDEX IF NOT EXISTS idx_pg_nec ON necta_results_archive(school_id,centre_no,exam_type,exam_year)']:
                     try: w.execute(qi)
                     except Exception: pass
                 try: w.commit()
