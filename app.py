@@ -892,7 +892,8 @@ def admitted_students():
         except Exception: pass
     conn.commit()
     from attendance_calendar_engine import ensure_attendance_tables, get_term_cards, get_person_att_stats
-    ensure_attendance_tables(conn)
+    if 'att_tbl' not in _SCHEMA_DONE:
+        ensure_attendance_tables(conn); _SCHEMA_DONE.add('att_tbl')
     _tc = get_term_cards(conn, sid)
     _rq = sum(v['elapsed_days'] for v in _tc.values())
     att_map = {st['id']: get_person_att_stats(conn, sid, 'student', st['id'], _rq) for st in students_list}
