@@ -60,7 +60,7 @@ def attendance_studio():
                 conn.execute("DELETE FROM school_term_calendar WHERE school_id=? AND term_no=? AND COALESCE(track,'PRIMARY_OLEVEL')=?", (sid, tno, trk))
                 if op and cl:
                     conn.execute("INSERT INTO school_term_calendar (school_id, academic_year, term_no, open_date, mid_break_start, mid_break_end, close_date, holidays_csv, updated_by, updated_at, track) VALUES (?,?,?,?,?,?,?,?,?,?,?)", (sid, op[:4], tno, op, ms, me, cl, hl, uname, datetime.now().strftime('%d/%m/%Y %H:%M'), trk))
-            conn.commit(); sync_calendar_holidays_to_attendance(conn, sid); conn.close(); return redirect(url_for('attendance_bp.attendance_studio', tab='calendar', msg='✅ Kalenda ya muhula imehifadhiwa na siku za mapumziko zimewekwa kwenye mahudhurio!'))
+            conn.commit(); conn.close(); return redirect(url_for('attendance_bp.attendance_studio', tab='calendar', msg='✅ Kalenda ya muhula imehifadhiwa na siku za mapumziko zimewekwa kwenye mahudhurio!'))
         elif act == 'set_holiday':
             sc_t = request.form.get('scope_type','student')
             fl = request.form.get('form_level','')
