@@ -1,10 +1,14 @@
 from datetime import datetime, date, timedelta
 import calendar
+_ATT_DDL_DONE = False
 def ensure_attendance_tables(conn):
+    global _ATT_DDL_DONE
+    if _ATT_DDL_DONE: return
     conn.execute("""CREATE TABLE IF NOT EXISTS school_term_calendar (id INTEGER PRIMARY KEY AUTOINCREMENT, school_id INTEGER, academic_year TEXT, term_no INTEGER, open_date TEXT, mid_break_start TEXT, mid_break_end TEXT, close_date TEXT, holidays_csv TEXT, updated_by TEXT, updated_at TEXT, track TEXT DEFAULT 'PRIMARY_OLEVEL')""")
     try: conn.execute("ALTER TABLE school_term_calendar ADD COLUMN track TEXT DEFAULT 'PRIMARY_OLEVEL'")
     except Exception: pass
     conn.execute("""CREATE TABLE IF NOT EXISTS daily_attendance_records (id INTEGER PRIMARY KEY AUTOINCREMENT, school_id INTEGER, att_date TEXT, person_type TEXT, person_id INTEGER, form_level TEXT, stream TEXT, status TEXT, recorded_by TEXT, recorded_role TEXT, recorded_at TEXT, is_auto INTEGER DEFAULT 0, UNIQUE(school_id, att_date, person_type, person_id))""")
+    _ATT_DDL_DONE = True
     conn.commit()
 def _parse_dt(s):
     txt = str(s or '').strip()[:10]
@@ -113,12 +117,16 @@ def get_person_att_stats(conn, sid, ptype, pid, req_days=0):
     elif pct < 75: bg, fg, bnd = '#4ade80', '#0f172a', 'Zaidi ya Nusu (51-74%)'
     else: bg, fg, bnd = '#15803d', '#fff', 'Zaidi ya Robo Tatu (>=75%)'
     return dict(cnts, attended=att, required=req, pct=pct, bg=bg, fg=fg, band=bnd)
+_ATT_V2_DONE = False
 def upgrade_attendance_v2(conn):
+    global _ATT_V2_DONE
+    if _ATT_V2_DONE: return
     ensure_attendance_tables(conn)
     try: conn.execute("ALTER TABLE daily_attendance_records ADD COLUMN is_auto INTEGER DEFAULT 0")
     except Exception: pass
     conn.execute("""CREATE TABLE IF NOT EXISTS attendance_holidays (id INTEGER PRIMARY KEY AUTOINCREMENT, school_id INTEGER, hol_date TEXT, scope_type TEXT, form_level TEXT, stream TEXT, reason TEXT, recorded_by TEXT, recorded_at TEXT)""")
     conn.execute("""CREATE TABLE IF NOT EXISTS monthly_register_signoffs (id INTEGER PRIMARY KEY AUTOINCREMENT, school_id INTEGER, year_month TEXT, person_type TEXT, form_level TEXT, stream TEXT, signed_by TEXT, signed_role TEXT, signed_at TEXT, status TEXT DEFAULT 'PENDING_HEAD', approved_by TEXT, approved_at TEXT, UNIQUE(school_id, year_month, person_type, form_level, stream))""")
+    _ATT_V2_DONE = True
     conn.commit()
 def is_weekend_date(att_date):
     d = _parse_dt(att_date)
