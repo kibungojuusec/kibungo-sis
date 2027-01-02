@@ -1269,10 +1269,13 @@ def register_routes(app):
                         all_subjects = active_sub_rows if active_sub_rows else reg_sub_rows
     
                 ref_ex_id = active_exam['id'] if active_exam else (next(iter(all_term_ex))['id'] if all_term_ex else 0)
-                q_st = '''SELECT st.id, st.reg_no, st.full_name, st.gender, st.stream, ec.candidate_no, ec.sn
-                          FROM students st LEFT JOIN exam_candidates ec ON ec.student_id=st.id AND ec.exam_id=?
-                          WHERE st.school_id=? AND st.form_level=? AND st.status IN ('ACTIVE','TRANSFERRED_IN')'''
-                p_st = [ref_ex_id, sid, r_form]
+                if target_ex_ids:
+                    _ph = ','.join(['?']*len(target_ex_ids))
+                    q_st = f'''SELECT DISTINCT st.id, st.reg_no, st.full_name, st.gender, st.stream, ec.candidate_no, ec.sn FROM students st LEFT JOIN exam_candidates ec ON ec.student_id=st.id AND ec.exam_id=? WHERE st.school_id=? AND (st.id IN (SELECT DISTINCT student_id FROM exam_marks WHERE school_id=? AND exam_id IN ({_ph})) OR st.id IN (SELECT DISTINCT student_id FROM exam_candidates WHERE exam_id IN ({_ph})))'''
+                    p_st = [ref_ex_id, sid, sid] + target_ex_ids + target_ex_ids
+                else:
+                    q_st = '''SELECT st.id, st.reg_no, st.full_name, st.gender, st.stream, ec.candidate_no, ec.sn FROM students st LEFT JOIN exam_candidates ec ON ec.student_id=st.id AND ec.exam_id=? WHERE st.school_id=? AND st.form_level=? AND st.status IN ('ACTIVE','TRANSFERRED_IN')'''
+                    p_st = [ref_ex_id, sid, r_form]
                 if r_stream != 'ALL':
                     q_st += " AND st.stream=?"
                     p_st.append(r_stream)
@@ -1556,7 +1559,7 @@ def register_routes(app):
         ex_ref = active_ex['id'] if active_ex else 0
     
         all_subjects = conn.execute("SELECT * FROM subjects WHERE school_id=? ORDER BY id", (sid,)).fetchall()
-        class_stus = conn.execute("SELECT * FROM students WHERE school_id=? AND form_level=? AND status IN ('ACTIVE','TRANSFERRED_IN') ORDER BY full_name ASC", (sid, r_form)).fetchall()
+        class_stus = conn.execute(f"SELECT * FROM students WHERE school_id=? AND id IN (SELECT DISTINCT student_id FROM exam_marks WHERE school_id=? AND exam_id IN ({','.join(['?']*len(ex_ids_1q))})) ORDER BY full_name ASC", [sid, sid]+ex_ids_1q).fetchall() if ex_ids_1q else conn.execute("SELECT * FROM students WHERE school_id=? AND form_level=? AND status IN ('ACTIVE','TRANSFERRED_IN') ORDER BY full_name ASC", (sid, r_form)).fetchall()
     
         ex_ids_1q = list({e['id'] for e in all_term_ex} | ({ex_ref} if ex_ref else set()))
         marks_1q = {}
