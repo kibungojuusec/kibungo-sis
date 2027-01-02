@@ -133,7 +133,14 @@ def attendance_studio():
     t_list = conn.execute("SELECT id, full_name, subject, phone, role_title FROM teachers WHERE school_id=? AND UPPER(COALESCE(status,'ACTIVE'))='ACTIVE' ORDER BY full_name", (sid,)).fetchall() if tab in ('teachers','monthly','analytics') else []
     teachers_att = [dict(t, today_st=carry_forward_status(conn, sid, att_date, 'teacher', t['id']), st=get_person_att_stats(conn, sid, 'teacher', t['id'], req_d)) for t in t_list]
     s_list = conn.execute("SELECT id, COALESCE(NULLIF(TRIM(reg_no),''), NULLIF(TRIM(prems_number),''), CAST(id AS TEXT)) AS reg_no, COALESCE(NULLIF(TRIM(full_name),''), NULLIF(TRIM(COALESCE(first_name,'')||' '||COALESCE(middle_name,'')||' '||COALESCE(last_name,'')),''), 'Mwanafunzi #'||CAST(id AS TEXT)) AS full_name, gender, form_level, stream, status FROM students WHERE school_id=? AND (TRIM(COALESCE(full_name,''))!='' OR TRIM(COALESCE(first_name,''))!='') AND UPPER(TRIM(form_level))=UPPER(TRIM(?)) AND UPPER(TRIM(COALESCE(stream,'')))=UPPER(TRIM(?)) ORDER BY full_name", (sid, fl, st_m or '')).fetchall() if tab=='students' else []
-    students_att = [dict(s, today_st=carry_forward_status(conn, sid, att_date, 'student', s['id']), st=get_person_att_stats(conn, sid, 'student', s['id'], req_d)) for s in s_list]
+    _tm = {r['person_id']: r['status'] for r in conn.execute("SELECT person_id, status FROM daily_attendance_records WHERE school_id=? AND att_date=? AND person_type='student'", (sid, att_date)).fetchall()} if s_list else {}
+    _sm = {}
+    for r in (conn.execute("SELECT person_id, status, COUNT(*) AS c FROM daily_attendance_records WHERE school_id=? AND person_type='student' GROUP BY person_id, status", (sid,)).fetchall() if s_list else []):
+        _sm.setdefault(r['person_id'], {})[r['status']] = int(r['c'] or 0)
+    def _mk_st(pid):
+        d = _sm.get(pid, {}); pr = d.get('Yupo',0)+d.get('Ruhusa',0)+d.get('Mgonjwa',0); ab = d.get('Mtoro',0); tot = max(req_d, pr+ab); pct = round((pr/tot)*100,1) if tot>0 else 0.0
+        return {'present':pr, 'absent':ab, 'required':tot, 'pct':pct}
+    students_att = [dict(s, today_st=_tm.get(s['id'], 'Yupo'), st=_mk_st(s['id'])) for s in s_list]
     rec_t = conn.execute("SELECT recorded_by, recorded_role, recorded_at FROM daily_attendance_records WHERE school_id=? AND att_date=? AND person_type='teacher' LIMIT 1", (sid, att_date)).fetchone()
     rec_s = conn.execute("SELECT recorded_by, recorded_role, recorded_at FROM daily_attendance_records WHERE school_id=? AND att_date=? AND person_type='student' AND UPPER(TRIM(form_level))=UPPER(TRIM(?)) AND UPPER(TRIM(COALESCE(stream,'')))=UPPER(TRIM(?)) LIMIT 1", (sid, att_date, fl, st_m or '')).fetchone()
     all_s = conn.execute("SELECT id, COALESCE(NULLIF(TRIM(reg_no),''), NULLIF(TRIM(prems_number),''), CAST(id AS TEXT)) AS reg_no, COALESCE(NULLIF(TRIM(full_name),''), NULLIF(TRIM(COALESCE(first_name,'')||' '||COALESCE(middle_name,'')||' '||COALESCE(last_name,'')),''), 'Mwanafunzi #'||CAST(id AS TEXT)) AS full_name, gender, form_level, stream FROM students WHERE school_id=? ORDER BY form_level, stream, full_name", (sid,)).fetchall() if (can_a and tab=='analytics') else []
