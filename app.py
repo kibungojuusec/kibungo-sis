@@ -363,6 +363,9 @@ except Exception: pass
 
 
 def get_user_scope(conn, sid):
+    import time as _t
+    _sck = ('sc', sid, session.get('user_id'))
+    if _sck in _NOTES_CACHE and (_t.time() - _NOTES_CACHE[_sck][0]) < 60: return _NOTES_CACHE[_sck][1]
     raw_role = str(session.get('role', 'ADMIN')).upper()
     roles = [r.strip() for r in raw_role.split(',') if r.strip()] or ['ADMIN']
     uid = session.get('user_id')
@@ -376,7 +379,7 @@ def get_user_scope(conn, sid):
     sub_duties = conn.execute("SELECT form_level, stream, subject_id FROM teacher_subjects WHERE school_id=? AND teacher_id=?", (sid, tid)).fetchall() if tid else []
     is_full = any(r in ('ADMIN', 'HEAD', 'SUPERADMIN', 'PRINCIPAL') for r in roles) or (uid == 1)
     is_acad = ('ACADEMIC' in roles) or is_full
-    return {'roles': roles, 'is_full': is_full, 'is_acad': is_acad, 'teacher_id': tid, 'class_duties': class_duties, 'sub_duties': sub_duties}
+    _res_sc = {'roles': roles, 'is_full': is_full, 'is_acad': is_acad, 'teacher_id': tid, 'class_duties': class_duties, 'sub_duties': sub_duties}
 
 _SCHEMA_DONE = set()
 
