@@ -59,6 +59,9 @@ def _toggle_maint():
     nv = '0' if _is_maint() else '1'
     c=get_db(); c.execute("CREATE TABLE IF NOT EXISTS system_settings (k TEXT PRIMARY KEY, v TEXT)"); c.execute("INSERT OR REPLACE INTO system_settings (k,v) VALUES ('maint_mode',?)",(nv,)); c.commit(); c.close()
     return redirect(request.referrer or url_for('dashboard'))
+@app.context_processor
+def _inject_maint():
+    return {'maint_on': _is_maint()}
 @app.before_request
 def _tsms_t0():
     import time as _t; g._t0 = _t.perf_counter()
