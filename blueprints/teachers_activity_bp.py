@@ -1,5 +1,4 @@
 import json
-from exam_studio_engine import ensure_exam_studio_table, generate_exam_draft, generate_marking_scheme_for_exam
 def init_teachers_activity_tables(conn):
     for ddl in [
         '''CREATE TABLE IF NOT EXISTS tie_scheme_bank (
@@ -71,7 +70,6 @@ def init_teachers_activity_tables(conn):
             pass        
     conn.commit()
 
-def seed_tie_scheme_bank(conn):
     if conn.execute("SELECT COUNT(*) FROM tie_scheme_bank").fetchone()[0] > 0:
         return
     samples = [
@@ -199,8 +197,12 @@ def register_routes(app):
         conn = get_db()
         if not _TA_DDL_READY:
             init_teachers_activity_tables(conn)
-            seed_tie_scheme_bank(conn)
+            from tin_studio_engine import ensure_tin_tables; ensure_tin_tables(conn)
+            ensure_exam_studio_table(conn)
+            conn.execute("CREATE TABLE IF NOT EXISTS academic_vault (id INTEGER PRIMARY KEY AUTOINCREMENT, school_id INTEGER, category TEXT, title TEXT, form_level TEXT, subject_name TEXT, exam_year TEXT, file_path TEXT, uploaded_by TEXT, uploaded_at TEXT)")
+            import threading; threading.Thread(target=lambda: (lambda c: (seed_tie_scheme_bank(c), c.close()))(get_db()), daemon=True).start()
             _TA_DDL_READY = True
+            import threading; threading.Thread(target=lambda: (lambda c: (seed_tie_scheme_bank(c), c.close()))(get_db()), daemon=True).start()
        
         is_admin = any(r in ('ADMIN', 'SUPER_ADMIN', 'SUPERADMIN') for r in u_roles)
         is_head = any(r in ('HEAD', 'MKUU') for r in u_roles)
@@ -315,7 +317,6 @@ def register_routes(app):
                                 sel_scheme_id, slide_no = new_sid, 2
                                 msg = f"✅ Scheme of Work ya {sub_r['name']} ({fl}) imeundwa! Tafadhali hakiki kisha ubofye SAVE kabla ya kutuma."
             elif act == 'ai_generate_exam_draft':
-                ensure_exam_studio_table(conn)
                 sub_id = int(request.form.get('subject_id') or 0)
                 srow = conn.execute("SELECT code, name FROM subjects WHERE id=?", (sub_id,)).fetchone()
                 scode = srow['code'] if srow else ''
@@ -339,7 +340,6 @@ def register_routes(app):
                 conn.commit(); eid = cur_ex.lastrowid; conn.close()
                 return redirect(url_for('teachers_activity', tab='tab6', exam_id=eid, stage='prompt_check'))
             elif act == 'save_final_ai_exam':
-                ensure_exam_studio_table(conn)
                 eid = int(request.form.get('exam_id') or 0)
                 erow = conn.execute("SELECT * FROM teacher_ai_exams WHERE id=? AND school_id=?", (eid, sid)).fetchone()
                 if erow:
@@ -357,7 +357,6 @@ def register_routes(app):
                 conn.close()
                 return redirect(url_for('teachers_activity', tab='tab6', exam_id=eid, stage='view', msg='✅ Mtihani na Marking Scheme vimehifadhiwa kikamilifu!'))
             elif act == 'delete_ai_exam':
-                ensure_exam_studio_table(conn)
                 conn.execute("DELETE FROM teacher_ai_exams WHERE id=? AND school_id=?", (request.form.get('exam_id'), sid)); conn.commit(); conn.close()
                 return redirect(url_for('teachers_activity', tab='tab6', msg='🗑️ Mtihani umeondolewa.'))
             elif act == 'delete_teacher_doc':
@@ -1280,20 +1279,16 @@ def register_routes(app):
             for lb in all_logbooks[:10]:
                 audit_docs.append({'type': 'Subject Log-Book', 'teacher': lb['teacher_name'], 'detail': f"{lb['subject_name']} ({lb['form_level']})", 'status': lb['status'], 'is_cust': 1, 'url': url_for('teachers_activity', tab='tab4', form=lb['form_level'], wmode=work_mode)})
     
-        from tin_studio_engine import ensure_tin_tables
-        ensure_tin_tables(conn)
         sel_tin_id = int(request.args.get('tin_id') or 0)
         tins_list = conn.execute("SELECT * FROM teacher_tins WHERE school_id=? ORDER BY id DESC", (sid,)).fetchall() if view_as_leader else conn.execute("SELECT * FROM teacher_tins WHERE school_id=? AND (teacher_id=? OR UPPER(TRIM(teacher_name))=UPPER(TRIM(?))) ORDER BY id DESC", (sid, uid, u_name)).fetchall()
         active_tin = next((t for t in tins_list if t['id']==sel_tin_id), None)
         reg_b_cnt = conn.execute("SELECT COUNT(*) FROM students WHERE school_id=? AND form_level=? AND stream=? AND UPPER(COALESCE(gender,'')) IN ('M','MALE','ME','BOY','BOYS') AND COALESCE(status,'ACTIVE')='ACTIVE'", (sid, sel_form, sel_stream)).fetchone()[0]
         reg_g_cnt = conn.execute("SELECT COUNT(*) FROM students WHERE school_id=? AND form_level=? AND stream=? AND UPPER(COALESCE(gender,'')) IN ('F','FEMALE','KE','GIRL','GIRLS') AND COALESCE(status,'ACTIVE')='ACTIVE'", (sid, sel_form, sel_stream)).fetchone()[0]
-        ensure_exam_studio_table(conn)
-        ai_exams_list = conn.execute("SELECT * FROM teacher_ai_exams WHERE school_id=? ORDER BY id DESC", (sid,)).fetchall()
+        ai_exams_list = conn.execute("SELECT id, school_id, teacher_id, teacher_name, subject_name, form_level, exam_title, exam_type, status, created_at FROM teacher_ai_exams WHERE school_id=? ORDER BY id DESC", (sid,)).fetchall()
         sel_ai_eid = int(request.args.get('exam_id') or 0)
         active_ai_exam = conn.execute("SELECT * FROM teacher_ai_exams WHERE id=? AND school_id=?", (sel_ai_eid, sid)).fetchone() if sel_ai_eid else None
         active_ai_questions = json.loads(active_ai_exam['questions_json']) if active_ai_exam else []
         exam_stage = request.args.get('stage', 'view' if (active_ai_exam and active_ai_exam['status']=='SAVED') else ('prompt_check' if active_ai_exam else 'list'))
-        conn.execute("CREATE TABLE IF NOT EXISTS academic_vault (id INTEGER PRIMARY KEY AUTOINCREMENT, school_id INTEGER, category TEXT, title TEXT, form_level TEXT, subject_name TEXT, exam_year TEXT, file_path TEXT, uploaded_by TEXT, uploaded_at TEXT)")
         vault_books = conn.execute("SELECT * FROM academic_vault WHERE school_id=? AND UPPER(COALESCE(category,''))='KITABU' ORDER BY id DESC", (sid,)).fetchall()
         vault_exams = conn.execute("SELECT * FROM academic_vault WHERE school_id=? AND UPPER(COALESCE(category,''))!='KITABU' ORDER BY id DESC", (sid,)).fetchall()
         conn.close()
