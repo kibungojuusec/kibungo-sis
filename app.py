@@ -47,6 +47,18 @@ app.secret_key = 'kibungo_juu_secret_key_2026'
 BASE_DIR = os.path.dirname(os.path.abspath(__file__))
 DB_PATH = os.path.join(BASE_DIR, 'kibungo_school.db')
 
+def _is_maint():
+    try:
+        c=get_db(); c.execute("CREATE TABLE IF NOT EXISTS system_settings (k TEXT PRIMARY KEY, v TEXT)"); r=c.execute("SELECT v FROM system_settings WHERE k='maint_mode'").fetchone(); c.close(); return bool(r and str(r['v'])=='1')
+    except Exception: return False
+@app.route('/ping')
+def _tsms_ping(): return {'ok':True,'maint':_is_maint()}
+@app.route('/toggle_maintenance')
+def _toggle_maint():
+    if 'SUPER' not in str(session.get('role','')).upper() and session.get('user_id')!=1: return redirect(url_for('login'))
+    nv = '0' if _is_maint() else '1'
+    c=get_db(); c.execute("CREATE TABLE IF NOT EXISTS system_settings (k TEXT PRIMARY KEY, v TEXT)"); c.execute("INSERT OR REPLACE INTO system_settings (k,v) VALUES ('maint_mode',?)",(nv,)); c.commit(); c.close()
+    return redirect(request.referrer or url_for('dashboard'))
 @app.before_request
 def _tsms_t0():
     import time as _t; g._t0 = _t.perf_counter()
@@ -60,6 +72,8 @@ def _tsms_t1(resp):
     return resp
 @app.before_request
 def check_session_timeout():
+    if request.endpoint not in ('login','static','_tsms_ping','_toggle_maint','landing') and _is_maint() and ('SUPER' not in str(session.get('role','')).upper()) and session.get('user_id')!=1:
+        session.clear(); return redirect(url_for('login'))
     if 'user_id' in session:
         session.permanent = True
         now_ts = int(datetime.now().timestamp())
@@ -624,7 +638,7 @@ def login():
                 sch_chk = conn.execute("SELECT is_active, name FROM schools WHERE id=?", (u['school_id'],)).fetchone()
                 if sch_chk and 'is_active' in sch_chk.keys() and sch_chk['is_active'] == 0 and u['id'] != 1:
                     conn.close()
-                    return render_template('login.html', err=f"🔒 Akaunti ya {sch_chk['name']} imefungwa kwa muda. Wasiliana na Msimamizi Mkuu (0783 58 55 57).", msg='')
+                    return render_template('login.html', maint_on=_is_maint(), err=f"🔒 Akaunti ya {sch_chk['name']} imefungwa kwa muda. Wasiliana na Msimamizi Mkuu (0783 58 55 57).", msg='')
                 session.clear()
                 session['user_id'] = u['id']
                 session['school_id'] = u['school_id']
@@ -642,7 +656,7 @@ def login():
                 return redirect(url_for('dashboard'))
             else:
                 err = "Jina la mtumiaji au neno la siri si sahihi!"
-    return render_template('login.html', err=err, msg=msg)
+    return render_template('login.html', maint_on=_is_maint(), err=err, msg=msg)
 
 @app.route('/force_change_password', methods=['GET', 'POST'])
 def force_change_password():
