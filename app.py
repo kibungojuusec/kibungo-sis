@@ -57,9 +57,6 @@ def _tsms_t1(resp):
     if t0 is not None:
         sec = round(_t.perf_counter() - t0, 2)
         resp.headers['Server-Timing'] = f'py;dur={int(sec*1000)}'
-        if 'text/html' in (resp.content_type or '') and not resp.direct_passthrough and not resp.headers.get('Content-Encoding'):
-            tag = f'<div style="position:fixed;bottom:8px;left:10px;z-index:99999;background:#0f172a;color:#38bdf8;padding:3px 9px;border-radius:6px;font-size:11px;font-weight:700;opacity:0.9;">⏱️ Seva: {sec}s</div></body>'
-            resp.set_data(resp.get_data(as_text=True).replace('</body>', tag, 1))
     return resp
 @app.before_request
 def check_session_timeout():
@@ -117,7 +114,7 @@ def compress_response(response):
     response.headers['Cache-Control'] = 'private, max-age=20, stale-while-revalidate=60'
     response.headers['Pragma'] = 'no-cache'
     response.headers['Expires'] = '0'
-    if response.content_type and 'text/html' in response.content_type and 200 <= response.status_code < 300:
+    if 'text/html' in (response.content_type or ''):
         html = response.get_data(as_text=True)
         if 'pwa_init.js' not in html:
             tag = chr(60)+'script src="/static/pwa_init.js" defer'+chr(62)+chr(60)+'/script'+chr(62)
@@ -125,7 +122,6 @@ def compress_response(response):
             response.set_data(html)
     if (response.status_code < 200 or response.status_code >= 300 or 'Content-Encoding' in response.headers or 'gzip' not in _req.headers.get('Accept-Encoding', '').lower()):
         return response
-    if response.mimetype not in ('text/html', 'text/css', 'application/javascript', 'application/json'):
         return response
     data = response.get_data()
     if len(data) < 500:
