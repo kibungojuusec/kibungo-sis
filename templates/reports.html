@@ -2,6 +2,12 @@
 {% block title %}Result Summary — {{ school['name'] }}{% endblock %}
 {% block extra_css %}
 <style>
+    .res-table { background: #ffffff !important; color: #0f172a !important; border-collapse: collapse !important; box-shadow: 0 4px 18px rgba(0,0,0,0.22); border-radius: 8px; overflow: hidden; }
+    .res-table thead th { background: #0f172a !important; color: #ffffff !important; border: 1px solid #334155 !important; }
+    .res-table tbody tr { background: #ffffff !important; }
+    .res-table tbody tr:nth-child(even) { background: #f1f5f9 !important; }
+    .res-table tbody tr:hover { background: #e0f2fe !important; }
+    .res-table td { color: #0f172a !important; border: 1px solid #cbd5e1 !important; }
     .res-table th, .res-table td, table th, table td {
         word-wrap: break-word;
         overflow-wrap: break-word;
