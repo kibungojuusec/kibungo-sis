@@ -48,6 +48,20 @@ BASE_DIR = os.path.dirname(os.path.abspath(__file__))
 DB_PATH = os.path.join(BASE_DIR, 'kibungo_school.db')
 
 @app.before_request
+def _tsms_t0():
+    import time as _t; g._t0 = _t.perf_counter()
+@app.after_request
+def _tsms_t1(resp):
+    import time as _t
+    t0 = getattr(g, '_t0', None)
+    if t0 is not None:
+        sec = round(_t.perf_counter() - t0, 2)
+        resp.headers['Server-Timing'] = f'py;dur={int(sec*1000)}'
+        if 'text/html' in (resp.content_type or '') and not resp.direct_passthrough:
+            tag = f'<div style="position:fixed;bottom:8px;left:10px;z-index:99999;background:#0f172a;color:#38bdf8;padding:3px 9px;border-radius:6px;font-size:11px;font-weight:700;opacity:0.9;">⏱️ Seva: {sec}s</div></body>'
+            resp.set_data(resp.get_data(as_text=True).replace('</body>', tag, 1))
+    return resp
+@app.before_request
 def check_session_timeout():
     if 'user_id' in session:
         session.permanent = True
