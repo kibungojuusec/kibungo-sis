@@ -257,6 +257,7 @@
     
 html, body { background: radial-gradient(ellipse 95px 52px at 10% 18%,rgba(255,255,255,.98) 45%,rgba(255,255,255,.55) 72%,transparent 100%),radial-gradient(ellipse 130px 65px at 22% 14%,rgba(255,255,255,.96) 50%,rgba(255,255,255,.45) 75%,transparent 100%),radial-gradient(ellipse 110px 55px at 34% 20%,rgba(255,255,255,.92) 45%,transparent 100%),radial-gradient(ellipse 145px 70px at 56% 15%,rgba(255,255,255,.97) 50%,rgba(255,255,255,.5) 75%,transparent 100%),radial-gradient(ellipse 105px 50px at 68% 21%,rgba(255,255,255,.92) 45%,transparent 100%),radial-gradient(ellipse 135px 68px at 86% 16%,rgba(255,255,255,.97) 50%,rgba(255,255,255,.45) 75%,transparent 100%),linear-gradient(180deg,#0284c7 0%,#38bdf8 32%,#bae6fd 70%,#f0f9ff 100%) fixed !important; padding-top: 0 !important; margin-top: 0 !important; }
 .main-content { margin-top: 56px !important; padding-top: 0 !important; background: transparent !important; }
+html, body { background: radial-gradient(circle at 15% 24%,rgba(15,23,42,0.46) 0 58px,transparent 98px),radial-gradient(circle at 38% 18%,rgba(30,41,59,0.42) 0 74px,transparent 118px),radial-gradient(circle at 68% 22%,rgba(15,23,42,0.44) 0 68px,transparent 108px),radial-gradient(circle at 88% 28%,rgba(30,41,59,0.40) 0 54px,transparent 92px),linear-gradient(180deg,#082f49 0%,#0c4a6e 46%,#172554 100%) !important; }
 </style>
 
     {% block extra_css %}{% endblock %}
@@ -838,7 +839,7 @@ window.addEventListener('pageshow', function(event) {
 
 <script>function runHdrClock(){var n=new Date(),sk=['Jumapili','Jumatatu','Jumanne','Jumatano','Alhamisi','Ijumaa','Jumamosi'],mz=['Januari','Februari','Machi','Aprili','Mei','Juni','Julai','Agosti','Septemba','Oktoba','Novemba','Desemba'],d=document.getElementById('hdrLiveDate'),c=document.getElementById('hdrLiveClock'),g=document.getElementById('timeGreetingPill'),h=n.getHours();if(d)d.textContent='📅 '+sk[n.getDay()]+', '+n.getDate()+' '+mz[n.getMonth()]+' '+n.getFullYear();if(c)c.textContent=String(h).padStart(2,'0')+':'+String(n.getMinutes()).padStart(2,'0')+':'+String(n.getSeconds()).padStart(2,'0');if(g)g.textContent=(h<12?'☀️ HABARI YA ASUBUHI':(h<16?'🌤️ HABARI YA MCHANA':(h<19?'🌇 HABARI YA JIONI':'🌙 HABARI YA USIKU')));}runHdrClock();setInterval(runHdrClock,1000);</script>
 <script defer src="/static/auto_compress.js?v=9"></script>
-<script defer src="/static/instant_nav.js?v=12"></script>
+<script defer src="/static/instant_nav.js?v=13"></script>
 </body>   
 
 
