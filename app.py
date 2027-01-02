@@ -380,6 +380,8 @@ def get_user_scope(conn, sid):
     is_full = any(r in ('ADMIN', 'HEAD', 'SUPERADMIN', 'PRINCIPAL') for r in roles) or (uid == 1)
     is_acad = ('ACADEMIC' in roles) or is_full
     _res_sc = {'roles': roles, 'is_full': is_full, 'is_acad': is_acad, 'teacher_id': tid, 'class_duties': class_duties, 'sub_duties': sub_duties}
+    _NOTES_CACHE[_sck] = (_t.time(), _res_sc)
+    return _res_sc
 
 _SCHEMA_DONE = set()
 
