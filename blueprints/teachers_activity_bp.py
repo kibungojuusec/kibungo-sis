@@ -200,9 +200,9 @@ def register_routes(app):
             from tin_studio_engine import ensure_tin_tables; ensure_tin_tables(conn)
             from exam_studio_engine import ensure_exam_studio_table; ensure_exam_studio_table(conn)
             conn.execute("CREATE TABLE IF NOT EXISTS academic_vault (id INTEGER PRIMARY KEY AUTOINCREMENT, school_id INTEGER, category TEXT, title TEXT, form_level TEXT, subject_name TEXT, exam_year TEXT, file_path TEXT, uploaded_by TEXT, uploaded_at TEXT)")
-            import threading; threading.Thread(target=lambda: (lambda c: (seed_tie_scheme_bank(c), c.close()))(get_db()), daemon=True).start()
+            import threading; threading.Thread(target=lambda: (lambda c: (__import__("tie_scheme_engine").seed_tie_scheme_bank(c), c.close()))(get_db()), daemon=True).start()
             _TA_DDL_READY = True
-            import threading; threading.Thread(target=lambda: (lambda c: (seed_tie_scheme_bank(c), c.close()))(get_db()), daemon=True).start()
+            import threading; threading.Thread(target=lambda: (lambda c: (__import__("tie_scheme_engine").seed_tie_scheme_bank(c), c.close()))(get_db()), daemon=True).start()
        
         is_admin = any(r in ('ADMIN', 'SUPER_ADMIN', 'SUPERADMIN') for r in u_roles)
         is_head = any(r in ('HEAD', 'MKUU') for r in u_roles)
