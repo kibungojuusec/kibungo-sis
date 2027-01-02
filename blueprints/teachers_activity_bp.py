@@ -1284,7 +1284,7 @@ def register_routes(app):
         active_tin = next((t for t in tins_list if t['id']==sel_tin_id), None)
         reg_b_cnt = conn.execute("SELECT COUNT(*) FROM students WHERE school_id=? AND form_level=? AND stream=? AND UPPER(COALESCE(gender,'')) IN ('M','MALE','ME','BOY','BOYS') AND COALESCE(status,'ACTIVE')='ACTIVE'", (sid, sel_form, sel_stream)).fetchone()[0]
         reg_g_cnt = conn.execute("SELECT COUNT(*) FROM students WHERE school_id=? AND form_level=? AND stream=? AND UPPER(COALESCE(gender,'')) IN ('F','FEMALE','KE','GIRL','GIRLS') AND COALESCE(status,'ACTIVE')='ACTIVE'", (sid, sel_form, sel_stream)).fetchone()[0]
-        ai_exams_list = conn.execute("SELECT id, school_id, teacher_id, teacher_name, subject_name, form_level, exam_title, exam_type, status, created_at FROM teacher_ai_exams WHERE school_id=? ORDER BY id DESC", (sid,)).fetchall()
+        ai_exams_list = conn.execute("SELECT id, school_id, teacher_id, teacher_name, subject_name, form_level, exam_title, academic_year, term_name, subject_code, exam_format, total_marks, source_badge, status, created_at FROM teacher_ai_exams WHERE school_id=? ORDER BY id DESC", (sid,)).fetchall()
         sel_ai_eid = int(request.args.get('exam_id') or 0)
         active_ai_exam = conn.execute("SELECT * FROM teacher_ai_exams WHERE id=? AND school_id=?", (sel_ai_eid, sid)).fetchone() if sel_ai_eid else None
         active_ai_questions = json.loads(active_ai_exam['questions_json']) if active_ai_exam else []
