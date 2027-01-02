@@ -47,9 +47,12 @@ app.secret_key = 'kibungo_juu_secret_key_2026'
 BASE_DIR = os.path.dirname(os.path.abspath(__file__))
 DB_PATH = os.path.join(BASE_DIR, 'kibungo_school.db')
 
+_MC = [0.0, False]
 def _is_maint():
+    import time as _t
+    if (_t.time() - _MC[0]) < 60: return _MC[1]
     try:
-        c=get_db(); c.execute("CREATE TABLE IF NOT EXISTS system_settings (k TEXT PRIMARY KEY, v TEXT)"); r=c.execute("SELECT v FROM system_settings WHERE k='maint_mode'").fetchone(); c.close(); return bool(r and str(r['v'])=='1')
+        c=get_db(); c.execute("CREATE TABLE IF NOT EXISTS system_settings (k TEXT PRIMARY KEY, v TEXT)"); r=c.execute("SELECT v FROM system_settings WHERE k='maint_mode'").fetchone(); c.close(); v=bool(r and str(r['v'])=='1'); _MC[:]=[_t.time(), v]; return v
     except Exception: return False
 @app.route('/ping')
 def _tsms_ping(): return {'ok':True,'maint':_is_maint()}
@@ -57,7 +60,7 @@ def _tsms_ping(): return {'ok':True,'maint':_is_maint()}
 def _toggle_maint():
     if 'SUPER' not in str(session.get('role','')).upper() and session.get('user_id')!=1: return redirect(url_for('login'))
     nv = '0' if _is_maint() else '1'
-    c=get_db(); c.execute("CREATE TABLE IF NOT EXISTS system_settings (k TEXT PRIMARY KEY, v TEXT)"); c.execute("INSERT OR REPLACE INTO system_settings (k,v) VALUES ('maint_mode',?)",(nv,)); c.commit(); c.close()
+    c=get_db(); c.execute("CREATE TABLE IF NOT EXISTS system_settings (k TEXT PRIMARY KEY, v TEXT)"); c.execute("INSERT OR REPLACE INTO system_settings (k,v) VALUES ('maint_mode',?)",(nv,)); c.commit(); c.close(); _MC[0]=0.0
     return redirect(request.referrer or url_for('dashboard'))
 @app.context_processor
 def _inject_maint():
